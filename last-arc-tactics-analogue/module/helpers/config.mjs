@@ -1,0 +1,262 @@
+// Core game constants for Last Arc: Tactics Analogue
+// Drawn from the Rules Cyclopedia (Demo v.02): Chapters 1 (Attributes),
+// 3 (Base Classes), and 5 (Skills).
+
+export const LAST_ARC = {};
+
+/* -------------------------------------------- */
+/*  Attributes                                   */
+/* -------------------------------------------- */
+
+LAST_ARC.attributes = {
+  str: "LASTARC.AttributeStr",
+  agi: "LASTARC.AttributeAgi",
+  vit: "LASTARC.AttributeVit",
+  int: "LASTARC.AttributeInt",
+  mnd: "LASTARC.AttributeMnd",
+  chr: "LASTARC.AttributeChr"
+};
+
+LAST_ARC.attributeAbbreviations = {
+  str: "LASTARC.AttributeStrAbbr",
+  agi: "LASTARC.AttributeAgiAbbr",
+  vit: "LASTARC.AttributeVitAbbr",
+  int: "LASTARC.AttributeIntAbbr",
+  mnd: "LASTARC.AttributeMndAbbr",
+  chr: "LASTARC.AttributeChrAbbr"
+};
+
+/* -------------------------------------------- */
+/*  Defences                                     */
+/* -------------------------------------------- */
+
+// Each Defence is: 10 + character level + governing attribute modifier
+// + class bonus + misc modifiers.
+LAST_ARC.defences = {
+  reflex: { label: "LASTARC.DefenceReflex", attribute: "agi" },
+  fortitude: { label: "LASTARC.DefenceFortitude", attribute: "vit" },
+  will: { label: "LASTARC.DefenceWill", attribute: "mnd" }
+};
+
+/* -------------------------------------------- */
+/*  Skills                                       */
+/* -------------------------------------------- */
+
+// Skill -> governing attribute, per Chapter 5.
+LAST_ARC.skills = {
+  acrobatics: { label: "LASTARC.SkillAcrobatics", attribute: "agi" },
+  alchemy: { label: "LASTARC.SkillAlchemy", attribute: "int" },
+  athletics: { label: "LASTARC.SkillAthletics", attribute: "str" },
+  deception: { label: "LASTARC.SkillDeception", attribute: "chr" },
+  disable: { label: "LASTARC.SkillDisable", attribute: "agi" },
+  lore: { label: "LASTARC.SkillLore", attribute: "int" },
+  medicine: { label: "LASTARC.SkillMedicine", attribute: "mnd" },
+  perception: { label: "LASTARC.SkillPerception", attribute: "mnd" },
+  perform: { label: "LASTARC.SkillPerform", attribute: "chr" },
+  persuasion: { label: "LASTARC.SkillPersuasion", attribute: "chr" },
+  pilot: { label: "LASTARC.SkillPilot", attribute: "agi" },
+  ride: { label: "LASTARC.SkillRide", attribute: "agi" },
+  smithing: { label: "LASTARC.SkillSmithing", attribute: "int" },
+  spellcraft: { label: "LASTARC.SkillSpellcraft", attribute: "mnd" },
+  stealth: { label: "LASTARC.SkillStealth", attribute: "agi" },
+  survival: { label: "LASTARC.SkillSurvival", attribute: "mnd" }
+};
+
+// Trained skills grant a flat +5 bonus to skill checks (Chapter 3).
+LAST_ARC.trainedSkillBonus = 5;
+
+/* -------------------------------------------- */
+/*  Break Gauge (Chapter 10: Combat)             */
+/* -------------------------------------------- */
+
+// A character's position on the Break Gauge track. Position 0 is Normal
+// (no penalty); position 5 is the bottom of the track (Unconscious,
+// disabled, or broken). The penalty applies to all Defences, attack
+// rolls, skill checks, and attribute checks.
+LAST_ARC.breakGauge = [
+  { label: "LASTARC.BreakGaugeStep0", penalty: 0 },
+  { label: "LASTARC.BreakGaugeStep1", penalty: -1 },
+  { label: "LASTARC.BreakGaugeStep2", penalty: -2 },
+  { label: "LASTARC.BreakGaugeStep3", penalty: -5 },
+  { label: "LASTARC.BreakGaugeStep4", penalty: -10 },
+  { label: "LASTARC.BreakGaugeStep5", penalty: -10, broken: true }
+];
+
+/* -------------------------------------------- */
+/*  Base Classes                                 */
+/* -------------------------------------------- */
+
+// Starting/level HP & MP formulas, initiative die, and Defence bonuses
+// granted at 1st level, per Chapter 3.
+LAST_ARC.classes = {
+  bard: {
+    label: "LASTARC.ClassBard",
+    hitDie: { start: 24, perLevel: 5 },
+    manaDie: { start: 6, perLevel: 2 },
+    initiativeDie: "d6",
+    defenceBonus: { reflex: 2, fortitude: 0, will: 1 },
+    trainedSkills: 6,
+    favoured: ["chr", "int"]
+  },
+  initiate: {
+    label: "LASTARC.ClassInitiate",
+    hitDie: { start: 18, perLevel: 4 },
+    manaDie: { start: 12, perLevel: 3 },
+    initiativeDie: "d12",
+    defenceBonus: { reflex: 0, fortitude: 1, will: 2 },
+    trainedSkills: 4,
+    favoured: ["mnd", "int"]
+  },
+  mage: {
+    label: "LASTARC.ClassMage",
+    hitDie: { start: 18, perLevel: 4 },
+    manaDie: { start: 12, perLevel: 3 },
+    initiativeDie: "d12",
+    defenceBonus: { reflex: 1, fortitude: 0, will: 2 },
+    trainedSkills: 4,
+    favoured: ["mnd", "int"]
+  },
+  ranger: {
+    label: "LASTARC.ClassRanger",
+    hitDie: { start: 30, perLevel: 6 },
+    manaDie: { start: 6, perLevel: 2 },
+    initiativeDie: "d8",
+    defenceBonus: { reflex: 1, fortitude: 2, will: 0 },
+    trainedSkills: 6,
+    favoured: ["agi", "str"]
+  },
+  rogue: {
+    label: "LASTARC.ClassRogue",
+    hitDie: { start: 24, perLevel: 5 },
+    manaDie: { start: 6, perLevel: 2 },
+    initiativeDie: "d4",
+    defenceBonus: { reflex: 2, fortitude: 1, will: 0 },
+    trainedSkills: 8,
+    favoured: ["agi", "chr"]
+  },
+  warrior: {
+    label: "LASTARC.ClassWarrior",
+    hitDie: { start: 30, perLevel: 6 },
+    manaDie: { start: 6, perLevel: 2 },
+    initiativeDie: "d10",
+    defenceBonus: { reflex: 0, fortitude: 2, will: 1 },
+    trainedSkills: 6,
+    favoured: ["str", "vit"]
+  }
+};
+
+/* -------------------------------------------- */
+/*  Races                                        */
+/* -------------------------------------------- */
+
+// Attribute adjustments and hard caps per Chapter 2. Adjustments are
+// applied to base attribute scores; caps limit the final score.
+LAST_ARC.races = {
+  human: {
+    label: "LASTARC.RaceHuman",
+    adjustments: {}, // +2 to any one attribute (player choice)
+    freeAdjustment: 2,
+    caps: { str: 20, agi: 20, vit: 20, int: 20, mnd: 20, chr: 20 }
+  },
+  dwarf: {
+    label: "LASTARC.RaceDwarf",
+    adjustments: { vit: 2, mnd: 2, chr: -2 },
+    caps: { str: 20, agi: 20, vit: 22, int: 20, mnd: 22, chr: 18 }
+  },
+  highlandDwarf: {
+    label: "LASTARC.RaceHighlandDwarf",
+    adjustments: { chr: 2, vit: 2, int: -2 },
+    caps: { str: 20, agi: 20, vit: 22, int: 18, mnd: 20, chr: 22 }
+  },
+  darkElf: {
+    label: "LASTARC.RaceDarkElf",
+    adjustments: { agi: 2, chr: 2, vit: -2 },
+    caps: { str: 20, agi: 22, vit: 18, int: 20, mnd: 20, chr: 22 }
+  },
+  highElf: {
+    label: "LASTARC.RaceHighElf",
+    adjustments: { int: 2, mnd: 2, vit: -2 },
+    caps: { str: 20, agi: 20, vit: 18, int: 22, mnd: 22, chr: 20 }
+  },
+  woodElf: {
+    label: "LASTARC.RaceWoodElf",
+    adjustments: { agi: 2, mnd: 2, vit: -2 },
+    caps: { str: 20, agi: 22, vit: 18, int: 20, mnd: 22, chr: 20 }
+  },
+  gawro: {
+    label: "LASTARC.RaceGawro",
+    adjustments: { str: 2, vit: 2, agi: -2 },
+    caps: { str: 22, agi: 18, vit: 22, int: 20, mnd: 20, chr: 20 }
+  },
+  gnome: {
+    label: "LASTARC.RaceGnome",
+    adjustments: { int: 2, mnd: 2, str: -2 },
+    caps: { str: 18, agi: 20, vit: 20, int: 22, mnd: 22, chr: 20 }
+  },
+  tinkerGnome: {
+    label: "LASTARC.RaceTinkerGnome",
+    adjustments: { agi: 2, int: 2, vit: -2 },
+    caps: { str: 20, agi: 22, vit: 18, int: 22, mnd: 20, chr: 20 }
+  },
+  goblin: {
+    label: "LASTARC.RaceGoblin",
+    adjustments: { agi: 2, vit: 2, chr: -2 },
+    caps: { str: 20, agi: 22, vit: 22, int: 20, mnd: 20, chr: 18 }
+  },
+  grassrunner: {
+    label: "LASTARC.RaceGrassrunner",
+    adjustments: { agi: 2, mnd: 2, vit: -2 },
+    caps: { str: 20, agi: 22, vit: 18, int: 20, mnd: 22, chr: 20 }
+  },
+  halfling: {
+    label: "LASTARC.RaceHalfling",
+    adjustments: { agi: 2, chr: 2, str: -2 },
+    caps: { str: 18, agi: 22, vit: 20, int: 20, mnd: 20, chr: 22 }
+  },
+  halfElf: {
+    label: "LASTARC.RaceHalfElf",
+    adjustments: {}, // +2 to any one attribute (player choice)
+    freeAdjustment: 2,
+    caps: { str: 20, agi: 20, vit: 20, int: 20, mnd: 20, chr: 20 }
+  },
+  nasha: {
+    label: "LASTARC.RaceNasha",
+    adjustments: { agi: 2, mnd: 2, int: -2 },
+    caps: { str: 20, agi: 22, vit: 20, int: 18, mnd: 22, chr: 20 }
+  },
+  orc: {
+    label: "LASTARC.RaceOrc",
+    adjustments: { str: 2, vit: 2, int: -2 },
+    caps: { str: 22, agi: 20, vit: 22, int: 18, mnd: 20, chr: 20 }
+  }
+};
+
+/* -------------------------------------------- */
+/*  Advancement                                   */
+/* -------------------------------------------- */
+
+// Levels at which a character gains +1 to two different attributes.
+LAST_ARC.attributeIncreaseLevels = [4, 8, 12, 16, 20];
+
+// XP required to reach each character level (index 0 = level 1).
+LAST_ARC.xpByLevel = [
+  0, 1000, 3000, 6000, 10000, 15000, 21000, 28000, 36000, 45000,
+  55000, 66000, 78000, 91000, 105000, 120000, 136000, 153000, 171000, 190000
+];
+
+/* -------------------------------------------- */
+/*  Damage types                                 */
+/* -------------------------------------------- */
+
+LAST_ARC.damageTypes = {
+  slashing: "LASTARC.DamageSlashing",
+  piercing: "LASTARC.DamagePiercing",
+  bludgeoning: "LASTARC.DamageBludgeoning",
+  fire: "LASTARC.DamageFire",
+  ice: "LASTARC.DamageIce",
+  lightning: "LASTARC.DamageLightning",
+  earth: "LASTARC.DamageEarth",
+  wind: "LASTARC.DamageWind",
+  light: "LASTARC.DamageLight",
+  dark: "LASTARC.DamageDark"
+};

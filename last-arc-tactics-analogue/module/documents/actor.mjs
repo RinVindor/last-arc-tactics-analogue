@@ -1,0 +1,171 @@
+import { LAST_ARC } from "../helpers/config.mjs";
+import { rollLastArcCheck } from "../dice.mjs";
+
+/**
+ * Extend the base Actor document to implement Last Arc: Tactics Analogue
+ * derived-data calculations and dice-rolling behaviour.
+ */
+export default class LastArcActor extends Actor {
+
+  /** @override */
+  prepareDerivedData() {
+    super.prepareDerivedData();
+
+    if (this.type === "character") this._prepareCharacterData();
+  }
+
+  /* -------------------------------------------- */
+
+  _prepareCharacterData() {
+    const system = this.system;
+    const classKey = system.details.class;
+    const classData = LAST_ARC.classes[classKey] ?? LAST_ARC.classes.warrior;
+    const level = system.details.level;
+
+    // ----- Attribute modifiers: floor((score - 10) / 2) -----
+    for (const key of Object.keys(LAST_ARC.attributes)) {
+      const attr = system.attributes[key];
+      attr.mod = Math.floor((attr.value - 10) / 2);
+    }
+
+    // ----- Class Defence bonus (half-level rounded down, per Chapter 3) -----
+    system.levelBonus = Math.floor(level / 2);
+
+    // ----- Break Gauge penalty (Chapter 10): applies to all Defences,
+    // attack rolls, skill checks, and attribute checks. -----
+    const gaugeTier = LAST_ARC.breakGauge[system.breakGauge.value] ?? LAST_ARC.breakGauge[0];
+    system.breakGauge.label = gaugeTier.label;
+    system.breakGauge.penalty = gaugeTier.penalty;
+    system.breakGauge.broken = !!gaugeTier.broken;
+
+    // ----- Defences: 10 + level + attribute mod + class bonus + misc + Break Gauge -----
+    for (const [key, def] of Object.entries(LAST_ARC.defences)) {
+      const target = system.defences[key];
+      const attrMod = system.attributes[def.attribute].mod;
+      const classBonus = classData.defenceBonus?.[key] ?? 0;
+      target.attribute = def.attribute;
+      target.classBonus = classBonus;
+      target.total = 10 + level + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty;
+    }
+
+    // ----- Apply equipped armour bonuses to Defences, and sum Damage Reduction -----
+    const equippedArmor = this.items.filter(i => i.type === "armor" && i.system.equipped);
+    let armorDR = 0;
+    for (const piece of equippedArmor) {
+      system.defences.reflex.total += piece.system.defenceBonus.reflex ?? 0;
+      system.defences.fortitude.total += piece.system.defenceBonus.fortitude ?? 0;
+      armorDR += piece.system.damageReduction ?? 0;
+    }
+    system.damageReduction.total = Math.max(0, armorDR + (system.damageReduction.misc ?? 0));
+
+    // ----- Hit Points -----
+    const vitMod = system.attributes.vit.mod;
+    const hpMax = classData.hitDie.start + vitMod + (classData.hitDie.perLevel + vitMod) * (level - 1)
+      + (system.resources.hp.miscMax ?? 0);
+    system.resources.hp.max = Math.max(1, hpMax);
+    system.resources.hp.value = Math.clamp
+      ? Math.clamp(system.resources.hp.value, 0, system.resources.hp.max)
+      : Math.min(Math.max(system.resources.hp.value, 0), system.resources.hp.max);
+
+    // ----- Mana Points -----
+    const mndMod = system.attributes.mnd.mod;
+    const mpMax = classData.manaDie.start + mndMod + (classData.manaDie.perLevel + mndMod) * (level - 1)
+      + (system.resources.mp.miscMax ?? 0);
+    system.resources.mp.max = Math.max(0, mpMax);
+    system.resources.mp.value = Math.clamp
+      ? Math.clamp(system.resources.mp.value, 0, system.resources.mp.max)
+      : Math.min(Math.max(system.resources.mp.value, 0), system.resources.mp.max);
+
+    // ----- Break Threshold: Fortitude Defence + misc (Chapter 10) -----
+    system.breakThreshold.total = system.defences.fortitude.total + (system.breakThreshold.misc ?? 0);
+
+    // ----- Skills (including Break Gauge penalty) -----
+    for (const [key, skill] of Object.entries(LAST_ARC.skills)) {
+      const target = system.skills[key];
+      const attrMod = system.attributes[skill.attribute].mod;
+      const trainedBonus = target.trained ? LAST_ARC.trainedSkillBonus : 0;
+      target.attribute = skill.attribute;
+      target.total = attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty;
+    }
+
+    // ----- Initiative & damage bonus -----
+    system.initiative.die = classData.initiativeDie;
+    system.initiative.total = (system.initiative.misc ?? 0);
+    system.damageBonus = system.levelBonus + (system.damageBonusMisc ?? 0);
+  }
+
+  /* -------------------------------------------- */
+  /*  Rolls                                        */
+  /* -------------------------------------------- */
+
+  /**
+   * Roll a raw attribute check: d20 + attribute modifier + Break Gauge penalty.
+   * @param {string} attributeKey  e.g. "str"
+   */
+  async rollAttribute(attributeKey) {
+    const attr = this.system.attributes[attributeKey];
+    const label = game.i18n.localize(LAST_ARC.attributes[attributeKey]);
+    return rollLastArcCheck({
+      actor: this,
+      parts: ["@mod"],
+      data: { mod: attr.mod + this.system.breakGauge.penalty },
+      flavor: game.i18n.format("LASTARC.RollAttributeCheck", { attribute: label })
+    });
+  }
+
+  /**
+   * Roll a skill check: d20 + attribute modifier + trained bonus + misc.
+   * @param {string} skillKey  e.g. "stealth"
+   */
+  async rollSkill(skillKey) {
+    const skill = this.system.skills[skillKey];
+    const label = game.i18n.localize(LAST_ARC.skills[skillKey].label);
+    return rollLastArcCheck({
+      actor: this,
+      parts: ["@total"],
+      data: { total: skill.total },
+      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label })
+    });
+  }
+
+  /**
+   * Roll one of the character's three Defences as a passive/opposed value,
+   * or as an active d20 roll (e.g. for a Save-style prompt).
+   * @param {string} defenceKey  e.g. "reflex"
+   */
+  async rollDefence(defenceKey) {
+    const def = this.system.defences[defenceKey];
+    const label = game.i18n.localize(LAST_ARC.defences[defenceKey].label);
+    return rollLastArcCheck({
+      actor: this,
+      parts: ["@total"],
+      data: { total: def.total - 10 - this.system.details.level }, // isolate the modifier portion
+      flavor: game.i18n.format("LASTARC.RollDefenceCheck", { defence: label })
+    });
+  }
+
+  /**
+   * Roll initiative-die based combat initiative (class die + misc).
+   */
+  async rollLastArcInitiative() {
+    const { die, misc } = this.system.initiative;
+    const roll = await new Roll(`${die} + @misc`, { misc }).evaluate();
+    await roll.toMessage({
+      speaker: ChatMessage.getSpeaker({ actor: this }),
+      flavor: game.i18n.localize("LASTARC.RollInitiative")
+    });
+    return roll;
+  }
+
+  /**
+   * Move the character's Break Gauge position up or down by one step,
+   * clamped to the 0–5 track (Chapter 10).
+   * @param {number} delta  +1 to move up (recover), -1 to move down (break).
+   */
+  async shiftBreakGauge(delta) {
+    const current = this.system.breakGauge.value;
+    const next = Math.min(5, Math.max(0, current + delta));
+    if (next === current) return;
+    return this.update({ "system.breakGauge.value": next });
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "last-arc-tactics-analogue",
+  "title": "Last Arc: Tactics Analogue",
+  "description": "An unofficial Foundry VTT system for Last Arc: Tactics Analogue, a JRPG-inspired d20 tabletop RPG.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14",
+    "maximum": "14"
+  },
+  "authors": [
+    {
+      "name": "Homebrew Project"
+    }
+  ],
+  "esmodules": [
+    "module/last-arc-tactics-analogue.mjs"
+  ],
+  "styles": [
+    "css/last-arc.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ],
+  "documentTypes": {
+    "Actor": {
+      "character": {}
+    },
+    "Item": {
+      "weapon": {},
+      "armor": {},
+      "gear": {},
+      "spell": {},
+      "technick": {}
+    }
+  },
+  "grid": {
+    "distance": 5,
+    "units": "ft"
+  },
+  "primaryTokenAttribute": "attributes.hp",
+  "secondaryTokenAttribute": "attributes.mp",
+  "url": "",
+  "manifest": "",
+  "download": "",
+  "license": "LICENSE.txt",
+  "readme": "README.md"
+}

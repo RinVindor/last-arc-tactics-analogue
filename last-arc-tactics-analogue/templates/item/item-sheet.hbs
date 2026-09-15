@@ -1,0 +1,129 @@
+<form class="last-arc-item" autocomplete="off">
+
+  <header class="sheet-header">
+    <img class="item-portrait" src="{{item.img}}" data-action="editImage" data-edit="img" title="{{item.name}}">
+    <input class="item-name" type="text" name="name" value="{{item.name}}" placeholder="Item Name">
+  </header>
+
+  <section class="sheet-body">
+
+    <div class="field-row">
+      <label>Quantity</label>
+      <input type="number" name="system.quantity" value="{{system.quantity}}" min="0">
+      <label>Weight</label>
+      <input type="number" name="system.weight" value="{{system.weight}}" step="0.1" min="0">
+      <label>Price</label>
+      <input type="text" name="system.price" value="{{system.price}}">
+    </div>
+
+    {{#if (eq item.type "weapon")}}
+    <div class="field-row">
+      <label>Skill</label>
+      <select name="system.skill">
+        {{#each skillOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key system.skill)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>Attribute</label>
+      <select name="system.attackAttribute">
+        {{#each attributeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key system.attackAttribute)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row">
+      <label>Damage Formula</label>
+      <input type="text" name="system.damage.formula" value="{{system.damage.formula}}">
+      <label>Damage Type</label>
+      <select name="system.damage.type">
+        {{#each damageTypeOptions as |d|}}
+        <option value="{{d.key}}" {{#if (eq d.key system.damage.type)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row">
+      <label>Ranged</label>
+      <input type="checkbox" name="system.ranged" {{#if system.ranged}}checked{{/if}}
+        title="Ranged weapons do not add an attribute modifier to damage.">
+      <label>Handedness</label>
+      <select name="system.handedness">
+        <option value="one" {{#if (eq system.handedness "one")}}selected{{/if}}>One-Handed</option>
+        <option value="two" {{#if (eq system.handedness "two")}}selected{{/if}}>Two-Handed</option>
+        <option value="light" {{#if (eq system.handedness "light")}}selected{{/if}}>Light</option>
+      </select>
+    </div>
+    <div class="field-row">
+      <label>Range</label>
+      <input type="number" name="system.range.value" value="{{system.range.value}}" min="0">
+      <label>Properties</label>
+      <input type="text" name="system.properties" value="{{system.properties}}">
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "armor")}}
+    <div class="field-row">
+      <label>Category</label>
+      <select name="system.category">
+        <option value="light" {{#if (eq system.category "light")}}selected{{/if}}>Light</option>
+        <option value="heavy" {{#if (eq system.category "heavy")}}selected{{/if}}>Heavy</option>
+        <option value="mystic" {{#if (eq system.category "mystic")}}selected{{/if}}>Mystic</option>
+        <option value="shield" {{#if (eq system.category "shield")}}selected{{/if}}>Shield</option>
+      </select>
+    </div>
+    <div class="field-row">
+      <label>Reflex Bonus</label>
+      <input type="number" name="system.defenceBonus.reflex" value="{{system.defenceBonus.reflex}}">
+      <label>Fortitude Bonus</label>
+      <input type="number" name="system.defenceBonus.fortitude" value="{{system.defenceBonus.fortitude}}">
+      <label>Damage Reduction</label>
+      <input type="number" name="system.damageReduction" value="{{system.damageReduction}}" min="0">
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "spell")}}
+    <div class="field-row">
+      <label>School</label>
+      <select name="system.school">
+        <option value="black" {{#if (eq system.school "black")}}selected{{/if}}>Black Magick</option>
+        <option value="blue" {{#if (eq system.school "blue")}}selected{{/if}}>Blue Magick</option>
+        <option value="green" {{#if (eq system.school "green")}}selected{{/if}}>Green Magick</option>
+        <option value="red" {{#if (eq system.school "red")}}selected{{/if}}>Red Magick</option>
+        <option value="white" {{#if (eq system.school "white")}}selected{{/if}}>White Magick</option>
+        <option value="highArcana" {{#if (eq system.school "highArcana")}}selected{{/if}}>High Arcana</option>
+      </select>
+      <label>Mana Cost</label>
+      <input type="number" name="system.manaCost" value="{{system.manaCost}}" min="0">
+    </div>
+    <div class="field-row">
+      <label>Damage Formula</label>
+      <input type="text" name="system.damage.formula" value="{{system.damage.formula}}">
+      <label>Range</label>
+      <input type="text" name="system.range" value="{{system.range}}">
+      <label>Target</label>
+      <input type="text" name="system.target" value="{{system.target}}">
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "technick")}}
+    <div class="field-row">
+      <label>Prerequisite</label>
+      <input type="text" name="system.prerequisite" value="{{system.prerequisite}}">
+      <label>Mana Cost</label>
+      <input type="number" name="system.manaCost" value="{{system.manaCost}}" min="0">
+      <label>Action</label>
+      <select name="system.actionType">
+        <option value="primary" {{#if (eq system.actionType "primary")}}selected{{/if}}>Primary</option>
+        <option value="secondary" {{#if (eq system.actionType "secondary")}}selected{{/if}}>Secondary</option>
+        <option value="reaction" {{#if (eq system.actionType "reaction")}}selected{{/if}}>Reaction</option>
+        <option value="passive" {{#if (eq system.actionType "passive")}}selected{{/if}}>Passive</option>
+      </select>
+    </div>
+    {{/if}}
+
+    <div class="field-row description">
+      <label>Description</label>
+      <textarea name="system.description">{{{system.description}}}</textarea>
+    </div>
+
+  </section>
+</form>

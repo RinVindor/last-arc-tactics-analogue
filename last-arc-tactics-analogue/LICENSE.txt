@@ -1,0 +1,13 @@
+This is an unofficial, fan-made Foundry Virtual Tabletop system implementation
+for "Last Arc: Tactics Analogue" (c) Old World Studios Inc. It is not
+affiliated with, endorsed by, or sponsored by Old World Studios Inc. or
+Succubus Publishing.
+
+"Last Arc: Tactics Analogue" and all associated logos, illustrations, images,
+and rules text are TM and (c) Old World Studios Inc. All rights reserved.
+This package does not include, reproduce, or redistribute any text, art, or
+other content from the rulebook.
+
+The original software code in this package (system.json, .mjs modules, .hbs
+templates, and .css files) is provided as-is for personal, non-commercial use
+in running games of Last Arc: Tactics Analogue with consenting players.
