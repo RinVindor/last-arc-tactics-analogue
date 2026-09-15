@@ -240,6 +240,7 @@
             <img src="{{item.img}}" class="item-img">
             <span class="item-name" data-action="itemEdit">{{item.name}}</span>
             <span class="item-detail">{{item.system.school}} · {{item.system.manaCost}} MP</span>
+            <a data-action="itemRollCast" title="{{localize 'LASTARC.Cast'}}"><i class="fa-solid fa-wand-sparkles"></i></a>
             <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
           </li>
           {{/each}}
@@ -257,6 +258,7 @@
             <img src="{{item.img}}" class="item-img">
             <span class="item-name" data-action="itemEdit">{{item.name}}</span>
             <span class="item-detail">{{item.system.manaCost}} MP</span>
+            <a data-action="itemRollUse" title="{{localize 'LASTARC.Use'}}"><i class="fa-solid fa-bolt"></i></a>
             <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
           </li>
           {{/each}}

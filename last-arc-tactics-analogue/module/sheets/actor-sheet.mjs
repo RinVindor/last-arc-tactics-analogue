@@ -13,6 +13,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     classes: ["last-arc", "sheet", "actor", "character"],
     position: { width: 720, height: 780 },
     window: { resizable: true },
+    form: {
+      submitOnChange: true,
+      closeOnSubmit: false
+    },
     actions: {
       rollAttribute: LastArcCharacterSheet.#onRollAttribute,
       rollSkill: LastArcCharacterSheet.#onRollSkill,
@@ -24,6 +28,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemDelete: LastArcCharacterSheet.#onItemDelete,
       itemRollAttack: LastArcCharacterSheet.#onItemRollAttack,
       itemRollDamage: LastArcCharacterSheet.#onItemRollDamage,
+      itemRollCast: LastArcCharacterSheet.#onItemRollCast,
+      itemRollUse: LastArcCharacterSheet.#onItemRollUse,
       itemToggleEquip: LastArcCharacterSheet.#onItemToggleEquip,
       breakGaugeUp: LastArcCharacterSheet.#onBreakGaugeUp,
       breakGaugeDown: LastArcCharacterSheet.#onBreakGaugeDown
@@ -157,6 +163,16 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   static #onItemRollDamage(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     this.actor.items.get(itemId)?.rollDamage();
+  }
+
+  static #onItemRollCast(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.rollCast();
+  }
+
+  static #onItemRollUse(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.rollUse();
   }
 
   static async #onItemToggleEquip(event, target) {

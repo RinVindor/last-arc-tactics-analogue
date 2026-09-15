@@ -9,7 +9,11 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   static DEFAULT_OPTIONS = {
     classes: ["last-arc", "sheet", "item"],
     position: { width: 480, height: 520 },
-    window: { resizable: true }
+    window: { resizable: true },
+    form: {
+      submitOnChange: true,
+      closeOnSubmit: false
+    }
   };
 
   /** @override */
