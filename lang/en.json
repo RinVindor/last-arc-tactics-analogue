@@ -128,7 +128,14 @@
     "OutcomeHit": "Hit!",
     "OutcomeMiss": "Miss.",
     "OutcomeNoTarget": "No target — roll damage manually if this hits.",
-    "MeleeComboNote": "Melee Combo: you may make one additional free attack with this weapon."
+    "MeleeComboNote": "Melee Combo: you may make one additional free attack with this weapon.",
+
+    "Cast": "Cast",
+    "Use": "Use",
+    "RollSpellCast": "Casting {spell} (Spellcraft)",
+    "RollSpellDamage": "{spell} Damage",
+    "TechnickActivated": "Activated",
+    "NotEnoughMana": "{name} costs {cost} MP, but {current} remain — not enough Mana Points."
   },
 
   "TYPES": {

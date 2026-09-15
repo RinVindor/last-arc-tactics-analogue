@@ -1,4 +1,4 @@
-import { rollWeaponAttack, rollWeaponDamage } from "../dice.mjs";
+import { rollWeaponAttack, rollWeaponDamage, rollSpellCast, rollTechnickUse } from "../dice.mjs";
 
 export default class LastArcItem extends Item {
 
@@ -19,5 +19,26 @@ export default class LastArcItem extends Item {
   async rollDamage() {
     if (this.type !== "weapon") return;
     return rollWeaponDamage(this);
+  }
+
+  /**
+   * Cast this spell: spends its Mana Point cost, rolls a Spellcraft
+   * check, and rolls damage if the spell has a damage formula set.
+   */
+  async rollCast() {
+    if (this.type !== "spell") return;
+    if (!this.actor) return;
+    return rollSpellCast(this);
+  }
+
+  /**
+   * Use this technick: spends its Mana Point cost (if any) and posts
+   * its description to chat. Mechanical resolution is left to the
+   * table, since technick effects vary too widely to auto-resolve.
+   */
+  async rollUse() {
+    if (this.type !== "technick") return;
+    if (!this.actor) return;
+    return rollTechnickUse(this);
   }
 }

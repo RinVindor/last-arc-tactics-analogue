@@ -137,3 +137,92 @@ export async function rollWeaponAttack(weapon) {
 
   return roll;
 }
+
+/**
+ * Cast a spell: spend its Mana Point cost (posting a warning and refusing
+ * to roll if the actor doesn't have enough), then roll a Spellcraft check
+ * and, if the spell has a damage formula, roll that damage too.
+ * (Chapter 8: Magick — casting is a Spellcraft check paid for with MP.)
+ *
+ * @param {Item} spell  The spell Item being cast.
+ * @returns {Promise<Roll|null>}  The Spellcraft roll, or null if uncastable.
+ */
+export async function rollSpellCast(spell) {
+  const actor = spell.actor;
+  if (!actor) return null;
+
+  const cost = spell.system.manaCost ?? 0;
+  const mp = actor.system.resources.mp;
+
+  if (cost > mp.value) {
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="last-arc-attack"><div class="attack-outcome outcome-miss">${
+        game.i18n.format("LASTARC.NotEnoughMana", { name: spell.name, cost, current: mp.value })
+      }</div></div>`
+    });
+    return null;
+  }
+
+  if (cost > 0) await actor.update({ "system.resources.mp.value": mp.value - cost });
+
+  const skill = actor.system.skills.spellcraft;
+  const roll = await new Roll("1d20 + @total", { total: skill?.total ?? 0 }).evaluate();
+
+  await roll.toMessage({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    flavor: game.i18n.format("LASTARC.RollSpellCast", { spell: spell.name })
+  });
+
+  if (spell.system.damage?.formula) {
+    const damageRoll = await new Roll(spell.system.damage.formula).evaluate();
+    await damageRoll.toMessage({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      flavor: game.i18n.format("LASTARC.RollSpellDamage", { spell: spell.name })
+    });
+  }
+
+  return roll;
+}
+
+/**
+ * Use a technick: spend its Mana Point cost (if any), posting a warning
+ * and refusing to activate if the actor doesn't have enough. Technicks
+ * cover too wide a range of bespoke effects to auto-resolve mechanically
+ * (see the item's Description), so this just announces the activation.
+ *
+ * @param {Item} technick  The technick Item being used.
+ * @returns {Promise<boolean>}  Whether the technick was successfully activated.
+ */
+export async function rollTechnickUse(technick) {
+  const actor = technick.actor;
+  if (!actor) return false;
+
+  const cost = technick.system.manaCost ?? 0;
+  const mp = actor.system.resources.mp;
+
+  if (cost > mp.value) {
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="last-arc-attack"><div class="attack-outcome outcome-miss">${
+        game.i18n.format("LASTARC.NotEnoughMana", { name: technick.name, cost, current: mp.value })
+      }</div></div>`
+    });
+    return false;
+  }
+
+  if (cost > 0) await actor.update({ "system.resources.mp.value": mp.value - cost });
+
+  const description = technick.system.description
+    ? `<div class="attack-note">${technick.system.description}</div>`
+    : "";
+
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="last-arc-attack"><strong>${technick.name}</strong> — ${
+      game.i18n.localize("LASTARC.TechnickActivated")
+    }${description}</div>`
+  });
+
+  return true;
+}
