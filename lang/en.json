@@ -154,6 +154,8 @@
     "Cast": "Cast",
     "Use": "Use",
     "RollSpellCast": "Casting {spell} (Spellcraft)",
+    "HighArcana": "High Arcana",
+    "SpellVsDefence": "vs. {target} ({defenceType} {defence})",
     "RollSpellDamage": "{spell} Damage",
     "TechnickActivated": "Activated",
     "NotEnoughMana": "{name} costs {cost} MP, but {current} remain — not enough Mana Points.",

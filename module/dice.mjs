@@ -177,10 +177,15 @@ export async function rollWeaponAttack(weapon) {
 }
 
 /**
- * Cast a spell: spend its Mana Point cost (posting a warning and refusing
- * to roll if the actor doesn't have enough), then roll a Spellcraft check
- * and, if the spell has a damage formula, roll that damage too.
- * (Chapter 8: Magick — casting is a Spellcraft check paid for with MP.)
+ * Cast a spell (Chapter 8): checks Mana Points and action-economy
+ * availability before spending either (so a failed pre-check never
+ * wastes a resource), then rolls a Spellcraft check. Spells aren't
+ * attacks (no natural 20/1 auto-success/fail), so this compares the
+ * check straight against the target's chosen Defence, if any. On
+ * success, evaluates the spell's effect tiers (tier1 -> tier2 -> tier3,
+ * highest threshold met first) and rolls that tier's damage formula if
+ * it has one; falls back to the spell's flat damage formula if no tier
+ * has a label set.
  *
  * @param {Item} spell  The spell Item being cast.
  * @returns {Promise<Roll|null>}  The Spellcraft roll, or null if uncastable.
@@ -189,7 +194,8 @@ export async function rollSpellCast(spell) {
   const actor = spell.actor;
   if (!actor) return null;
 
-  const cost = spell.system.manaCost ?? 0;
+  const system = spell.system;
+  const cost = (system.manaCost ?? 0) * (system.highArcana ? 2 : 1);
   const mp = actor.system.resources.mp;
 
   if (cost > mp.value) {
@@ -202,22 +208,75 @@ export async function rollSpellCast(spell) {
     return null;
   }
 
+  const spent = await actor.spendAction(system.castingTime);
+  if (!spent) {
+    ui.notifications?.warn(
+      game.i18n.format("LASTARC.NoActionAvailable", {
+        name: spell.name,
+        category: game.i18n.localize(LAST_ARC.actionCategories[system.castingTime] ?? system.castingTime)
+      })
+    );
+    return null;
+  }
+
   if (cost > 0) await actor.update({ "system.resources.mp.value": mp.value - cost });
 
   const skill = actor.system.skills.spellcraft;
   const roll = await new Roll("1d20 + @total", { total: skill?.total ?? 0 }).evaluate();
 
+  const target = Array.from(game.user.targets)[0];
+  const targetActor = target?.actor;
+  const targetDefence = (system.defenceType !== "none")
+    ? (targetActor?.system?.defences?.[system.defenceType]?.total ?? null)
+    : null;
+
+  let outcome;
+  if (system.defenceType === "none") outcome = "hit";
+  else if (targetDefence === null) outcome = "unknown";
+  else outcome = roll.total >= targetDefence ? "hit" : "miss";
+
+  // Pick the first tier (highest threshold first) whose threshold the
+  // roll total meets, or whose threshold is blank (an "any success" tier).
+  const tiers = [system.tier1, system.tier2, system.tier3].filter(t => t?.label);
+  tiers.sort((a, b) => (b.threshold ?? -Infinity) - (a.threshold ?? -Infinity));
+  const reachedTier = (outcome === "hit")
+    ? tiers.find(t => t.threshold === null || t.threshold === undefined || roll.total >= t.threshold)
+    : null;
+
+  const categoryLabel = game.i18n.localize(LAST_ARC.actionCategories[system.castingTime] ?? system.castingTime);
+  const outcomeLabels = { hit: "LASTARC.OutcomeHit", miss: "LASTARC.OutcomeMiss", unknown: "LASTARC.OutcomeNoTarget" };
+
+  const lines = [`<div class="last-arc-attack">`];
+  lines.push(`<strong>${spell.name}</strong> — ${categoryLabel}${system.highArcana ? ` (${game.i18n.localize("LASTARC.HighArcana")})` : ""}`);
+  if (target && targetDefence !== null) {
+    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.SpellVsDefence", {
+      target: target.name,
+      defenceType: game.i18n.localize(LAST_ARC.defences[system.defenceType]?.label ?? system.defenceType),
+      defence: targetDefence
+    })}</div>`);
+  }
+  if (system.defenceType !== "none") {
+    lines.push(`<div class="attack-outcome outcome-${outcome}">${game.i18n.localize(outcomeLabels[outcome])}</div>`);
+  }
+  if (reachedTier) {
+    lines.push(`<div class="attack-note"><strong>${reachedTier.label}</strong></div>`);
+  }
+  lines.push(`</div>`);
+
   await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor }),
-    flavor: game.i18n.format("LASTARC.RollSpellCast", { spell: spell.name })
+    flavor: lines.join("")
   });
 
-  if (spell.system.damage?.formula) {
-    const damageRoll = await new Roll(spell.system.damage.formula).evaluate();
-    await damageRoll.toMessage({
-      speaker: ChatMessage.getSpeaker({ actor }),
-      flavor: game.i18n.format("LASTARC.RollSpellDamage", { spell: spell.name })
-    });
+  if (outcome === "hit") {
+    const damageFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
+    if (damageFormula) {
+      const damageRoll = await new Roll(damageFormula).evaluate();
+      await damageRoll.toMessage({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        flavor: game.i18n.format("LASTARC.RollSpellDamage", { spell: spell.name })
+      });
+    }
   }
 
   return roll;

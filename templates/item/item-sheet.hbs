@@ -91,18 +91,71 @@
         <option value="green" {{#if (eq system.school "green")}}selected{{/if}}>Green Magick</option>
         <option value="red" {{#if (eq system.school "red")}}selected{{/if}}>Red Magick</option>
         <option value="white" {{#if (eq system.school "white")}}selected{{/if}}>White Magick</option>
-        <option value="highArcana" {{#if (eq system.school "highArcana")}}selected{{/if}}>High Arcana</option>
       </select>
       <label>Mana Cost</label>
       <input type="number" name="system.manaCost" value="{{system.manaCost}}" min="0">
+      <label>High Arcana</label>
+      <input type="checkbox" name="system.highArcana" {{#if system.highArcana}}checked{{/if}} title="Doubles the Mana Cost above when cast. High Arcana is an upgraded casting, not a 6th school.">
     </div>
     <div class="field-row">
-      <label>Damage Formula</label>
-      <input type="text" name="system.damage.formula" value="{{system.damage.formula}}">
+      <label>Casting Time</label>
+      <select name="system.castingTime">
+        {{#each actionCategoryOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq c.key ../system.castingTime)}}selected{{/if}}>{{c.label}}</option>
+        {{/each}}
+      </select>
+      <label>vs. Defence</label>
+      <select name="system.defenceType">
+        <option value="none" {{#if (eq system.defenceType "none")}}selected{{/if}}>None (unopposed)</option>
+        <option value="fortitude" {{#if (eq system.defenceType "fortitude")}}selected{{/if}}>Fortitude</option>
+        <option value="reflex" {{#if (eq system.defenceType "reflex")}}selected{{/if}}>Reflex</option>
+        <option value="will" {{#if (eq system.defenceType "will")}}selected{{/if}}>Will</option>
+      </select>
+    </div>
+    <div class="field-row">
       <label>Range</label>
-      <input type="text" name="system.range" value="{{system.range}}">
+      <input type="text" name="system.range" value="{{system.range}}" placeholder="e.g. 12 squares">
       <label>Target</label>
-      <input type="text" name="system.target" value="{{system.target}}">
+      <input type="text" name="system.target" value="{{system.target}}" placeholder="e.g. One creature within 12 squares and line of sight">
+    </div>
+
+    <div class="field-row">
+      <label>Fallback Damage Formula</label>
+      <input type="text" name="system.damage.formula" value="{{system.damage.formula}}" title="Used only if none of the 3 effect tiers below have a label set.">
+      <label>Damage Type</label>
+      <select name="system.damage.type">
+        {{#each damageTypeOptions as |d|}}
+        <option value="{{d.key}}" {{#if (eq d.key ../system.damage.type)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Effect Tiers (optional — leave a tier's label blank to skip it)</label>
+    </div>
+    <div class="field-row">
+      <label>Tier 1 Threshold</label>
+      <input type="number" name="system.tier1.threshold" value="{{system.tier1.threshold}}" placeholder="blank = any success" title="Roll total needed to reach this tier. Leave blank for 'any successful check'.">
+      <label>Tier 1 Effect</label>
+      <input type="text" name="system.tier1.label" value="{{system.tier1.label}}" placeholder="e.g. Full effect: 2d6 dark damage, -10 Break Threshold">
+      <label>Damage</label>
+      <input type="text" name="system.tier1.damageFormula" value="{{system.tier1.damageFormula}}" placeholder="e.g. 2d6">
+    </div>
+    <div class="field-row">
+      <label>Tier 2 Threshold</label>
+      <input type="number" name="system.tier2.threshold" value="{{system.tier2.threshold}}" placeholder="blank = any success">
+      <label>Tier 2 Effect</label>
+      <input type="text" name="system.tier2.label" value="{{system.tier2.label}}" placeholder="e.g. Partial effect: half damage, -5 Break Threshold">
+      <label>Damage</label>
+      <input type="text" name="system.tier2.damageFormula" value="{{system.tier2.damageFormula}}">
+    </div>
+    <div class="field-row">
+      <label>Tier 3 Threshold</label>
+      <input type="number" name="system.tier3.threshold" value="{{system.tier3.threshold}}" placeholder="blank = any success">
+      <label>Tier 3 Effect</label>
+      <input type="text" name="system.tier3.label" value="{{system.tier3.label}}">
+      <label>Damage</label>
+      <input type="text" name="system.tier3.damageFormula" value="{{system.tier3.damageFormula}}">
     </div>
     {{/if}}
 

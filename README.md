@@ -95,22 +95,43 @@ as the foundation for everything else:
 - **Break an Object** now rolls a Str check against a DC you set per use
   (the book's Break DC varies 5–80 by the object's size, listed in the
   action's own description as a quick reference).
+- **The Magick system's casting infrastructure** (Chapter 8): spells now
+  have a proper **Casting Time** (integrated with the same action economy
+  as combat actions — casting spends the matching Primary/Secondary/
+  Minor/All-Out slot), a **vs. Defence** field (Fortitude/Reflex/Will, or
+  none for unopposed effects like buffs and heals), and up to **3 effect
+  tiers** per spell (each with its own success threshold, effect text,
+  and damage formula) to model spells with graduated outcomes — e.g. "DC
+  20: full effect; otherwise: half effect" — without forcing every spell
+  into a single flat success/fail. Spells aren't attacks, so casting
+  doesn't get the natural-20/1 auto-success/fail treatment weapon attacks
+  do, matching the book's "Spells are not attacks" rule. **High Arcana**
+  is a checkbox (doubles Mana Cost when cast) rather than a 6th school,
+  matching how the book actually presents it. No spells are pre-authored
+  yet — this is infrastructure only; add spells as Items the same way you
+  would weapons or actions.
 
 ### Not yet built (candidates for the next pass)
 
 - Automatic damage application to a target's HP, and Break Gauge steps that
   trigger automatically off of Break Threshold being exceeded (currently the
   Break Gauge track is adjusted manually via the ▲/▼ buttons).
-- Status-condition tracking (grabbed, grappled, prone) — Grab and Grapple
-  roll correctly now, but nothing yet tracks or applies their resulting
-  conditions' mechanical effects (speed 0, attack penalties, etc.).
+- Status-condition tracking (grabbed, grappled, prone, and the various
+  conditions spells can inflict — blinded, silenced, petrified, etc.) —
+  several rolls resolve correctly now, but nothing yet tracks or applies
+  their resulting mechanical effects automatically.
 - Counterattack and Activate Trap remain reference-card-only, since they
   trigger off a *different* creature's action rather than a single roll.
 - There's no "object" entity in Foundry to attack automatically — Attack
   an Object still needs its Ref Defence entered manually (reference table
   in the action's description), same as Break an Object's DC.
+- The actual spell catalog (~50-56 spells across 5 schools) isn't
+  authored yet — only the casting infrastructure is built.
+- "Cast defensively" (a -5 penalty per threatening creature, to avoid
+  provoking a counterattack) isn't automated — there's no roll-time
+  options dialog anywhere in this system yet, so this is a manual
+  adjustment for now.
 - Talent trees / Advanced Classes (Chapter 12).
-- The full Magick system (spell schools, casting rules, Chapter 8).
 - Performances (Bard, Chapter 9) and Technicks beyond a basic item type.
 - Compendium packs (pre-built spells, technicks, equipment, bestiary).
 - Active Effects integration for equipment/status bonuses.
