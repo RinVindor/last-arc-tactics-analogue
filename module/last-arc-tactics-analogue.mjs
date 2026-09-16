@@ -59,3 +59,25 @@ Hooks.once("init", () => {
 
   console.log("Last Arc: Tactics Analogue | Ready");
 });
+
+/**
+ * Combat Tracker integration (Chapter 10): automatically reset the
+ * active combatant's action economy (Primary/Secondary/Minor) whenever
+ * the turn or round advances — covering turn-to-turn advances, round
+ * rollovers, combat starting, and the GM manually clicking a different
+ * combatant in the tracker. Only the GM's client performs the write, to
+ * avoid every connected client racing to update the same actor.
+ *
+ * The manual Reset Actions button on the sheet's Actions tab still works
+ * independently of this — it's kept as a fallback for tables without an
+ * active GM client, or for resetting mid-turn if something comes up.
+ */
+Hooks.on("updateCombat", async (combat, changed) => {
+  if (!("turn" in changed) && !("round" in changed)) return;
+  if (!game.user.isGM) return;
+
+  const actor = combat.combatant?.actor;
+  if (!actor || actor.type !== "character") return;
+
+  await actor.resetActions();
+});

@@ -56,8 +56,12 @@ as the foundation for everything else:
   action's category (Primary/Secondary/Minor/All-Out/Reaction) determines
   which slot it spends when used, with the book's downgrade rules applied
   automatically (a Primary can cover a Secondary or Minor use; a Secondary
-  can cover a Minor use). A manual Reset button clears the three slots at
-  the start of a turn — this isn't yet hooked into Foundry's Combat Tracker.
+  can cover a Minor use). The active combatant's three slots reset
+  automatically when the Combat Tracker's turn or round advances (GM
+  client only, to avoid every connected client racing to write the same
+  update) — the manual Reset Actions button on the sheet still works
+  independently, as a fallback for tables without an active GM client, or
+  for resetting mid-turn if something comes up.
   `macros/create-starter-actions.js` bulk-creates the **full 34-action
   catalog** from Chapter 10. Five of them roll automatically when used —
   **Disarm**, **Grab**, **Suppressing an Enemy's Attack**, **Aiding an
@@ -73,8 +77,6 @@ as the foundation for everything else:
 - Automatic damage application to a target's HP, and Break Gauge steps that
   trigger automatically off of Break Threshold being exceeded (currently the
   Break Gauge track is adjusted manually via the ▲/▼ buttons).
-- Automatic action-economy reset tied to Foundry's Combat Tracker (currently
-  manual, via the Reset Actions button).
 - Opposed rolls that depend on *another* creature's roll (Block, Grapple)
   and status-condition tracking (grabbed, grappled, prone) — these remain
   reference-card-only, since automating them needs a trigger/response flow
@@ -87,6 +89,18 @@ as the foundation for everything else:
 - Compendium packs (pre-built spells, technicks, equipment, bestiary).
 - Active Effects integration for equipment/status bonuses.
 - Airships, Aeons, and other advanced-chapter content.
+
+### Known caveats
+
+- The Combat Tracker auto-reset only fires from a connected **GM** client
+  (deliberately, to avoid every connected player's client racing to write
+  the same actor update). If no GM is connected when a turn advances, use
+  the manual Reset Actions button instead.
+- Adding or removing a combatant *mid-combat* can shift Foundry's internal
+  turn index in a way that looks like a genuine turn change even when it
+  isn't — this is a documented quirk of Foundry's own `updateCombat` hook,
+  not something specific to this system. Worst case, it triggers an extra,
+  harmless reset; it won't lose or corrupt anything.
 
 ## Installation (manual, for development/testing)
 
