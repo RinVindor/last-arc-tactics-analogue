@@ -133,6 +133,51 @@
       <label>Provokes Counterattack</label>
       <input type="checkbox" name="system.provokesCounterattack" {{#if system.provokesCounterattack}}checked{{/if}}>
     </div>
+
+    <div class="field-row">
+      <label>Roll Type</label>
+      <select name="system.rollType">
+        <option value="none" {{#if (eq system.rollType "none")}}selected{{/if}}>None (reference only)</option>
+        <option value="attack" {{#if (eq system.rollType "attack")}}selected{{/if}}>Attack Roll</option>
+        <option value="skillCheck" {{#if (eq system.rollType "skillCheck")}}selected{{/if}}>Skill Check</option>
+      </select>
+    </div>
+
+    {{#if (eq system.rollType "attack")}}
+    <div class="field-row">
+      <label>Weapon Skill</label>
+      <select name="system.checkKey">
+        {{#each weaponSkillOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.checkKey)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>Roll Modifier</label>
+      <input type="number" name="system.checkModifier" value="{{system.checkModifier}}" title="Flat bonus/penalty to your own roll, e.g. Grab's -5">
+    </div>
+    <div class="field-row">
+      <label>Fixed Target Defence</label>
+      <input type="number" name="system.targetNumber" value="{{system.targetNumber}}" placeholder="blank = target's real Ref Defence" title="e.g. Suppress = 10, Aid Attack = 15. Leave blank to use the target's actual Ref Defence.">
+      <label>Defence Bonus</label>
+      <input type="number" name="system.targetNumberBonus" value="{{system.targetNumberBonus}}" title="Added to the target's real Ref Defence instead of overriding it, e.g. Disarm's +10 (ignored if Fixed Target Defence is set)">
+    </div>
+    {{/if}}
+
+    {{#if (eq system.rollType "skillCheck")}}
+    <div class="field-row">
+      <label>Skill</label>
+      <select name="system.checkKey">
+        {{#each skillOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.checkKey)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>Roll Modifier</label>
+      <input type="number" name="system.checkModifier" value="{{system.checkModifier}}">
+    </div>
+    <div class="field-row">
+      <label>DC</label>
+      <input type="number" name="system.targetNumber" value="{{system.targetNumber}}" placeholder="e.g. 20 for Aid Spellcraft" title="A flat DC to beat, e.g. Aiding a Spellcraft Check is DC 20.">
+    </div>
+    {{/if}}
     {{/if}}
 
     <div class="field-row description">

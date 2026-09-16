@@ -24,6 +24,40 @@ export async function rollLastArcCheck({ actor, parts = [], data = {}, flavor = 
 }
 
 /**
+ * Shared attack-roll resolution: 1d20 + skillTotal + modifier, compared
+ * against either a fixed target number, the targeted token's real Ref
+ * Defence (plus an optional bonus), or left unresolved if nothing is
+ * targeted. Does NOT post to chat — callers build their own flavor text
+ * around the result so weapon attacks and action-item checks can each
+ * have their own messaging.
+ *
+ * @param {object} options
+ * @param {number} [options.skillTotal]    The rolling skill's total modifier.
+ * @param {number} [options.modifier]      An extra flat modifier on the roll itself (e.g. Grab's -5).
+ * @param {number|null} [options.fixedDefence]  Overrides the target's real Ref Defence entirely.
+ * @param {number} [options.defenceBonus]  Added to the target's real Ref Defence (ignored if fixedDefence is set).
+ * @returns {Promise<{roll: Roll, natural: number|null, outcome: string, targetDefence: number|null, target: Token|null}>}
+ */
+async function resolveAttackRoll({ skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0 } = {}) {
+  const roll = await new Roll("1d20 + @total + @modifier", { total: skillTotal, modifier }).evaluate();
+  const natural = roll.dice[0]?.total ?? null;
+
+  const target = Array.from(game.user.targets)[0];
+  const targetActor = target?.actor;
+  const realDefence = targetActor?.system?.defences?.reflex?.total ?? null;
+  const targetDefence = (fixedDefence !== null && fixedDefence !== undefined)
+    ? fixedDefence
+    : (realDefence !== null ? realDefence + defenceBonus : null);
+
+  let outcome = "unknown";
+  if (natural === 20) outcome = "critical";
+  else if (natural === 1) outcome = "fumble";
+  else if (targetDefence !== null) outcome = roll.total >= targetDefence ? "hit" : "miss";
+
+  return { roll, natural, outcome, targetDefence, target };
+}
+
+/**
  * Double the number of dice in the first "NdX" term of a formula, per the
  * ranged Critical Hit rule (Chapter 10: "you roll double the weapon's
  * damage dice"). Bonus flat modifiers are untouched.
@@ -91,17 +125,7 @@ export async function rollWeaponAttack(weapon) {
   const skillKey = weapon.system.skill;
   const skill = actor.system.weaponSkills[skillKey];
 
-  const roll = await new Roll("1d20 + @total", { total: skill?.total ?? 0 }).evaluate();
-  const natural = roll.dice[0]?.total ?? null;
-
-  const target = Array.from(game.user.targets)[0];
-  const targetActor = target?.actor;
-  const targetDefence = targetActor?.system?.defences?.reflex?.total ?? null;
-
-  let outcome = "unknown";
-  if (natural === 20) outcome = "critical";
-  else if (natural === 1) outcome = "fumble";
-  else if (targetDefence !== null) outcome = roll.total >= targetDefence ? "hit" : "miss";
+  const { roll, outcome, targetDefence, target } = await resolveAttackRoll({ skillTotal: skill?.total ?? 0 });
 
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${weapon.name}</strong> — ${game.i18n.localize("LASTARC.Attack")}`);
@@ -230,11 +254,52 @@ export async function rollTechnickUse(technick) {
 }
 
 /**
+ * Roll the mechanical check behind a combat action Item that has its
+ * rollType set to "attack" or "skillCheck" (e.g. Disarm, Grab,
+ * Suppressing an Enemy's Attack, Aiding an Attack Roll, Aiding a
+ * Spellcraft Check). Does not spend the action-economy slot — that's
+ * handled by useCombatAction, regardless of the roll's outcome.
+ *
+ * @param {Item} action
+ * @returns {Promise<{roll: Roll, outcome: string, targetDefence: number|null, target: Token|null}|null>}
+ *   null if this action has no roll behind it (rollType "none").
+ */
+async function rollActionCheck(action) {
+  const actor = action.actor;
+  const system = action.system;
+
+  if (system.rollType === "attack") {
+    const skill = actor.system.weaponSkills[system.checkKey];
+    return resolveAttackRoll({
+      skillTotal: skill?.total ?? 0,
+      modifier: system.checkModifier ?? 0,
+      fixedDefence: system.targetNumber,
+      defenceBonus: system.targetNumberBonus ?? 0
+    });
+  }
+
+  if (system.rollType === "skillCheck") {
+    const skill = actor.system.skills[system.checkKey];
+    const dc = system.targetNumber;
+    const roll = await new Roll("1d20 + @total + @modifier", {
+      total: skill?.total ?? 0,
+      modifier: system.checkModifier ?? 0
+    }).evaluate();
+    const outcome = (dc !== null && dc !== undefined) ? (roll.total >= dc ? "hit" : "miss") : "unknown";
+    return { roll, outcome, targetDefence: dc, target: null };
+  }
+
+  return null;
+}
+
+/**
  * Use a combat action Item (Chapter 10): spend the matching Primary/
  * Secondary/Minor/All-Out slot from the actor's turn (applying the
  * book's downgrade rules — see LastArcActor#spendAction), or spend
- * nothing for a Reaction. Posts a reference card to chat on success;
- * warns instead of posting if no matching action was available.
+ * nothing for a Reaction. If the action has rollType "attack" or
+ * "skillCheck" set, also makes that roll and reports hit/miss; otherwise
+ * just posts a reference card. Warns instead of posting if no matching
+ * action was available this turn.
  *
  * @param {Item} action  The action Item being used.
  * @returns {Promise<boolean>}  Whether the action was actually available and used.
@@ -261,9 +326,42 @@ export async function useCombatAction(action) {
     ? `<div class="attack-note">${action.system.description}</div>`
     : "";
 
-  await ChatMessage.create({
+  const result = await rollActionCheck(action);
+
+  if (!result) {
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="last-arc-attack"><strong>${action.name}</strong> — ${categoryLabel}${provokes}${description}</div>`
+    });
+    return true;
+  }
+
+  const outcomeLabels = {
+    critical: "LASTARC.OutcomeCriticalHit",
+    fumble: "LASTARC.OutcomeFumble",
+    hit: "LASTARC.OutcomeHit",
+    miss: "LASTARC.OutcomeMiss",
+    unknown: "LASTARC.OutcomeNoTarget"
+  };
+
+  const lines = [`<div class="last-arc-attack">`];
+  lines.push(`<strong>${action.name}</strong> — ${categoryLabel}`);
+  if (result.target) {
+    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.AttackVsTarget", {
+      target: result.target.name,
+      defence: result.targetDefence
+    })}</div>`);
+  } else if (result.targetDefence !== null && result.targetDefence !== undefined) {
+    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.CheckVsDC", { dc: result.targetDefence })}</div>`);
+  }
+  lines.push(`<div class="attack-outcome outcome-${result.outcome}">${game.i18n.localize(outcomeLabels[result.outcome])}</div>`);
+  lines.push(provokes);
+  lines.push(description);
+  lines.push(`</div>`);
+
+  await result.roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor }),
-    content: `<div class="last-arc-attack"><strong>${action.name}</strong> — ${categoryLabel}${provokes}${description}</div>`
+    flavor: lines.join("")
   });
 
   return true;

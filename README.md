@@ -58,8 +58,15 @@ as the foundation for everything else:
   automatically (a Primary can cover a Secondary or Minor use; a Secondary
   can cover a Minor use). A manual Reset button clears the three slots at
   the start of a turn — this isn't yet hooked into Foundry's Combat Tracker.
-  `macros/create-starter-actions.js` bulk-creates 19 ready-to-drag actions
-  spanning all 5 categories, pulled from the book's own examples.
+  `macros/create-starter-actions.js` bulk-creates the **full 34-action
+  catalog** from Chapter 10. Five of them roll automatically when used —
+  **Disarm**, **Grab**, **Suppressing an Enemy's Attack**, **Aiding an
+  Attack Roll**, and **Aiding a Spellcraft Check** — resolved against
+  either a fixed DC/Defence or the targeted token's real Ref Defence plus
+  a bonus, sharing the same hit/miss/crit/fumble logic as weapon attacks.
+  Any action's roll behaviour (Weapon Skill/Skill used, flat modifier,
+  fixed target number, or defence bonus) is editable on its own item
+  sheet under "Roll Type".
 
 ### Not yet built (candidates for the next pass)
 
@@ -68,12 +75,12 @@ as the foundation for everything else:
   Break Gauge track is adjusted manually via the ▲/▼ buttons).
 - Automatic action-economy reset tied to Foundry's Combat Tracker (currently
   manual, via the Reset Actions button).
-- The remaining special actions from Chapter 10 not in the starter set
-  (Grab, Grapple, Attack/Break an Object, the Aid Another variants, Reload,
-  Retrieve a Stored Item, etc.) and their opposed-check/status-condition
-  mechanics (grabbed, grappled, prone) — these can be added as more Action
-  items, but aren't mechanically automated (no dice rolling tied to them yet
-  beyond spending the action slot and posting a reference card).
+- Opposed rolls that depend on *another* creature's roll (Block, Grapple)
+  and status-condition tracking (grabbed, grappled, prone) — these remain
+  reference-card-only, since automating them needs a trigger/response flow
+  beyond a single actor's Use button.
+- Object/environment stats (break DCs, object Ref Defence) aren't tracked
+  anywhere, so Break/Attack an Object still need the DC entered manually.
 - Talent trees / Advanced Classes (Chapter 12).
 - The full Magick system (spell schools, casting rules, Chapter 8).
 - Performances (Bard, Chapter 9) and Technicks beyond a basic item type.

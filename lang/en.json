@@ -131,6 +131,7 @@
 
     "Attack": "Attack",
     "AttackVsTarget": "vs. {target} (Ref {defence})",
+    "CheckVsDC": "vs. DC {dc}",
     "CriticalHit": "Critical Hit!",
     "OutcomeCriticalHit": "Critical Hit! (Natural 20)",
     "OutcomeFumble": "Fumble! (Natural 1)",
