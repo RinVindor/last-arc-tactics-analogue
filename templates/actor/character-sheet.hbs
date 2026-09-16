@@ -11,7 +11,7 @@
           <select name="system.details.race">
             <option value="">—</option>
             {{#each raceOptions as |r|}}
-              <option value="{{r.key}}" {{#if (eq r.key system.details.race)}}selected{{/if}}>{{r.label}}</option>
+              <option value="{{r.key}}" {{#if (eq r.key ../system.details.race)}}selected{{/if}}>{{r.label}}</option>
             {{/each}}
           </select>
         </label>
@@ -19,7 +19,7 @@
         <label>{{localize "LASTARC.Class"}}
           <select name="system.details.class">
             {{#each classOptions as |c|}}
-              <option value="{{c.key}}" {{#if (eq c.key system.details.class)}}selected{{/if}}>{{c.label}}</option>
+              <option value="{{c.key}}" {{#if (eq c.key ../system.details.class)}}selected{{/if}}>{{c.label}}</option>
             {{/each}}
           </select>
         </label>

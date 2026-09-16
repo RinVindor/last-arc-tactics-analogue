@@ -23,13 +23,13 @@
       <label>Weapon Skill</label>
       <select name="system.skill">
         {{#each weaponSkillOptions as |s|}}
-        <option value="{{s.key}}" {{#if (eq s.key system.skill)}}selected{{/if}}>{{s.label}}</option>
+        <option value="{{s.key}}" {{#if (eq s.key ../system.skill)}}selected{{/if}}>{{s.label}}</option>
         {{/each}}
       </select>
       <label>Attribute</label>
       <select name="system.attackAttribute">
         {{#each attributeOptions as |a|}}
-        <option value="{{a.key}}" {{#if (eq a.key system.attackAttribute)}}selected{{/if}}>{{a.label}}</option>
+        <option value="{{a.key}}" {{#if (eq a.key ../system.attackAttribute)}}selected{{/if}}>{{a.label}}</option>
         {{/each}}
       </select>
     </div>
@@ -39,7 +39,7 @@
       <label>Damage Type</label>
       <select name="system.damage.type">
         {{#each damageTypeOptions as |d|}}
-        <option value="{{d.key}}" {{#if (eq d.key system.damage.type)}}selected{{/if}}>{{d.label}}</option>
+        <option value="{{d.key}}" {{#if (eq d.key ../system.damage.type)}}selected{{/if}}>{{d.label}}</option>
         {{/each}}
       </select>
     </div>
@@ -127,7 +127,7 @@
       <label>Category</label>
       <select name="system.category">
         {{#each actionCategoryOptions as |c|}}
-        <option value="{{c.key}}" {{#if (eq c.key system.category)}}selected{{/if}}>{{c.label}}</option>
+        <option value="{{c.key}}" {{#if (eq c.key ../system.category)}}selected{{/if}}>{{c.label}}</option>
         {{/each}}
       </select>
       <label>Provokes Counterattack</label>
