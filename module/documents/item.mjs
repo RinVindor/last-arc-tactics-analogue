@@ -1,4 +1,10 @@
-import { rollWeaponAttack, rollWeaponDamage, rollSpellCast, rollTechnickUse } from "../dice.mjs";
+import {
+  rollWeaponAttack,
+  rollWeaponDamage,
+  rollSpellCast,
+  rollTechnickUse,
+  useCombatAction
+} from "../dice.mjs";
 
 export default class LastArcItem extends Item {
 
@@ -40,5 +46,18 @@ export default class LastArcItem extends Item {
     if (this.type !== "technick") return;
     if (!this.actor) return;
     return rollTechnickUse(this);
+  }
+
+  /**
+   * Use this combat action: spends the appropriate slot from the
+   * actor's turn (Primary/Secondary/Minor/All-Out, with downgrade
+   * rules — see LastArcActor#spendAction), or, for a Reaction, spends
+   * nothing. Posts a reference card to chat either way; warns instead
+   * if no matching action was available this turn.
+   */
+  async useAction() {
+    if (this.type !== "action") return;
+    if (!this.actor) return;
+    return useCombatAction(this);
   }
 }

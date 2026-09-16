@@ -102,6 +102,16 @@ export default class LastArcActor extends Actor {
     system.initiative.die = classData.initiativeDie;
     system.initiative.total = (system.initiative.misc ?? 0);
     system.damageBonus = system.levelBonus + (system.damageBonusMisc ?? 0);
+
+    // ----- Action Economy availability (Chapter 10) -----
+    // A slot is "available" as a given category if either its own named
+    // slot is unused, or a higher, still-unused slot could downgrade
+    // into it (Primary -> Secondary/Minor; Secondary -> Minor).
+    const econ = system.actionEconomy;
+    econ.primaryAvailable = !econ.primaryUsed;
+    econ.secondaryAvailable = !econ.secondaryUsed || !econ.primaryUsed;
+    econ.minorAvailable = !econ.minorUsed || !econ.secondaryUsed || !econ.primaryUsed;
+    econ.allOutAvailable = !econ.primaryUsed && !econ.secondaryUsed && !econ.minorUsed;
   }
 
   /* -------------------------------------------- */
@@ -197,5 +207,80 @@ export default class LastArcActor extends Actor {
     const next = Math.min(5, Math.max(0, current + delta));
     if (next === current) return;
     return this.update({ "system.breakGauge.value": next });
+  }
+
+  /**
+   * Attempt to spend an action of the given category from this turn's
+   * economy (Chapter 10). Applies the downgrade rules: a Primary action
+   * can cover a Secondary or Minor use; a Secondary can cover a Minor
+   * use (but never the reverse). An All-Out use consumes all three at
+   * once, and is only available if none have been spent yet. Reactions
+   * (Block, Counterattack, etc.) don't touch the economy at all.
+   *
+   * @param {"primary"|"secondary"|"minor"|"allOut"|"reaction"} category
+   * @returns {Promise<boolean>}  Whether an action was actually available and spent.
+   */
+  async spendAction(category) {
+    const econ = this.system.actionEconomy;
+
+    if (category === "reaction") return true;
+
+    if (category === "primary") {
+      if (econ.primaryUsed) return false;
+      await this.update({ "system.actionEconomy.primaryUsed": true });
+      return true;
+    }
+
+    if (category === "secondary") {
+      if (!econ.secondaryUsed) {
+        await this.update({ "system.actionEconomy.secondaryUsed": true });
+        return true;
+      }
+      if (!econ.primaryUsed) {
+        await this.update({ "system.actionEconomy.primaryUsed": true });
+        return true;
+      }
+      return false;
+    }
+
+    if (category === "minor") {
+      if (!econ.minorUsed) {
+        await this.update({ "system.actionEconomy.minorUsed": true });
+        return true;
+      }
+      if (!econ.secondaryUsed) {
+        await this.update({ "system.actionEconomy.secondaryUsed": true });
+        return true;
+      }
+      if (!econ.primaryUsed) {
+        await this.update({ "system.actionEconomy.primaryUsed": true });
+        return true;
+      }
+      return false;
+    }
+
+    if (category === "allOut") {
+      if (econ.primaryUsed || econ.secondaryUsed || econ.minorUsed) return false;
+      await this.update({
+        "system.actionEconomy.primaryUsed": true,
+        "system.actionEconomy.secondaryUsed": true,
+        "system.actionEconomy.minorUsed": true
+      });
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * Reset all three action economy slots — call at the start of the
+   * character's turn.
+   */
+  async resetActions() {
+    return this.update({
+      "system.actionEconomy.primaryUsed": false,
+      "system.actionEconomy.secondaryUsed": false,
+      "system.actionEconomy.minorUsed": false
+    });
   }
 }

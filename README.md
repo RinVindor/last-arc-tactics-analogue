@@ -45,14 +45,35 @@ as the foundation for everything else:
   check, and attribute check.
 - **Break Threshold** and **Damage Reduction** are calculated and shown on
   the sheet (armour contributes DR; Break Threshold = Fortitude Defence + misc).
+- **Weapon Skills** (Chapter 5): the 5 attack-resolution skills (1-Handed,
+  2-Handed, Light Weapon, Ranged, Unarmed) — distinct from the general
+  Skills list, with a Proficient toggle (a -5 penalty applies if unchecked,
+  rather than a Trained bonus). Weapon items correctly roll against one of
+  these 5, not the general Skills list.
+- **The Action Economy** (Chapter 10): actions are their own Item type —
+  drag one from the sidebar/a compendium onto a character (or use the
+  bundled starter macro, see below) to add it to their Actions tab. Each
+  action's category (Primary/Secondary/Minor/All-Out/Reaction) determines
+  which slot it spends when used, with the book's downgrade rules applied
+  automatically (a Primary can cover a Secondary or Minor use; a Secondary
+  can cover a Minor use). A manual Reset button clears the three slots at
+  the start of a turn — this isn't yet hooked into Foundry's Combat Tracker.
+  `macros/create-starter-actions.js` bulk-creates 19 ready-to-drag actions
+  spanning all 5 categories, pulled from the book's own examples.
 
 ### Not yet built (candidates for the next pass)
 
 - Automatic damage application to a target's HP, and Break Gauge steps that
   trigger automatically off of Break Threshold being exceeded (currently the
   Break Gauge track is adjusted manually via the ▲/▼ buttons).
-- The action economy (primary/secondary/minor/all-out actions) and the many
-  special actions in Chapter 10 (grapple, disarm, block, counterattack, etc.).
+- Automatic action-economy reset tied to Foundry's Combat Tracker (currently
+  manual, via the Reset Actions button).
+- The remaining special actions from Chapter 10 not in the starter set
+  (Grab, Grapple, Attack/Break an Object, the Aid Another variants, Reload,
+  Retrieve a Stored Item, etc.) and their opposed-check/status-condition
+  mechanics (grabbed, grappled, prone) — these can be added as more Action
+  items, but aren't mechanically automated (no dice rolling tied to them yet
+  beyond spending the action slot and posting a reference card).
 - Talent trees / Advanced Classes (Chapter 12).
 - The full Magick system (spell schools, casting rules, Chapter 8).
 - Performances (Bard, Chapter 9) and Technicks beyond a basic item type.
@@ -80,6 +101,7 @@ module/dice.mjs                 Core d20 roll helper
 templates/                      Handlebars templates
 lang/en.json                    Localization strings
 css/last-arc.css                Sheet styling
+macros/create-starter-actions.js  Paste into a Foundry Macro to bulk-create starter Action items
 ```
 
 ## Extending this system

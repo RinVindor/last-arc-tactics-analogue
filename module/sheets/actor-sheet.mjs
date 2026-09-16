@@ -33,7 +33,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemRollUse: LastArcCharacterSheet.#onItemRollUse,
       itemToggleEquip: LastArcCharacterSheet.#onItemToggleEquip,
       breakGaugeUp: LastArcCharacterSheet.#onBreakGaugeUp,
-      breakGaugeDown: LastArcCharacterSheet.#onBreakGaugeDown
+      breakGaugeDown: LastArcCharacterSheet.#onBreakGaugeDown,
+      itemUseAction: LastArcCharacterSheet.#onItemUseAction,
+      resetActions: LastArcCharacterSheet.#onResetActions,
+      toggleActionSlot: LastArcCharacterSheet.#onToggleActionSlot
     }
   };
 
@@ -107,6 +110,20 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.gear = this.actor.items.filter(i => i.type === "gear");
     context.spells = this.actor.items.filter(i => i.type === "spell");
     context.technicks = this.actor.items.filter(i => i.type === "technick");
+
+    // Combat Actions (Chapter 10) — dragged/added onto the actor, grouped
+    // by category so Primary/Secondary/Minor/All-Out/Reaction are easy
+    // to tell apart at a glance.
+    const allActions = this.actor.items.filter(i => i.type === "action");
+    context.actionsByCategory = Object.keys(LAST_ARC.actionCategories).map(key => ({
+      key,
+      label: game.i18n.localize(LAST_ARC.actionCategories[key]),
+      items: allActions.filter(a => a.system.category === key)
+    })).filter(group => group.items.length > 0);
+    context.hasActions = allActions.length > 0;
+
+    // Action economy slot state, for the tracker UI
+    context.actionEconomy = system.actionEconomy;
 
     // Break Gauge track (6 steps, 0 = Normal ... 5 = Broken)
     context.breakGaugeSteps = LAST_ARC.breakGauge.map((step, index) => ({
@@ -223,5 +240,33 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   static #onBreakGaugeDown() {
     this.actor.shiftBreakGauge(1); // move down the track = more penalties
+  }
+
+  static #onItemUseAction(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.useAction();
+  }
+
+  static #onResetActions() {
+    this.actor.resetActions();
+  }
+
+  /**
+   * Manually toggle one action-economy slot without going through an
+   * Item — useful for marking a slot used/free directly, or for
+   * spending an All-Out action that isn't tied to a specific Item.
+   */
+  static #onToggleActionSlot(event, target) {
+    const slot = target.dataset.slot; // "primary" | "secondary" | "minor" | "allOut"
+    const econ = this.actor.system.actionEconomy;
+
+    if (slot === "allOut") {
+      if (econ.allOutAvailable) this.actor.spendAction("allOut");
+      else this.actor.resetActions();
+      return;
+    }
+
+    const usedKey = `${slot}Used`;
+    this.actor.update({ [`system.actionEconomy.${usedKey}`]: !econ[usedKey] });
   }
 }

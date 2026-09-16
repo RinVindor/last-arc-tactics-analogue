@@ -527,6 +527,73 @@
   min-height: 160px;
 }
 
+/* ---------- Actions tab ---------- */
+
+.action-economy-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  background: var(--la-panel);
+  border: 1px solid var(--la-border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.action-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 84px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 2px solid var(--la-border);
+  background: #efe6d6;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.action-slot .slot-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-weight: bold;
+  color: var(--la-text-muted);
+}
+
+.action-slot .slot-state {
+  font-size: 0.85rem;
+  font-weight: bold;
+  color: var(--la-text-muted);
+}
+
+.action-slot.available {
+  border-color: var(--la-accent);
+  background: var(--la-panel);
+}
+
+.action-slot.available .slot-label,
+.action-slot.available .slot-state {
+  color: var(--la-accent);
+}
+
+.action-slot.allout {
+  border-style: dashed;
+}
+
+.reset-actions-btn {
+  margin-left: auto;
+}
+
+.action-hint {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--la-text-muted);
+  margin: 4px 0 10px;
+}
+
 /* ---------- Chat cards ---------- */
 
 .last-arc-attack {

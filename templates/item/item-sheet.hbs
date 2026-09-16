@@ -7,6 +7,7 @@
 
   <section class="sheet-body">
 
+    {{#unless (eq item.type "action")}}
     <div class="field-row">
       <label>Quantity</label>
       <input type="number" name="system.quantity" value="{{system.quantity}}" min="0">
@@ -15,6 +16,7 @@
       <label>Price</label>
       <input type="text" name="system.price" value="{{system.price}}">
     </div>
+    {{/unless}}
 
     {{#if (eq item.type "weapon")}}
     <div class="field-row">
@@ -117,6 +119,19 @@
         <option value="reaction" {{#if (eq system.actionType "reaction")}}selected{{/if}}>Reaction</option>
         <option value="passive" {{#if (eq system.actionType "passive")}}selected{{/if}}>Passive</option>
       </select>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "action")}}
+    <div class="field-row">
+      <label>Category</label>
+      <select name="system.category">
+        {{#each actionCategoryOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq c.key system.category)}}selected{{/if}}>{{c.label}}</option>
+        {{/each}}
+      </select>
+      <label>Provokes Counterattack</label>
+      <input type="checkbox" name="system.provokesCounterattack" {{#if system.provokesCounterattack}}checked{{/if}}>
     </div>
     {{/if}}
 

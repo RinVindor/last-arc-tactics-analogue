@@ -68,6 +68,7 @@
 
   <nav class="sheet-tabs">
     <a class="tab-link {{#if (eq tab "main")}}active{{/if}}" data-action="changeTab" data-tab="main">{{localize "LASTARC.TabMain"}}</a>
+    <a class="tab-link {{#if (eq tab "actions")}}active{{/if}}" data-action="changeTab" data-tab="actions">{{localize "LASTARC.TabActions"}}</a>
     <a class="tab-link {{#if (eq tab "skills")}}active{{/if}}" data-action="changeTab" data-tab="skills">{{localize "LASTARC.TabSkills"}}</a>
     <a class="tab-link {{#if (eq tab "inventory")}}active{{/if}}" data-action="changeTab" data-tab="inventory">{{localize "LASTARC.TabInventory"}}</a>
     <a class="tab-link {{#if (eq tab "magick")}}active{{/if}}" data-action="changeTab" data-tab="magick">{{localize "LASTARC.TabMagick"}}</a>
@@ -129,6 +130,67 @@
           <label>{{localize "LASTARC.DamageReduction"}}</label>
           <span class="static-value">{{system.damageReduction.total}}</span>
         </div>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "actions")}}
+    <div class="tab-panel">
+      <div class="action-economy-panel">
+        <div class="action-slot {{#unless actionEconomy.primaryUsed}}available{{/unless}}"
+             data-action="toggleActionSlot" data-slot="primary">
+          <span class="slot-label">{{localize "LASTARC.ActionPrimary"}}</span>
+          <span class="slot-state">{{#if actionEconomy.primaryUsed}}{{localize "LASTARC.ActionUsed"}}{{else}}{{localize "LASTARC.ActionAvailable"}}{{/if}}</span>
+        </div>
+        <div class="action-slot {{#unless actionEconomy.secondaryUsed}}available{{/unless}}"
+             data-action="toggleActionSlot" data-slot="secondary">
+          <span class="slot-label">{{localize "LASTARC.ActionSecondary"}}</span>
+          <span class="slot-state">{{#if actionEconomy.secondaryUsed}}{{localize "LASTARC.ActionUsed"}}{{else}}{{localize "LASTARC.ActionAvailable"}}{{/if}}</span>
+        </div>
+        <div class="action-slot {{#unless actionEconomy.minorUsed}}available{{/unless}}"
+             data-action="toggleActionSlot" data-slot="minor">
+          <span class="slot-label">{{localize "LASTARC.ActionMinor"}}</span>
+          <span class="slot-state">{{#if actionEconomy.minorUsed}}{{localize "LASTARC.ActionUsed"}}{{else}}{{localize "LASTARC.ActionAvailable"}}{{/if}}</span>
+        </div>
+        <div class="action-slot allout {{#if actionEconomy.allOutAvailable}}available{{/if}}"
+             data-action="toggleActionSlot" data-slot="allOut">
+          <span class="slot-label">{{localize "LASTARC.ActionAllOut"}}</span>
+          <span class="slot-state">{{#if actionEconomy.allOutAvailable}}{{localize "LASTARC.ActionAvailable"}}{{else}}{{localize "LASTARC.ActionUnavailable"}}{{/if}}</span>
+        </div>
+        <button type="button" class="roll-button reset-actions-btn" data-action="resetActions">
+          {{localize "LASTARC.ResetActions"}}
+        </button>
+      </div>
+
+      <p class="action-hint">{{localize "LASTARC.ActionDragHint"}}</p>
+
+      {{#if hasActions}}
+        {{#each actionsByCategory as |group|}}
+        <div class="item-section">
+          <div class="item-section-header">
+            <h3>{{group.label}}</h3>
+          </div>
+          <ol class="item-list">
+            {{#each group.items as |item|}}
+            <li class="item" data-item-id="{{item.id}}">
+              <img src="{{item.img}}" class="item-img">
+              <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+              {{#if item.system.provokesCounterattack}}
+              <span class="item-detail" title="{{localize 'LASTARC.ProvokesCounterattack'}}"><i class="fa-solid fa-triangle-exclamation"></i></span>
+              {{/if}}
+              <a data-action="itemUseAction" title="{{localize 'LASTARC.UseAction'}}"><i class="fa-solid fa-bolt"></i></a>
+              <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+            </li>
+            {{/each}}
+          </ol>
+        </div>
+        {{/each}}
+      {{else}}
+        <p class="action-hint">{{localize "LASTARC.NoActionsYet"}}</p>
+      {{/if}}
+
+      <div class="item-section-header">
+        <a data-action="itemCreate" data-type="action"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
       </div>
     </div>
     {{/if}}

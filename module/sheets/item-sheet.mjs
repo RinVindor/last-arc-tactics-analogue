@@ -38,6 +38,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.damageTypeOptions = Object.entries(LAST_ARC.damageTypes).map(([key, l]) => ({
       key, label: game.i18n.localize(l)
     }));
+    context.actionCategoryOptions = Object.entries(LAST_ARC.actionCategories).map(([key, l]) => ({
+      key, label: game.i18n.localize(l)
+    }));
     return context;
   }
 

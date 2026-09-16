@@ -1,3 +1,5 @@
+import { LAST_ARC } from "./helpers/config.mjs";
+
 /**
  * Roll the Last Arc: Tactics Analogue core mechanic: 1d20 + modifiers,
  * compared against a GM-set target number.
@@ -222,6 +224,46 @@ export async function rollTechnickUse(technick) {
     content: `<div class="last-arc-attack"><strong>${technick.name}</strong> — ${
       game.i18n.localize("LASTARC.TechnickActivated")
     }${description}</div>`
+  });
+
+  return true;
+}
+
+/**
+ * Use a combat action Item (Chapter 10): spend the matching Primary/
+ * Secondary/Minor/All-Out slot from the actor's turn (applying the
+ * book's downgrade rules — see LastArcActor#spendAction), or spend
+ * nothing for a Reaction. Posts a reference card to chat on success;
+ * warns instead of posting if no matching action was available.
+ *
+ * @param {Item} action  The action Item being used.
+ * @returns {Promise<boolean>}  Whether the action was actually available and used.
+ */
+export async function useCombatAction(action) {
+  const actor = action.actor;
+  if (!actor) return false;
+
+  const category = action.system.category;
+  const spent = await actor.spendAction(category);
+
+  if (!spent) {
+    ui.notifications?.warn(
+      game.i18n.format("LASTARC.NoActionAvailable", { name: action.name, category: game.i18n.localize(LAST_ARC.actionCategories[category] ?? category) })
+    );
+    return false;
+  }
+
+  const categoryLabel = game.i18n.localize(LAST_ARC.actionCategories[category] ?? category);
+  const provokes = action.system.provokesCounterattack
+    ? `<div class="attack-note">${game.i18n.localize("LASTARC.ProvokesCounterattack")}</div>`
+    : "";
+  const description = action.system.description
+    ? `<div class="attack-note">${action.system.description}</div>`
+    : "";
+
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="last-arc-attack"><strong>${action.name}</strong> — ${categoryLabel}${provokes}${description}</div>`
   });
 
   return true;

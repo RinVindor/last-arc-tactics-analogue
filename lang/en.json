@@ -83,6 +83,7 @@
     "TabInventory": "Inventory",
     "TabMagick": "Magick",
     "TabBiography": "Biography",
+    "TabActions": "Actions",
 
     "Level": "Level",
     "Experience": "XP",
@@ -143,7 +144,22 @@
     "RollSpellCast": "Casting {spell} (Spellcraft)",
     "RollSpellDamage": "{spell} Damage",
     "TechnickActivated": "Activated",
-    "NotEnoughMana": "{name} costs {cost} MP, but {current} remain — not enough Mana Points."
+    "NotEnoughMana": "{name} costs {cost} MP, but {current} remain — not enough Mana Points.",
+
+    "ActionPrimary": "Primary",
+    "ActionSecondary": "Secondary",
+    "ActionMinor": "Minor",
+    "ActionAllOut": "All-Out",
+    "ActionReaction": "Reaction",
+    "ActionAvailable": "Available",
+    "ActionUsed": "Used",
+    "ActionUnavailable": "Unavailable",
+    "ResetActions": "Reset Actions",
+    "ActionDragHint": "Drag Action items here from the sidebar or a compendium, or click Add below.",
+    "NoActionsYet": "No actions added yet.",
+    "UseAction": "Use",
+    "ProvokesCounterattack": "Provokes a counterattack",
+    "NoActionAvailable": "No {category} action available for {name}."
   },
 
   "TYPES": {
@@ -155,7 +171,8 @@
       "armor": "Armour",
       "gear": "Gear",
       "spell": "Spell",
-      "technick": "Technick"
+      "technick": "Technick",
+      "action": "Action"
     }
   }
 }

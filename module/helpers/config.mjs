@@ -286,3 +286,21 @@ LAST_ARC.damageTypes = {
   light: "LASTARC.DamageLight",
   dark: "LASTARC.DamageDark"
 };
+
+/* -------------------------------------------- */
+/*  Action Economy (Chapter 10: Combat)          */
+/* -------------------------------------------- */
+
+// Each turn, a character has one Primary, one Secondary, and one Minor
+// action. A Primary can be downgraded to serve as a Secondary or Minor;
+// a Secondary can be downgraded to serve as a Minor (but not upgraded).
+// An All-Out action consumes all three at once. Reactions (Block,
+// Counterattack, Activate Trap) don't consume the normal economy at all
+// — they trigger off other creatures' actions.
+LAST_ARC.actionCategories = {
+  primary: "LASTARC.ActionPrimary",
+  secondary: "LASTARC.ActionSecondary",
+  minor: "LASTARC.ActionMinor",
+  allOut: "LASTARC.ActionAllOut",
+  reaction: "LASTARC.ActionReaction"
+};

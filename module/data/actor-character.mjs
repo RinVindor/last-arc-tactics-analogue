@@ -103,6 +103,18 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
       misc: new NumberField({ required: true, integer: true, initial: 0, min: 0 })
     });
 
+    // Action Economy (Chapter 10): which of this turn's Primary/Secondary/
+    // Minor slots have been spent. Downgrade rules (Primary can cover a
+    // Secondary or Minor; Secondary can cover a Minor) are applied in
+    // LastArcActor#spendAction rather than stored here — this just tracks
+    // the three underlying slots. Reset manually at the start of a turn
+    // via the Actions tab's Reset button.
+    schema.actionEconomy = new SchemaField({
+      primaryUsed: new BooleanField({ required: true, initial: false }),
+      secondaryUsed: new BooleanField({ required: true, initial: false }),
+      minorUsed: new BooleanField({ required: true, initial: false })
+    });
+
     return schema;
   }
 }
