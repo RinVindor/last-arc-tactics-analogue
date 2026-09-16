@@ -118,6 +118,15 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    * @override
    */
   async _processSubmitData(event, form, formData) {
+    // Compare the `form` argument Foundry gave us against the form that's
+    // actually live in the DOM right now, to check for a stale reference.
+    const liveForm = this.element?.querySelector("form.last-arc-character");
+    console.debug("Last Arc | form param === live DOM form?", form === liveForm);
+    console.debug("Last Arc | form param tag/class:", form?.tagName, form?.className);
+    console.debug("Last Arc | form param input[name] count:", form?.querySelectorAll?.("input[name]").length);
+    console.debug("Last Arc | form param outerHTML (first 400 chars):", form?.outerHTML?.slice(0, 400));
+    console.debug("Last Arc | form param isConnected (still attached to page)?", form?.isConnected);
+
     // Read the DOM directly, bypassing any assumptions about Foundry's
     // FormDataExtended wrapper shape, so we can see exactly what the
     // browser thinks the form's current values are at this instant.
