@@ -135,6 +135,35 @@
 
     {{#if (eq tab "skills")}}
     <div class="tab-panel">
+      <h3>{{localize "LASTARC.WeaponSkills"}}</h3>
+      <table class="skills-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>{{localize "LASTARC.WeaponSkills"}}</th>
+            <th>{{localize "LASTARC.Proficient"}}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each weaponSkills as |s|}}
+          <tr>
+            <td class="attr-abbr">{{s.attrAbbr}}</td>
+            <td>{{s.label}}</td>
+            <td class="center">
+              <input type="checkbox" name="system.weaponSkills.{{s.key}}.proficient" {{#if s.proficient}}checked{{/if}}>
+            </td>
+            <td class="center">
+              <button type="button" class="roll-button" data-action="rollWeaponSkill" data-key="{{s.key}}">
+                {{signed s.total}}
+              </button>
+            </td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+
+      <h3>{{localize "LASTARC.Skills"}}</h3>
       <table class="skills-table">
         <thead>
           <tr>

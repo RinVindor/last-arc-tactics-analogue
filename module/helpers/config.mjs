@@ -66,6 +66,32 @@ LAST_ARC.skills = {
 LAST_ARC.trainedSkillBonus = 5;
 
 /* -------------------------------------------- */
+/*  Weapon Skills (Chapter 5)                    */
+/* -------------------------------------------- */
+
+// Weapon Skills are a distinct category from the skills above: they
+// resolve weapon attack rolls (not general skill checks), are determined
+// by weapon size/type rather than being individually trained, and follow
+// different special rules than other skills:
+//  - You cannot Take 10 or Take 20 with a weapon skill.
+//  - A natural 1 always fails, regardless of bonuses/penalties.
+//  - A natural 20 always succeeds; melee attacks also combo (a free
+//    additional attack) and ranged attacks deal a critical hit.
+//  - Attacking with a weapon you aren't proficient with costs a flat -5
+//    penalty (rather than skills' +5 bonus for being Trained).
+LAST_ARC.weaponSkills = {
+  oneHanded: { label: "LASTARC.WeaponSkillOneHanded", attribute: "str" },
+  twoHanded: { label: "LASTARC.WeaponSkillTwoHanded", attribute: "str" },
+  lightWeapon: { label: "LASTARC.WeaponSkillLightWeapon", attribute: "agi" },
+  ranged: { label: "LASTARC.WeaponSkillRanged", attribute: "agi" },
+  unarmed: { label: "LASTARC.WeaponSkillUnarmed", attribute: "str" }
+};
+
+// The flat penalty for attacking with a weapon skill you aren't
+// proficient with (Chapter 5).
+LAST_ARC.nonProficientWeaponPenalty = -5;
+
+/* -------------------------------------------- */
 /*  Break Gauge (Chapter 10: Combat)             */
 /* -------------------------------------------- */
 

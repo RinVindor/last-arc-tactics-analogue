@@ -88,6 +88,16 @@ export default class LastArcActor extends Actor {
       target.total = attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty;
     }
 
+    // ----- Weapon Skills (Chapter 5): non-proficient use applies a flat
+    // penalty rather than a Trained bonus; also affected by Break Gauge. -----
+    for (const [key, weaponSkill] of Object.entries(LAST_ARC.weaponSkills)) {
+      const target = system.weaponSkills[key];
+      const attrMod = system.attributes[weaponSkill.attribute].mod;
+      const proficiencyPenalty = target.proficient ? 0 : LAST_ARC.nonProficientWeaponPenalty;
+      target.attribute = weaponSkill.attribute;
+      target.total = attrMod + proficiencyPenalty + (target.misc ?? 0) + system.breakGauge.penalty;
+    }
+
     // ----- Initiative & damage bonus -----
     system.initiative.die = classData.initiativeDie;
     system.initiative.total = (system.initiative.misc ?? 0);
@@ -124,6 +134,26 @@ export default class LastArcActor extends Actor {
       actor: this,
       parts: ["@total"],
       data: { total: skill.total },
+      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label })
+    });
+  }
+
+  /**
+   * Roll a standalone Weapon Skill check (Chapter 5): d20 + attribute
+   * modifier + proficiency penalty (if any) + misc + Break Gauge penalty.
+   * Note: this is a plain check for reference (e.g. "what's my bonus?");
+   * the special natural-1/natural-20 attack-resolution rules only apply
+   * when actually attacking with a weapon Item — see dice.mjs's
+   * rollWeaponAttack for that.
+   * @param {string} weaponSkillKey  e.g. "oneHanded"
+   */
+  async rollWeaponSkill(weaponSkillKey) {
+    const weaponSkill = this.system.weaponSkills[weaponSkillKey];
+    const label = game.i18n.localize(LAST_ARC.weaponSkills[weaponSkillKey].label);
+    return rollLastArcCheck({
+      actor: this,
+      parts: ["@total"],
+      data: { total: weaponSkill.total },
       flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label })
     });
   }

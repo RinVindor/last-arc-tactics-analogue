@@ -18,9 +18,9 @@
 
     {{#if (eq item.type "weapon")}}
     <div class="field-row">
-      <label>Skill</label>
+      <label>Weapon Skill</label>
       <select name="system.skill">
-        {{#each skillOptions as |s|}}
+        {{#each weaponSkillOptions as |s|}}
         <option value="{{s.key}}" {{#if (eq s.key system.skill)}}selected{{/if}}>{{s.label}}</option>
         {{/each}}
       </select>

@@ -20,6 +20,12 @@ as the foundation for everything else:
   calculated from attributes, class, and level per the core rules.
 - **Skills** (all 16 attribute-linked skills) with a Trained toggle and
   one-click d20 rolls.
+- **Weapon Skills** (Chapter 5): the 5 distinct attack-resolution skills
+  (1-Handed, 2-Handed, Light Weapon, Ranged, Unarmed) — separate from the
+  Skills list above, with a Proficient toggle (non-proficient use applies
+  a flat -5 penalty rather than a Trained bonus). Weapon items now
+  correctly resolve attacks against one of these 5, not the general
+  Skills list.
 - **Base classes & races** as selectable dropdowns, driving HP/MP progression,
   Defence bonuses, and initiative die.
 - **Core d20 mechanic**: every roll button posts a `1d20 + modifiers` roll to

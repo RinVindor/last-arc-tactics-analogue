@@ -9,7 +9,11 @@ export default class LastArcWeaponData extends LastArcItemBaseData {
     const schema = super.defineSchema();
 
     schema.category = new StringField({ required: true, initial: "swords" });
-    schema.skill = new StringField({ required: true, initial: "athletics" });
+    // Which of the 5 Weapon Skills (Chapter 5) resolves this weapon's
+    // attack rolls — not one of the general Skills list. No `choices`
+    // restriction here so existing items with an old value don't fail
+    // validation on load; the dropdown only offers valid weapon skills.
+    schema.skill = new StringField({ required: true, initial: "oneHanded" });
     schema.attackAttribute = new StringField({ required: true, initial: "str", choices: Object.keys(LAST_ARC.attributes) });
 
     // Melee weapons add the attack attribute's modifier to damage (doubled

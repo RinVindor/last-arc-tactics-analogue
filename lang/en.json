@@ -38,6 +38,12 @@
     "SkillStealth": "Stealth",
     "SkillSurvival": "Survival",
 
+    "WeaponSkillOneHanded": "1-Handed",
+    "WeaponSkillTwoHanded": "2-Handed",
+    "WeaponSkillLightWeapon": "Light Weapon",
+    "WeaponSkillRanged": "Ranged",
+    "WeaponSkillUnarmed": "Unarmed",
+
     "ClassBard": "Bard",
     "ClassInitiate": "Initiate",
     "ClassMage": "Mage",
@@ -91,6 +97,8 @@
     "Defences": "Defences",
     "Skills": "Skills",
     "Trained": "Trained",
+    "WeaponSkills": "Weapon Skills",
+    "Proficient": "Proficient",
     "Weapons": "Weapons",
     "Armor": "Armour",
     "Gear": "Gear",

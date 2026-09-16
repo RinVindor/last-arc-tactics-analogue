@@ -29,6 +29,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.skillOptions = Object.entries(LAST_ARC.skills).map(([key, s]) => ({
       key, label: game.i18n.localize(s.label)
     }));
+    context.weaponSkillOptions = Object.entries(LAST_ARC.weaponSkills).map(([key, s]) => ({
+      key, label: game.i18n.localize(s.label)
+    }));
     context.attributeOptions = Object.entries(LAST_ARC.attributes).map(([key, l]) => ({
       key, label: game.i18n.localize(l)
     }));

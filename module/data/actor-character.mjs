@@ -66,6 +66,20 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
       }, {})
     );
 
+    // ----- Weapon Skills (Chapter 5) — a distinct category from Skills
+    // above. "proficient" defaults true; being non-proficient with a
+    // weapon skill applies a flat penalty rather than skills' Trained
+    // bonus (see module/helpers/config.mjs). -----
+    schema.weaponSkills = new SchemaField(
+      Object.keys(LAST_ARC.weaponSkills).reduce((obj, key) => {
+        obj[key] = new SchemaField({
+          proficient: new BooleanField({ required: true, initial: true }),
+          misc: new NumberField({ required: true, integer: true, initial: 0 })
+        });
+        return obj;
+      }, {})
+    );
+
     // ----- Combat -----
     schema.speed = new NumberField({ required: true, integer: true, initial: 6, min: 0 });
     schema.initiative = new SchemaField({

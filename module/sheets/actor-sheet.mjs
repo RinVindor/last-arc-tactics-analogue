@@ -20,6 +20,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     actions: {
       rollAttribute: LastArcCharacterSheet.#onRollAttribute,
       rollSkill: LastArcCharacterSheet.#onRollSkill,
+      rollWeaponSkill: LastArcCharacterSheet.#onRollWeaponSkill,
       rollDefence: LastArcCharacterSheet.#onRollDefence,
       rollInitiative: LastArcCharacterSheet.#onRollInitiative,
       changeTab: LastArcCharacterSheet.#onChangeTab,
@@ -80,6 +81,16 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       attrAbbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[skill.attribute]),
       trained: system.skills[key].trained,
       total: system.skills[key].total
+    }));
+
+    // Weapon Skills (Chapter 5) — distinct from Skills above: "proficient"
+    // rather than "trained", and a different penalty/bonus shape.
+    context.weaponSkills = Object.entries(LAST_ARC.weaponSkills).map(([key, weaponSkill]) => ({
+      key,
+      label: game.i18n.localize(weaponSkill.label),
+      attrAbbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[weaponSkill.attribute]),
+      proficient: system.weaponSkills[key].proficient,
+      total: system.weaponSkills[key].total
     }));
 
     // Class / Race choice lists
@@ -146,6 +157,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   static #onRollSkill(event, target) {
     this.actor.rollSkill(target.dataset.key);
+  }
+
+  static #onRollWeaponSkill(event, target) {
+    this.actor.rollWeaponSkill(target.dataset.key);
   }
 
   static #onRollDefence(event, target) {

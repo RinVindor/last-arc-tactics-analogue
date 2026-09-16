@@ -3,9 +3,62 @@
   --la-accent-light: #a5303f;
   --la-bg: #f4ede2;
   --la-panel: #fffaf2;
+  --la-panel-alt: #f0e6d3;
   --la-border: #c9b79a;
+  --la-text: #2b2320;
+  --la-text-muted: #6b5c4a;
   font-family: "Signika", sans-serif;
-  color: #2b2320;
+  color: var(--la-text);
+}
+
+/* Baseline reset so Foundry's own (typically dark) default theme for
+   *unstyled* generic elements never bleeds through — tables, headings,
+   and form controls get an explicit color/background here. Deliberately
+   NOT resetting a/span/label/p/button: those already have specific,
+   working color rules throughout this file with lower tag-count
+   specificity, and a blanket rule here would silently override them. */
+.last-arc.sheet table,
+.last-arc.sheet th,
+.last-arc.sheet td,
+.last-arc.sheet h1,
+.last-arc.sheet h2,
+.last-arc.sheet h3,
+.last-arc.sheet h4,
+.last-arc.sheet input,
+.last-arc.sheet select,
+.last-arc.sheet textarea {
+  color: var(--la-text);
+  font-family: inherit;
+}
+
+.last-arc.sheet input:not([type="checkbox"]),
+.last-arc.sheet select,
+.last-arc.sheet textarea {
+  background: #fff;
+  border: 1px solid var(--la-border);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+
+.last-arc.sheet input[type="checkbox"] {
+  accent-color: var(--la-accent);
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.last-arc.sheet h3 {
+  color: var(--la-accent);
+  border-bottom: 2px solid var(--la-border);
+  padding-bottom: 4px;
+  margin: 16px 0 8px;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.last-arc.sheet h3:first-child {
+  margin-top: 0;
 }
 
 .last-arc.sheet .window-content {
@@ -310,22 +363,39 @@
 .skills-table {
   width: 100%;
   border-collapse: collapse;
+  background: var(--la-panel);
+  margin-bottom: 8px;
 }
 
-.skills-table th {
+.skills-table thead th {
   text-align: left;
-  border-bottom: 1px solid var(--la-border);
-  padding: 4px;
+  background: var(--la-accent);
+  color: #fff;
+  padding: 6px 8px;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+}
+
+.skills-table tbody tr:nth-child(odd) {
+  background: var(--la-panel);
+}
+
+.skills-table tbody tr:nth-child(even) {
+  background: var(--la-panel-alt);
 }
 
 .skills-table td {
-  padding: 4px;
-  border-bottom: 1px solid #e5dccb;
+  padding: 6px 8px;
+  color: var(--la-text);
+  border-bottom: 1px solid var(--la-border);
 }
 
 .skills-table .attr-abbr {
   font-size: 0.7rem;
-  color: #8a7a63;
+  font-weight: bold;
+  color: var(--la-accent);
   width: 40px;
 }
 
@@ -350,7 +420,11 @@
 
 .item-section-header h3 {
   margin: 0;
+  padding-bottom: 0;
+  border-bottom: none;
   color: var(--la-accent);
+  text-transform: none;
+  letter-spacing: normal;
 }
 
 .item-list {

@@ -87,7 +87,7 @@ export async function rollWeaponAttack(weapon) {
   if (!actor) return null;
 
   const skillKey = weapon.system.skill;
-  const skill = actor.system.skills[skillKey];
+  const skill = actor.system.weaponSkills[skillKey];
 
   const roll = await new Roll("1d20 + @total", { total: skill?.total ?? 0 }).evaluate();
   const natural = roll.dice[0]?.total ?? null;
