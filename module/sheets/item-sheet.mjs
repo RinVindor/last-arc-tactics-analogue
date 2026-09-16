@@ -42,26 +42,19 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
    * WORKAROUND: this Foundry build has been observed to pass a stale,
    * already-detached `form` reference into `_processSubmitData` after a
    * submitOnChange-triggered re-render, causing edits to silently fail to
-   * persist (the update executes against an empty/orphaned form). Detect
-   * this and substitute the live DOM form before letting the normal
-   * framework submission pipeline proceed. (Confirmed via diagnostic
-   * logging against the actor sheet; applying the same fix here since
-   * item edits showed the identical symptom.)
+   * persist. Substituting a fresh FormDataExtended still hits an internal
+   * shape mismatch deeper in the default pipeline ("must be constructed
+   * with a DataModel or Object"), so this bypasses that pipeline entirely:
+   * read the live form directly and call document.update() ourselves.
    * @override
    */
   async _processSubmitData(event, form, formData) {
-    const liveForm = this.element?.querySelector("form.last-arc-item");
-    let effectiveForm = form;
-    let effectiveFormData = formData;
-
-    if (liveForm && liveForm !== form) {
-      console.warn("Last Arc | Stale form reference detected on submit — substituting live DOM form.");
-      effectiveForm = liveForm;
-      effectiveFormData = new foundry.applications.ux.FormDataExtended(liveForm);
-    }
+    const liveForm = this.element?.querySelector("form.last-arc-item") ?? form;
+    const liveData = new foundry.applications.ux.FormDataExtended(liveForm).object;
 
     try {
-      return await super._processSubmitData(event, effectiveForm, effectiveFormData);
+      await this.document.update(liveData);
+      console.debug("Last Arc | Item saved OK:", this.item.system);
     } catch (err) {
       console.error("Last Arc | Item form submission FAILED:", err);
       ui.notifications?.error(`Last Arc: failed to save item changes — ${err.message}`);
