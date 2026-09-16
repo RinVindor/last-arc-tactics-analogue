@@ -57,6 +57,21 @@ Hooks.once("init", () => {
     return num >= 0 ? `+${num}` : `${num}`;
   });
 
+  // ----- Combat Tracker initiative formula -----
+  // Each class has its own initiative die (Chapter 3: d4/d6/d8/d10/d12),
+  // stored at system.initiative.die, plus a flat misc modifier at
+  // system.initiative.misc. Actor#getRollData() exposes system fields
+  // without the "system." prefix, so "@initiative.die" resolves to e.g.
+  // the string "d6" — which Foundry's dice parser accepts as shorthand
+  // for "1d6" — and the whole formula becomes e.g. "d6 + 0".
+  // Without this, the Combat Tracker's own Roll Initiative button falls
+  // back to core's default formula ("@attributes.init.mod"), which this
+  // system's actors don't have, throwing an "Unresolved StringTerm" error.
+  CONFIG.Combat.initiative = {
+    formula: "@initiative.die + @initiative.misc",
+    decimals: 0
+  };
+
   console.log("Last Arc: Tactics Analogue | Ready");
 });
 
@@ -73,11 +88,28 @@ Hooks.once("init", () => {
  * active GM client, or for resetting mid-turn if something comes up.
  */
 Hooks.on("updateCombat", async (combat, changed) => {
-  if (!("turn" in changed) && !("round" in changed)) return;
-  if (!game.user.isGM) return;
+  console.debug("Last Arc | updateCombat fired. changed:", changed,
+    "| isGM:", game.user.isGM,
+    "| combat.combatant:", combat.combatant?.name,
+    "| combat.combatant.actor:", combat.combatant?.actor?.name,
+    "| combat.combatant.actor.type:", combat.combatant?.actor?.type);
+
+  if (!("turn" in changed) && !("round" in changed)) {
+    console.debug("Last Arc | updateCombat: no turn/round in changed, skipping.");
+    return;
+  }
+  if (!game.user.isGM) {
+    console.debug("Last Arc | updateCombat: not GM, skipping.");
+    return;
+  }
 
   const actor = combat.combatant?.actor;
-  if (!actor || actor.type !== "character") return;
+  if (!actor || actor.type !== "character") {
+    console.debug("Last Arc | updateCombat: no valid character actor, skipping.");
+    return;
+  }
 
+  console.debug("Last Arc | updateCombat: resetting actions for", actor.name);
   await actor.resetActions();
+  console.debug("Last Arc | updateCombat: reset complete. actionEconomy now:", actor.system.actionEconomy);
 });

@@ -30,6 +30,13 @@ as the foundation for everything else:
   Defence bonuses, and initiative die.
 - **Core d20 mechanic**: every roll button posts a `1d20 + modifiers` roll to
   chat.
+- **Combat Tracker initiative**: `CONFIG.Combat.initiative` is set to each
+  class's initiative die + misc modifier, so the Tracker's own Roll
+  Initiative icon works correctly (rather than falling back to core's
+  default formula, which doesn't match this system's data). Rolling
+  initiative from the character sheet also syncs into the Tracker — adding
+  the actor's token as a combatant first if it isn't one yet — so either
+  button keeps the sheet and the Tracker in agreement.
 - **Basic inventory**: Weapon, Armour, Gear, Spell, and Technick items, with
   attack/damage rolling and equip toggles for weapons/armour.
 - **Attack resolution**: attacking with a weapon rolls `1d20 + weapon skill`

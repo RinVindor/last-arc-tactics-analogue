@@ -187,6 +187,14 @@ export default class LastArcActor extends Actor {
   /**
    * Roll initiative-die based combat initiative (class die + misc).
    */
+  /**
+   * Roll initiative-die based combat initiative (class die + misc).
+   * Also syncs the result into the active Combat Tracker: if this
+   * actor's token isn't already a combatant, it's added first (the
+   * same effect as the token HUD's "Toggle Combat State"), mirroring
+   * the sheet button's behaviour to the Tracker's own Roll Initiative
+   * icon so either one keeps things in sync.
+   */
   async rollLastArcInitiative() {
     const { die, misc } = this.system.initiative;
     const roll = await new Roll(`${die} + @misc`, { misc }).evaluate();
@@ -194,6 +202,20 @@ export default class LastArcActor extends Actor {
       speaker: ChatMessage.getSpeaker({ actor: this }),
       flavor: game.i18n.localize("LASTARC.RollInitiative")
     });
+
+    const combat = game.combat;
+    if (combat) {
+      let combatant = combat.getCombatantByActor(this.id);
+      if (!combatant) {
+        const token = this.getActiveTokens()[0];
+        if (token) {
+          await token.document.toggleCombatant(true);
+          combatant = combat.getCombatantByActor(this.id);
+        }
+      }
+      if (combatant) await combatant.update({ initiative: roll.total });
+    }
+
     return roll;
   }
 
