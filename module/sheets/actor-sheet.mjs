@@ -117,26 +117,29 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    * diagnose an intermittent save issue — remove once resolved.
    * @override
    */
+  /**
+   * WORKAROUND: this Foundry build has been observed to pass a stale,
+   * already-detached `form` reference into `_processSubmitData` after a
+   * submitOnChange-triggered re-render, causing edits to silently fail to
+   * persist (the update executes against an empty/orphaned form). Detect
+   * this and substitute the live DOM form before letting the normal
+   * framework submission pipeline proceed.
+   * @override
+   */
   async _processSubmitData(event, form, formData) {
-    // Compare the `form` argument Foundry gave us against the form that's
-    // actually live in the DOM right now, to check for a stale reference.
     const liveForm = this.element?.querySelector("form.last-arc-character");
-    console.debug("Last Arc | form param === live DOM form?", form === liveForm);
-    console.debug("Last Arc | form param tag/class:", form?.tagName, form?.className);
-    console.debug("Last Arc | form param input[name] count:", form?.querySelectorAll?.("input[name]").length);
-    console.debug("Last Arc | form param outerHTML (first 400 chars):", form?.outerHTML?.slice(0, 400));
-    console.debug("Last Arc | form param isConnected (still attached to page)?", form?.isConnected);
+    let effectiveForm = form;
+    let effectiveFormData = formData;
 
-    // Read the DOM directly, bypassing any assumptions about Foundry's
-    // FormDataExtended wrapper shape, so we can see exactly what the
-    // browser thinks the form's current values are at this instant.
-    const rawEntries = Object.fromEntries(new FormData(form).entries());
-    console.debug("Last Arc | RAW form snapshot at submit:", rawEntries);
-    console.debug("Last Arc | formData param received:", formData);
+    if (liveForm && liveForm !== form) {
+      console.warn("Last Arc | Stale form reference detected on submit — substituting live DOM form.");
+      effectiveForm = liveForm;
+      effectiveFormData = new foundry.applications.ux.FormDataExtended(liveForm);
+    }
 
     try {
-      const result = await super._processSubmitData(event, form, formData);
-      console.debug("Last Arc | Actor update resolved OK. mp.value is now:", this.actor.system.resources.mp.value);
+      const result = await super._processSubmitData(event, effectiveForm, effectiveFormData);
+      console.debug("Last Arc | Actor saved OK. mp.value is now:", this.actor.system.resources.mp.value);
       return result;
     } catch (err) {
       console.error("Last Arc | Actor form submission FAILED:", err);
