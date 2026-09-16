@@ -111,12 +111,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   }
 
   /**
-   * WORKAROUND: this Foundry build has been observed to pass a stale,
+   * WORKAROUND: this Foundry build was observed to pass a stale,
    * already-detached `form` reference into `_processSubmitData` after a
    * submitOnChange-triggered re-render, causing edits to silently fail to
-   * persist. Substituting a fresh FormDataExtended still hits an internal
-   * shape mismatch deeper in the default pipeline ("must be constructed
-   * with a DataModel or Object"), so this bypasses that pipeline entirely:
+   * persist. This bypasses the default submission pipeline entirely:
    * read the live form directly and call document.update() ourselves.
    * @override
    */
@@ -126,7 +124,6 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
     try {
       await this.document.update(liveData);
-      console.debug("Last Arc | Actor saved OK. mp.value is now:", this.actor.system.resources.mp.value);
     } catch (err) {
       console.error("Last Arc | Actor form submission FAILED:", err);
       ui.notifications?.error(`Last Arc: failed to save character changes — ${err.message}`);

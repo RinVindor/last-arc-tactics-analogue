@@ -82,3 +82,17 @@ The data model and config are intentionally centralized in
 `module/helpers/config.mjs` — add new skills, classes, or races there first,
 then wire up any new fields in the corresponding `module/data/*.mjs` schema
 and template.
+
+## Technical notes
+
+**Form submission workaround (`_processSubmitData` in both sheet classes):**
+on Foundry v14 (confirmed on build 14.367), the default `submitOnChange`
+form-submission pipeline was found to intermittently receive a stale,
+already-detached `<form>` element reference after a re-render — silently
+persisting an empty/orphaned form instead of the live one, with no error.
+Both `LastArcCharacterSheet` and `LastArcItemSheet` override
+`_processSubmitData` to bypass the default pipeline: they read the live
+form directly from `this.element` and call `document.update()` themselves.
+If a future Foundry release fixes this upstream, these overrides should be
+safe to remove — the constructor/schema code they call
+(`foundry.applications.ux.FormDataExtended`) is stable, documented API.
