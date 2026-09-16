@@ -67,6 +67,16 @@
     "RaceNasha": "Nasha",
     "RaceOrc": "Orc",
 
+    "SizeFine": "Fine",
+    "SizeDiminutive": "Diminutive",
+    "SizeTiny": "Tiny",
+    "SizeSmall": "Small",
+    "SizeMedium": "Medium",
+    "SizeLarge": "Large",
+    "SizeHuge": "Huge",
+    "SizeGargantuan": "Gargantuan",
+    "SizeColossal": "Colossal",
+
     "DamageSlashing": "Slashing",
     "DamagePiercing": "Piercing",
     "DamageBludgeoning": "Bludgeoning",
@@ -88,6 +98,7 @@
     "Level": "Level",
     "Experience": "XP",
     "Race": "Race",
+    "Size": "Size",
     "Class": "Class",
     "HitPoints": "Hit Points",
     "ManaPoints": "Mana Points",
@@ -160,7 +171,10 @@
     "NoActionsYet": "No actions added yet.",
     "UseAction": "Use",
     "ProvokesCounterattack": "Provokes a counterattack",
-    "NoActionAvailable": "No {category} action available for {name}."
+    "NoActionAvailable": "No {category} action available for {name}.",
+    "OutcomeNoIncomingAttack": "No attack on record to block — nothing has targeted you recently.",
+    "BlockingAttackFrom": "Blocking an attack from {name}",
+    "OpposedRollFrom": "{name}'s opposed roll"
   },
 
   "TYPES": {

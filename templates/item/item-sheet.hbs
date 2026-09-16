@@ -140,6 +140,9 @@
         <option value="none" {{#if (eq system.rollType "none")}}selected{{/if}}>None (reference only)</option>
         <option value="attack" {{#if (eq system.rollType "attack")}}selected{{/if}}>Attack Roll</option>
         <option value="skillCheck" {{#if (eq system.rollType "skillCheck")}}selected{{/if}}>Skill Check</option>
+        <option value="attributeCheck" {{#if (eq system.rollType "attributeCheck")}}selected{{/if}}>Attribute Check</option>
+        <option value="opposedGrapple" {{#if (eq system.rollType "opposedGrapple")}}selected{{/if}}>Opposed Grapple</option>
+        <option value="block" {{#if (eq system.rollType "block")}}selected{{/if}}>Block (vs. last incoming attack)</option>
       </select>
     </div>
 
@@ -176,6 +179,43 @@
     <div class="field-row">
       <label>DC</label>
       <input type="number" name="system.targetNumber" value="{{system.targetNumber}}" placeholder="e.g. 20 for Aid Spellcraft" title="A flat DC to beat, e.g. Aiding a Spellcraft Check is DC 20.">
+    </div>
+    {{/if}}
+
+    {{#if (eq system.rollType "attributeCheck")}}
+    <div class="field-row">
+      <label>Attribute</label>
+      <select name="system.checkKey">
+        {{#each attributeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.checkKey)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>Roll Modifier</label>
+      <input type="number" name="system.checkModifier" value="{{system.checkModifier}}">
+    </div>
+    <div class="field-row">
+      <label>DC</label>
+      <input type="number" name="system.targetNumber" value="{{system.targetNumber}}" placeholder="varies per use — e.g. an object's Break DC" title="A flat DC to beat. For Break an Object this varies by the object's size (5-80) — fill in per use.">
+    </div>
+    {{/if}}
+
+    {{#if (eq system.rollType "opposedGrapple")}}
+    <div class="field-row">
+      <label>Roll Modifier</label>
+      <input type="number" name="system.checkModifier" value="{{system.checkModifier}}" title="Both sides roll Unarmed + size modifier automatically; this adds an extra modifier to your own roll only.">
+    </div>
+    {{/if}}
+
+    {{#if (eq system.rollType "block")}}
+    <div class="field-row">
+      <label>Weapon Skill</label>
+      <select name="system.checkKey">
+        {{#each weaponSkillOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.checkKey)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>Roll Modifier</label>
+      <input type="number" name="system.checkModifier" value="{{system.checkModifier}}" title="Rolled vs. whatever attack most recently targeted you. A cumulative -5 per Block used since your last turn is applied automatically.">
     </div>
     {{/if}}
     {{/if}}

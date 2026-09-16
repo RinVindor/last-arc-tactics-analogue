@@ -88,28 +88,11 @@ Hooks.once("init", () => {
  * active GM client, or for resetting mid-turn if something comes up.
  */
 Hooks.on("updateCombat", async (combat, changed) => {
-  console.debug("Last Arc | updateCombat fired. changed:", changed,
-    "| isGM:", game.user.isGM,
-    "| combat.combatant:", combat.combatant?.name,
-    "| combat.combatant.actor:", combat.combatant?.actor?.name,
-    "| combat.combatant.actor.type:", combat.combatant?.actor?.type);
-
-  if (!("turn" in changed) && !("round" in changed)) {
-    console.debug("Last Arc | updateCombat: no turn/round in changed, skipping.");
-    return;
-  }
-  if (!game.user.isGM) {
-    console.debug("Last Arc | updateCombat: not GM, skipping.");
-    return;
-  }
+  if (!("turn" in changed) && !("round" in changed)) return;
+  if (!game.user.isGM) return;
 
   const actor = combat.combatant?.actor;
-  if (!actor || actor.type !== "character") {
-    console.debug("Last Arc | updateCombat: no valid character actor, skipping.");
-    return;
-  }
+  if (!actor || actor.type !== "character") return;
 
-  console.debug("Last Arc | updateCombat: resetting actions for", actor.name);
   await actor.resetActions();
-  console.debug("Last Arc | updateCombat: reset complete. actionEconomy now:", actor.system.actionEconomy);
 });

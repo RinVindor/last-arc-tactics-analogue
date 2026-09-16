@@ -96,12 +96,15 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       total: system.weaponSkills[key].total
     }));
 
-    // Class / Race choice lists
+    // Class / Race / Size choice lists
     context.classOptions = Object.entries(LAST_ARC.classes).map(([key, c]) => ({
       key, label: game.i18n.localize(c.label)
     }));
     context.raceOptions = Object.entries(LAST_ARC.races).map(([key, r]) => ({
       key, label: game.i18n.localize(r.label)
+    }));
+    context.sizeOptions = Object.entries(LAST_ARC.sizes).map(([key, label]) => ({
+      key, label: game.i18n.localize(label)
     }));
 
     // Items grouped by type

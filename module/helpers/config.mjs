@@ -304,3 +304,73 @@ LAST_ARC.actionCategories = {
   allOut: "LASTARC.ActionAllOut",
   reaction: "LASTARC.ActionReaction"
 };
+
+/* -------------------------------------------- */
+/*  Creature Size (Chapter 10)                   */
+/* -------------------------------------------- */
+
+LAST_ARC.sizes = {
+  fine: "LASTARC.SizeFine",
+  diminutive: "LASTARC.SizeDiminutive",
+  tiny: "LASTARC.SizeTiny",
+  small: "LASTARC.SizeSmall",
+  medium: "LASTARC.SizeMedium",
+  large: "LASTARC.SizeLarge",
+  huge: "LASTARC.SizeHuge",
+  gargantuan: "LASTARC.SizeGargantuan",
+  colossal: "LASTARC.SizeColossal"
+};
+
+// Opposed grapple check bonus/penalty by size (Chapter 10). Smaller
+// creatures are penalised; larger creatures get a bonus — the opposite
+// sign convention from an object's size-based Reflex modifier below,
+// since being big helps you grapple but makes you easier to hit.
+LAST_ARC.grappleSizeModifier = {
+  fine: -20,
+  diminutive: -15,
+  tiny: -10,
+  small: -5,
+  medium: 0,
+  large: 5,
+  huge: 10,
+  gargantuan: 15,
+  colossal: 20
+};
+
+// Break Threshold bonus by size (Chapter 10) — larger creatures can
+// take more damage before their fighting ability is reduced. Sizes
+// smaller than Medium gain no bonus (i.e. 0, same as Medium).
+LAST_ARC.breakThresholdSizeBonus = {
+  fine: 0,
+  diminutive: 0,
+  tiny: 0,
+  small: 0,
+  medium: 0,
+  large: 5,
+  huge: 10,
+  gargantuan: 20,
+  colossal: 50
+};
+
+/* -------------------------------------------- */
+/*  Object Statistics (Chapter 10)               */
+/* -------------------------------------------- */
+
+// Reference stats by size for unattended objects: a flat Reflex Defence
+// modifier (added to a base, which varies by whether the object is
+// stationary/moving/held — see Attack an Object's description), a
+// Durability score, and a Break DC for a Str check to break it. There's
+// no in-system "object" entity to look these up automatically against,
+// so this table exists as reference data (surfaced in the starter
+// actions' descriptions) rather than being wired into a roll directly.
+LAST_ARC.objectSizes = {
+  fine: { reflexModifier: 20, durability: 5, breakDC: 5 },
+  diminutive: { reflexModifier: 15, durability: 10, breakDC: 10 },
+  tiny: { reflexModifier: 10, durability: 15, breakDC: 10 },
+  small: { reflexModifier: 5, durability: 20, breakDC: 15 },
+  medium: { reflexModifier: 0, durability: 30, breakDC: 15 },
+  large: { reflexModifier: -5, durability: 40, breakDC: 25 },
+  huge: { reflexModifier: -10, durability: 50, breakDC: 30 },
+  gargantuan: { reflexModifier: -15, durability: 70, breakDC: 40 },
+  colossal: { reflexModifier: -20, durability: 100, breakDC: 80 }
+};

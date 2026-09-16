@@ -27,6 +27,7 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
     schema.details = new SchemaField({
       race: new StringField({ required: true, initial: "" }),
       class: new StringField({ required: true, initial: "warrior", choices: Object.keys(LAST_ARC.classes) }),
+      size: new StringField({ required: true, initial: "medium", choices: Object.keys(LAST_ARC.sizes) }),
       level: new NumberField({ required: true, integer: true, initial: 1, min: 1, max: 20 }),
       xp: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
       biography: new HTMLField({ required: false, initial: "" })

@@ -31,14 +31,19 @@ export async function rollLastArcCheck({ actor, parts = [], data = {}, flavor = 
  * around the result so weapon attacks and action-item checks can each
  * have their own messaging.
  *
+ * If there's a target, this also remembers the roll as that target's
+ * "most recent incoming attack" (an actor flag), so they can react with
+ * a Block action afterward — see the "block" rollType in rollActionCheck.
+ *
  * @param {object} options
  * @param {number} [options.skillTotal]    The rolling skill's total modifier.
  * @param {number} [options.modifier]      An extra flat modifier on the roll itself (e.g. Grab's -5).
  * @param {number|null} [options.fixedDefence]  Overrides the target's real Ref Defence entirely.
  * @param {number} [options.defenceBonus]  Added to the target's real Ref Defence (ignored if fixedDefence is set).
+ * @param {string} [options.attackerName]  Name to remember alongside the target's incoming-attack flag.
  * @returns {Promise<{roll: Roll, natural: number|null, outcome: string, targetDefence: number|null, target: Token|null}>}
  */
-async function resolveAttackRoll({ skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0 } = {}) {
+async function resolveAttackRoll({ skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0, attackerName = "" } = {}) {
   const roll = await new Roll("1d20 + @total + @modifier", { total: skillTotal, modifier }).evaluate();
   const natural = roll.dice[0]?.total ?? null;
 
@@ -53,6 +58,10 @@ async function resolveAttackRoll({ skillTotal = 0, modifier = 0, fixedDefence = 
   if (natural === 20) outcome = "critical";
   else if (natural === 1) outcome = "fumble";
   else if (targetDefence !== null) outcome = roll.total >= targetDefence ? "hit" : "miss";
+
+  if (targetActor) {
+    await targetActor.setFlag(game.system.id, "incomingAttack", { total: roll.total, attackerName });
+  }
 
   return { roll, natural, outcome, targetDefence, target };
 }
@@ -125,7 +134,10 @@ export async function rollWeaponAttack(weapon) {
   const skillKey = weapon.system.skill;
   const skill = actor.system.weaponSkills[skillKey];
 
-  const { roll, outcome, targetDefence, target } = await resolveAttackRoll({ skillTotal: skill?.total ?? 0 });
+  const { roll, outcome, targetDefence, target } = await resolveAttackRoll({
+    skillTotal: skill?.total ?? 0,
+    attackerName: actor.name
+  });
 
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${weapon.name}</strong> — ${game.i18n.localize("LASTARC.Attack")}`);
@@ -255,13 +267,13 @@ export async function rollTechnickUse(technick) {
 
 /**
  * Roll the mechanical check behind a combat action Item that has its
- * rollType set to "attack" or "skillCheck" (e.g. Disarm, Grab,
- * Suppressing an Enemy's Attack, Aiding an Attack Roll, Aiding a
- * Spellcraft Check). Does not spend the action-economy slot — that's
- * handled by useCombatAction, regardless of the roll's outcome.
+ * rollType set (e.g. Disarm, Grab, Suppressing an Enemy's Attack, Aiding
+ * an Attack Roll, Aiding a Spellcraft Check, Break an Object, Grapple,
+ * Block). Does not spend the action-economy slot — that's handled by
+ * useCombatAction, regardless of the roll's outcome.
  *
  * @param {Item} action
- * @returns {Promise<{roll: Roll, outcome: string, targetDefence: number|null, target: Token|null}|null>}
+ * @returns {Promise<{roll: Roll|null, opposedRoll: Roll|null, outcome: string, targetDefence: number|null, target: Token|null, attackerName: string|null}|null>}
  *   null if this action has no roll behind it (rollType "none").
  */
 async function rollActionCheck(action) {
@@ -270,12 +282,14 @@ async function rollActionCheck(action) {
 
   if (system.rollType === "attack") {
     const skill = actor.system.weaponSkills[system.checkKey];
-    return resolveAttackRoll({
+    const result = await resolveAttackRoll({
       skillTotal: skill?.total ?? 0,
       modifier: system.checkModifier ?? 0,
       fixedDefence: system.targetNumber,
-      defenceBonus: system.targetNumberBonus ?? 0
+      defenceBonus: system.targetNumberBonus ?? 0,
+      attackerName: actor.name
     });
+    return { ...result, opposedRoll: null, attackerName: null };
   }
 
   if (system.rollType === "skillCheck") {
@@ -286,7 +300,62 @@ async function rollActionCheck(action) {
       modifier: system.checkModifier ?? 0
     }).evaluate();
     const outcome = (dc !== null && dc !== undefined) ? (roll.total >= dc ? "hit" : "miss") : "unknown";
-    return { roll, outcome, targetDefence: dc, target: null };
+    return { roll, opposedRoll: null, outcome, targetDefence: dc, target: null, attackerName: null };
+  }
+
+  if (system.rollType === "attributeCheck") {
+    const attr = actor.system.attributes[system.checkKey];
+    const dc = system.targetNumber;
+    const roll = await new Roll("1d20 + @mod + @modifier", {
+      mod: attr?.mod ?? 0,
+      modifier: system.checkModifier ?? 0
+    }).evaluate();
+    const outcome = (dc !== null && dc !== undefined) ? (roll.total >= dc ? "hit" : "miss") : "unknown";
+    return { roll, opposedRoll: null, outcome, targetDefence: dc, target: null, attackerName: null };
+  }
+
+  if (system.rollType === "opposedGrapple") {
+    const target = Array.from(game.user.targets)[0];
+    const targetActor = target?.actor;
+
+    const attackerSkill = actor.system.weaponSkills.unarmed;
+    const attackerSizeMod = LAST_ARC.grappleSizeModifier[actor.system.details.size] ?? 0;
+    const roll = await new Roll("1d20 + @total + @sizeMod + @modifier", {
+      total: attackerSkill?.total ?? 0,
+      sizeMod: attackerSizeMod,
+      modifier: system.checkModifier ?? 0
+    }).evaluate();
+
+    if (!targetActor) {
+      return { roll, opposedRoll: null, outcome: "unknown", targetDefence: null, target: null, attackerName: null };
+    }
+
+    const targetSkill = targetActor.system.weaponSkills.unarmed;
+    const targetSizeMod = LAST_ARC.grappleSizeModifier[targetActor.system.details.size] ?? 0;
+    const opposedRoll = await new Roll("1d20 + @total + @sizeMod", {
+      total: targetSkill?.total ?? 0,
+      sizeMod: targetSizeMod
+    }).evaluate();
+
+    const outcome = roll.total > opposedRoll.total ? "hit" : "miss";
+    return { roll, opposedRoll, outcome, targetDefence: opposedRoll.total, target, attackerName: null };
+  }
+
+  if (system.rollType === "block") {
+    const incoming = actor.getFlag(game.system.id, "incomingAttack");
+    if (!incoming) {
+      return { roll: null, opposedRoll: null, outcome: "noIncoming", targetDefence: null, target: null, attackerName: null };
+    }
+
+    const blocksUsed = actor.getFlag(game.system.id, "blocksThisRound") ?? 0;
+    const skill = actor.system.weaponSkills[system.checkKey];
+    const result = await resolveAttackRoll({
+      skillTotal: skill?.total ?? 0,
+      modifier: (system.checkModifier ?? 0) + (blocksUsed * -5),
+      fixedDefence: incoming.total
+    });
+    await actor.setFlag(game.system.id, "blocksThisRound", blocksUsed + 1);
+    return { ...result, opposedRoll: null, attackerName: incoming.attackerName };
   }
 
   return null;
@@ -336,6 +405,17 @@ export async function useCombatAction(action) {
     return true;
   }
 
+  if (!result.roll) {
+    // e.g. Block with no incoming attack on record to react to.
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="last-arc-attack"><strong>${action.name}</strong> — ${categoryLabel}<div class="attack-outcome outcome-miss">${
+        game.i18n.localize("LASTARC.OutcomeNoIncomingAttack")
+      }</div></div>`
+    });
+    return true;
+  }
+
   const outcomeLabels = {
     critical: "LASTARC.OutcomeCriticalHit",
     fumble: "LASTARC.OutcomeFumble",
@@ -346,7 +426,9 @@ export async function useCombatAction(action) {
 
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${action.name}</strong> — ${categoryLabel}`);
-  if (result.target) {
+  if (result.attackerName) {
+    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.BlockingAttackFrom", { name: result.attackerName })}</div>`);
+  } else if (result.target) {
     lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.AttackVsTarget", {
       target: result.target.name,
       defence: result.targetDefence
@@ -363,6 +445,13 @@ export async function useCombatAction(action) {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: lines.join("")
   });
+
+  if (result.opposedRoll) {
+    await result.opposedRoll.toMessage({
+      speaker: ChatMessage.getSpeaker({ actor: result.target?.actor }),
+      flavor: game.i18n.format("LASTARC.OpposedRollFrom", { name: result.target?.name ?? "?" })
+    });
+  }
 
   return true;
 }

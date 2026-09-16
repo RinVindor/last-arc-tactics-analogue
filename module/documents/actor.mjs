@@ -76,8 +76,9 @@ export default class LastArcActor extends Actor {
       ? Math.clamp(system.resources.mp.value, 0, system.resources.mp.max)
       : Math.min(Math.max(system.resources.mp.value, 0), system.resources.mp.max);
 
-    // ----- Break Threshold: Fortitude Defence + misc (Chapter 10) -----
-    system.breakThreshold.total = system.defences.fortitude.total + (system.breakThreshold.misc ?? 0);
+    // ----- Break Threshold: Fortitude Defence + size bonus + misc (Chapter 10) -----
+    const sizeBonus = LAST_ARC.breakThresholdSizeBonus[system.details.size] ?? 0;
+    system.breakThreshold.total = system.defences.fortitude.total + sizeBonus + (system.breakThreshold.misc ?? 0);
 
     // ----- Skills (including Break Gauge penalty) -----
     for (const [key, skill] of Object.entries(LAST_ARC.skills)) {
@@ -296,9 +297,12 @@ export default class LastArcActor extends Actor {
 
   /**
    * Reset all three action economy slots — call at the start of the
-   * character's turn.
+   * character's turn. Also clears the Block cumulative-penalty counter,
+   * since that resets "before the beginning of your next turn" too
+   * (Chapter 10) — the same timing as the action economy reset.
    */
   async resetActions() {
+    await this.unsetFlag(game.system.id, "blocksThisRound");
     return this.update({
       "system.actionEconomy.primaryUsed": false,
       "system.actionEconomy.secondaryUsed": false,

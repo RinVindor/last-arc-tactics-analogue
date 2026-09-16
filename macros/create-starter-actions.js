@@ -74,12 +74,15 @@ const ACTIONS = [
   {
     name: "Grapple",
     category: "primary",
+    rollType: "opposedGrapple",
     description: "Requires the Pin or Trip technick. After a successful Grab, both you and the target make opposed grapple checks (unarmed skill + size modifiers). If you win, you may immediately resolve a technick/ability requiring the target to be grappled. If you lose, the target isn't grappled but remains grabbed. You may attempt a grapple on an already-grabbed target without another Grab."
   },
   {
     name: "Break an Object",
     category: "primary",
-    description: "Make a Str check against the break DC of an unattended object. Meeting the DC moves it -1 step down the Break Gauge, plus an additional -1 step per 5 points you beat the DC by."
+    rollType: "attributeCheck",
+    checkKey: "str",
+    description: "Make a Str check against the break DC of an unattended object. Meeting the DC moves it -1 step down the Break Gauge, plus an additional -1 step per 5 points you beat the DC by. Break DC by size: Fine 5, Diminutive/Tiny 10, Small/Medium 15, Large/Huge 25/30, Gargantuan 40, Colossal 80 — set the DC above before rolling."
   },
   {
     name: "Attack an Object",
@@ -220,7 +223,9 @@ const ACTIONS = [
   {
     name: "Block",
     category: "reaction",
-    description: "Requires a shield. When targeted by an attack, make an opposed attack roll; if you beat it, the incoming attack is treated as having failed to beat your Ref Defence. Each additional Block before your next turn carries a cumulative -5 penalty."
+    rollType: "block",
+    checkKey: "oneHanded",
+    description: "Requires a shield. When targeted by an attack, make an opposed attack roll with your shield; if you beat it, the incoming attack is treated as having failed to beat your Ref Defence. Each additional Block before your next turn carries a cumulative -5 penalty (applied automatically). Rolls against whichever attack most recently targeted you — use this right after that attack is rolled."
   },
   {
     name: "Counterattack",

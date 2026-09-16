@@ -78,18 +78,37 @@ as the foundation for everything else:
   Any action's roll behaviour (Weapon Skill/Skill used, flat modifier,
   fixed target number, or defence bonus) is editable on its own item
   sheet under "Roll Type".
+- **Creature Size** (Fine–Colossal), set on the character sheet's Main
+  tab, now feeds two mechanics: a Break Threshold bonus for larger sizes
+  (Large +5 up to Colossal +50), and the Grapple opposed-check size
+  modifier (-20 Fine up to +20 Colossal).
+- **Grapple** is now a real opposed roll — both the actor and their
+  targeted token roll Unarmed skill + size modifier automatically, and
+  the higher total wins (posted as two separate chat rolls so both sides
+  are visible).
+- **Block** rolls against whichever attack most recently targeted the
+  blocking actor (tracked automatically via a flag whenever any weapon
+  or action attack roll resolves against them — use Block right after
+  that roll happens), with the book's cumulative -5-per-block-before-
+  your-next-turn penalty applied automatically. That counter clears
+  through the same turn-start reset as the action economy.
+- **Break an Object** now rolls a Str check against a DC you set per use
+  (the book's Break DC varies 5–80 by the object's size, listed in the
+  action's own description as a quick reference).
 
 ### Not yet built (candidates for the next pass)
 
 - Automatic damage application to a target's HP, and Break Gauge steps that
   trigger automatically off of Break Threshold being exceeded (currently the
   Break Gauge track is adjusted manually via the ▲/▼ buttons).
-- Opposed rolls that depend on *another* creature's roll (Block, Grapple)
-  and status-condition tracking (grabbed, grappled, prone) — these remain
-  reference-card-only, since automating them needs a trigger/response flow
-  beyond a single actor's Use button.
-- Object/environment stats (break DCs, object Ref Defence) aren't tracked
-  anywhere, so Break/Attack an Object still need the DC entered manually.
+- Status-condition tracking (grabbed, grappled, prone) — Grab and Grapple
+  roll correctly now, but nothing yet tracks or applies their resulting
+  conditions' mechanical effects (speed 0, attack penalties, etc.).
+- Counterattack and Activate Trap remain reference-card-only, since they
+  trigger off a *different* creature's action rather than a single roll.
+- There's no "object" entity in Foundry to attack automatically — Attack
+  an Object still needs its Ref Defence entered manually (reference table
+  in the action's description), same as Break an Object's DC.
 - Talent trees / Advanced Classes (Chapter 12).
 - The full Magick system (spell schools, casting rules, Chapter 8).
 - Performances (Bard, Chapter 9) and Technicks beyond a basic item type.

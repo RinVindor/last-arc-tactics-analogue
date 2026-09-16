@@ -24,6 +24,14 @@
           </select>
         </label>
 
+        <label>{{localize "LASTARC.Size"}}
+          <select name="system.details.size">
+            {{#each sizeOptions as |s|}}
+              <option value="{{s.key}}" {{#if (eq s.key ../system.details.size)}}selected{{/if}}>{{s.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
         <label class="narrow">{{localize "LASTARC.Level"}}
           <input type="number" name="system.details.level" value="{{system.details.level}}" min="1" max="20">
         </label>
