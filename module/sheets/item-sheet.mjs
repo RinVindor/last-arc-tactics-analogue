@@ -26,6 +26,14 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     const context = await super._prepareContext(options);
     context.item = this.item;
     context.system = this.item.system;
+
+    if (this.item.type === "action") {
+      console.debug("Last Arc | Action sheet _prepareContext — item:", this.item.name,
+        "| this.item.system.category:", this.item.system.category,
+        "| context.system.category:", context.system.category,
+        "| this.item._source.system.category:", this.item._source?.system?.category);
+    }
+
     context.skillOptions = Object.entries(LAST_ARC.skills).map(([key, s]) => ({
       key, label: game.i18n.localize(s.label)
     }));
