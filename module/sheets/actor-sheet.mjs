@@ -112,16 +112,22 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   /**
    * Surface any form-submission failure loudly (console + on-screen
-   * notification) instead of letting it fail silently, and log a
-   * confirmation of what actually got persisted on success. This exists
-   * purely to diagnose an intermittent save issue — remove once resolved.
+   * notification) instead of letting it fail silently, and log the raw
+   * form contents at the moment of submission. This exists purely to
+   * diagnose an intermittent save issue — remove once resolved.
    * @override
    */
   async _processSubmitData(event, form, formData) {
+    // Read the DOM directly, bypassing any assumptions about Foundry's
+    // FormDataExtended wrapper shape, so we can see exactly what the
+    // browser thinks the form's current values are at this instant.
+    const rawEntries = Object.fromEntries(new FormData(form).entries());
+    console.debug("Last Arc | RAW form snapshot at submit:", rawEntries);
+    console.debug("Last Arc | formData param received:", formData);
+
     try {
       const result = await super._processSubmitData(event, form, formData);
-      console.debug("Last Arc | Actor update submitted OK:", foundry.utils.expandObject(formData.object));
-      console.debug("Last Arc | Actor resources after update:", this.actor.system.resources);
+      console.debug("Last Arc | Actor update resolved OK. mp.value is now:", this.actor.system.resources.mp.value);
       return result;
     } catch (err) {
       console.error("Last Arc | Actor form submission FAILED:", err);
