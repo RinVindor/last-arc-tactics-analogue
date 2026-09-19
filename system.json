@@ -36,7 +36,12 @@
       "gear": {},
       "spell": {},
       "technick": {},
-      "action": {}
+      "action": {},
+      "material": {},
+      "instrument": {},
+      "accessory": {},
+      "prosthetic": {},
+      "ammunition": {}
     }
   },
   "grid": {

@@ -404,6 +404,53 @@
   width: 60px;
 }
 
+/* ---------- High Arcana toggles ---------- */
+
+.high-arcana-toggles {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.ha-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  cursor: pointer;
+}
+
+.ha-toggle .ha-abbr {
+  font-size: 0.65rem;
+  font-weight: bold;
+  color: var(--la-accent);
+  line-height: 1;
+}
+
+.ha-toggle input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+}
+
+.high-arcana-row {
+  gap: 10px;
+}
+
+.high-arcana-check {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.high-arcana-check .ha-abbr {
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: var(--la-accent);
+}
+
 /* ---------- Inventory ---------- */
 
 .item-section {
@@ -529,6 +576,29 @@
 
 /* ---------- Actions tab ---------- */
 
+.condition-toggle-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.condition-toggle {
+  background: #efe6d6;
+  color: var(--la-text-muted);
+  border: 2px solid var(--la-border);
+}
+
+.condition-toggle:hover {
+  background: #e5d9c2;
+}
+
+.condition-toggle.active {
+  background: var(--la-accent);
+  color: #fff;
+  border-color: var(--la-accent);
+}
+
 .action-economy-panel {
   display: flex;
   flex-wrap: wrap;
@@ -592,6 +662,64 @@
   font-style: italic;
   color: var(--la-text-muted);
   margin: 4px 0 10px;
+}
+
+/* ---------- Object Stats / Material Socket (item sheet) ---------- */
+
+.static-stats {
+  display: flex;
+  gap: 16px;
+  font-size: 0.85rem;
+  color: var(--la-text-muted);
+  margin-bottom: 4px;
+}
+
+.static-stats strong {
+  color: var(--la-accent);
+}
+
+.material-slot {
+  border: 2px dashed var(--la-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.material-slot-empty {
+  color: var(--la-text-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.material-slot-filled {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.material-slot-filled .material-icon {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 3px;
+}
+
+.material-slot-filled .material-name {
+  flex: 1;
+  font-weight: bold;
+  color: var(--la-accent);
+}
+
+.material-slot-filled a {
+  color: var(--la-accent);
+  cursor: pointer;
 }
 
 /* ---------- Chat cards ---------- */

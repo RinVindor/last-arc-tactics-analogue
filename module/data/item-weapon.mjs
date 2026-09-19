@@ -1,9 +1,9 @@
-import LastArcItemBaseData from "./item-base.mjs";
+import LastArcEquipmentBaseData from "./item-equipment-base.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 
 const { SchemaField, NumberField, StringField, BooleanField } = foundry.data.fields;
 
-export default class LastArcWeaponData extends LastArcItemBaseData {
+export default class LastArcWeaponData extends LastArcEquipmentBaseData {
 
   static defineSchema() {
     const schema = super.defineSchema();

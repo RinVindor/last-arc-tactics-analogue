@@ -32,17 +32,19 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemRollCast: LastArcCharacterSheet.#onItemRollCast,
       itemRollUse: LastArcCharacterSheet.#onItemRollUse,
       itemToggleEquip: LastArcCharacterSheet.#onItemToggleEquip,
+      itemToggleHighArcana: LastArcCharacterSheet.#onItemToggleHighArcana,
       breakGaugeUp: LastArcCharacterSheet.#onBreakGaugeUp,
       breakGaugeDown: LastArcCharacterSheet.#onBreakGaugeDown,
       itemUseAction: LastArcCharacterSheet.#onItemUseAction,
       resetActions: LastArcCharacterSheet.#onResetActions,
-      toggleActionSlot: LastArcCharacterSheet.#onToggleActionSlot
+      toggleActionSlot: LastArcCharacterSheet.#onToggleActionSlot,
+      toggleCondition: LastArcCharacterSheet.#onToggleCondition
     }
   };
 
   /** @override */
   static PARTS = {
-    sheet: { template: "systems/last-arc-tactics-analogue/templates/actor/character-sheet.hbs" }
+    sheet: { template: "systems/last-arc-tactics-analogue/templates/actor/character-sheet.hbs", scrollable: [".sheet-body"] }
   };
 
   /** The currently active primary tab. */
@@ -106,11 +108,19 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.sizeOptions = Object.entries(LAST_ARC.sizes).map(([key, label]) => ({
       key, label: game.i18n.localize(label)
     }));
+    context.highArcanaOptions = Object.entries(LAST_ARC.highArcana).map(([key, h]) => ({
+      key, abbr: h.abbr, label: game.i18n.localize(h.label)
+    }));
 
     // Items grouped by type
     context.weapons = this.actor.items.filter(i => i.type === "weapon");
     context.armors = this.actor.items.filter(i => i.type === "armor");
     context.gear = this.actor.items.filter(i => i.type === "gear");
+    context.instruments = this.actor.items.filter(i => i.type === "instrument");
+    context.accessories = this.actor.items.filter(i => i.type === "accessory");
+    context.prosthetics = this.actor.items.filter(i => i.type === "prosthetic");
+    context.ammunition = this.actor.items.filter(i => i.type === "ammunition");
+    context.materials = this.actor.items.filter(i => i.type === "material");
     context.spells = this.actor.items.filter(i => i.type === "spell");
     context.technicks = this.actor.items.filter(i => i.type === "technick");
 
@@ -127,6 +137,21 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
     // Action economy slot state, for the tracker UI
     context.actionEconomy = system.actionEconomy;
+
+    // Quick condition toggles (Chapter 10) — a small, extensible row of
+    // single-click status switches for common back-and-forth states that
+    // don't need a roll or a target, sitting above the action economy
+    // tracker. Starts with just Prone/Stand Up; add more status pairs
+    // here later the same way.
+    const statuses = this.actor.statuses ?? new Set();
+    context.conditionToggles = [
+      {
+        id: "prone",
+        active: statuses.has("prone"),
+        activeLabel: "LASTARC.ConditionToggleStandUp",
+        inactiveLabel: "LASTARC.ConditionToggleFallProne"
+      }
+    ];
 
     // Break Gauge track (6 steps, 0 = Normal ... 5 = Broken)
     context.breakGaugeSteps = LAST_ARC.breakGauge.map((step, index) => ({
@@ -237,6 +262,26 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     await item?.update({ "system.equipped": !item.system.equipped });
   }
 
+  /**
+   * Toggle which High Arcana is active for a spell's next cast (Chapter
+   * 8). Enforces "cannot be stacked": turning one on turns every other
+   * one off for that same spell.
+   */
+  static async #onItemToggleHighArcana(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    const item = this.actor.items.get(itemId);
+    if (!item) return;
+
+    const key = target.dataset.key;
+    const currentlyActive = item.system.highArcanaActive[key];
+
+    const update = {};
+    for (const k of Object.keys(item.system.highArcanaActive)) {
+      update[`system.highArcanaActive.${k}`] = (k === key) ? !currentlyActive : false;
+    }
+    await item.update(update);
+  }
+
   static #onBreakGaugeUp() {
     this.actor.shiftBreakGauge(-1); // move up the track = fewer penalties
   }
@@ -271,5 +316,16 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
     const usedKey = `${slot}Used`;
     this.actor.update({ [`system.actionEconomy.${usedKey}`]: !econ[usedKey] });
+  }
+
+  /**
+   * Toggle one of the quick condition switches (e.g. Prone/Stand Up).
+   * Uses the actor's real status-effect state, not a stored flag, so it
+   * stays in sync with the token's own status icons either way.
+   */
+  static #onToggleCondition(event, target) {
+    const status = target.dataset.status;
+    const active = this.actor.statuses?.has(status) ?? false;
+    this.actor.toggleStatusEffect(status, { active: !active });
   }
 }

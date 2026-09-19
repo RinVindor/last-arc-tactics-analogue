@@ -1,0 +1,55 @@
+import LastArcItemBaseData from "./item-base.mjs";
+import { LAST_ARC } from "../helpers/config.mjs";
+
+const { SchemaField, NumberField, StringField } = foundry.data.fields;
+
+/**
+ * Fields shared by every piece of PHYSICAL EQUIPMENT — weapons, armour/
+ * shields, instruments, accessories, prosthetics, and ammunition — but
+ * not spells or technicks, which aren't objects that can be attacked or
+ * broken. Chapter 10's Object Statistics (a size-based Reflex Modifier,
+ * Durability Score, and Break DC — see LAST_ARC.objectSizes) apply to
+ * every piece of equipment here.
+ *
+ * Also provides the Material socket: a live UUID reference to a
+ * "material" Item (drag one onto this item's own sheet to set it). The
+ * book doesn't define universal material bonuses of its own — Mythril,
+ * etc. are crafting-recipe ingredients that produce separately-statted
+ * named items, not a modifier you apply to any base item — so this is
+ * an original system for this build, giving GMs a reusable way to
+ * represent "what a material does" without hand-authoring a new item
+ * for every material+base-item combination. See LastArcItem#prepareDerivedData
+ * for how a socketed Material's bonuses get folded into this item's
+ * effective stats.
+ */
+export default class LastArcEquipmentBaseData extends LastArcItemBaseData {
+
+  static defineSchema() {
+    const schema = super.defineSchema();
+
+    schema.size = new StringField({
+      required: true,
+      initial: "medium",
+      choices: Object.keys(LAST_ARC.sizes)
+    });
+
+    // This item's own position on ITS OWN Break Gauge (separate from any
+    // actor's) — 0 = pristine, 5 = disabled/destroyed (Chapter 10).
+    schema.breakGauge = new SchemaField({
+      value: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 })
+    });
+
+    // Misc adjustments layered on top of the size-based baseline (from
+    // LAST_ARC.objectSizes), before any socketed Material's bonus.
+    schema.durabilityMisc = new NumberField({ required: true, integer: true, initial: 0 });
+    schema.breakDCMisc = new NumberField({ required: true, integer: true, initial: 0 });
+    schema.objectRefDefenceMisc = new NumberField({ required: true, integer: true, initial: 0 });
+
+    // UUID of a socketed "material" Item, or "" for none. A live
+    // reference, not a copy — editing the Material updates every item
+    // it's socketed into.
+    schema.materialUuid = new StringField({ required: false, initial: "" });
+
+    return schema;
+  }
+}

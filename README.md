@@ -99,41 +99,148 @@ as the foundation for everything else:
   have a proper **Casting Time** (integrated with the same action economy
   as combat actions — casting spends the matching Primary/Secondary/
   Minor/All-Out slot), a **vs. Defence** field (Fortitude/Reflex/Will, or
-  none for unopposed effects like buffs and heals), and up to **3 effect
+  none for unopposed effects like buffs and heals), up to **6 effect
   tiers** per spell (each with its own success threshold, effect text,
   and damage formula) to model spells with graduated outcomes — e.g. "DC
   20: full effect; otherwise: half effect" — without forcing every spell
-  into a single flat success/fail. Spells aren't attacks, so casting
-  doesn't get the natural-20/1 auto-success/fail treatment weapon attacks
-  do, matching the book's "Spells are not attacks" rule. **High Arcana**
-  is a checkbox (doubles Mana Cost when cast) rather than a 6th school,
-  matching how the book actually presents it. No spells are pre-authored
-  yet — this is infrastructure only; add spells as Items the same way you
-  would weapons or actions.
+  into a single flat success/fail (6 slots covers even Cleanse's DC
+  15–40 ladder, the longest in the book), and a **Special** text field
+  for rules that don't fit the tier model (e.g. Black Hole's "targets in
+  more than one square take +1 die of damage"). Spells aren't attacks,
+  so casting doesn't get the natural-20/1 auto-success/fail treatment
+  weapon attacks do, matching the book's "Spells are not attacks" rule.
+  `macros/create-spell-compendium.js` bulk-creates the **full 74-spell
+  catalog** from Chapter 8 (Black 13, Blue 13, Green 14, Red 16, White
+  18) as world Items — see the comment at the top of that file for how
+  to get them into an actual Compendium (this sandbox has no network
+  access to run Foundry's own compendium-compiler CLI, so the macro
+  gets you to the same place through Foundry's supported drag-into-
+  compendium workflow instead). Most spells map cleanly onto the tier/
+  vs.-Defence model; a handful of the book's more complex ones (dual
+  Ref-then-Fort checks, area effects that scale by radius) have their
+  secondary condition folded into the tier's own label text rather than
+  fully automated. Worth a skim of a given spell's own card before
+  relying on its automation blindly the first time you cast it.
+- **High Arcana, properly modelled as 6 distinct named options**
+  (Adamant/Distant/Enlarged/Intensified/Lingering/Multi-Spell — Chapter
+  8), not a generic doubling checkbox. Each spell's own item sheet has a
+  row of 6 checkboxes controlling which options are offered for *that*
+  spell (all 6 by default; uncheck ones that don't fit — e.g. Multi-
+  Spell only works on single-target spells, Lingering Spell only on
+  ones with a scaling duration). Whichever ones are checked there show
+  up as a row of single-letter toggles (A/D/E/I/L/M) right on the
+  spell's own line in the character sheet's Magick tab, letting the
+  player pick which one is active for their next cast — clicking one
+  automatically un-clicks any other, enforcing the book's "cannot be
+  stacked" rule. Activating any of the 6 doubles the spell's Mana Cost.
+  Two have an automated mechanical effect — **Adamant** ignores the
+  Break Gauge penalty on that Spellcraft check; **Intensified** doubles
+  the reached tier's damage dice — the other four (range/area/duration/
+  extra targets) aren't things this system tracks as real numbers yet,
+  so those surface as a reminder line in the cast's chat card instead
+  of being enforced automatically.
+- **Status conditions: Grabbed, Prone** (Chapter 10), using Foundry's
+  native status effect / Active Effect system (so they show as proper
+  icons on tokens, toggleable via the Token HUD like any other
+  condition). **Grabbed** sets Speed to 0 and applies -2 to 1-Handed/
+  2-Handed/Ranged attacks (not Unarmed/Light Weapon, per the book) —
+  Grapple applies this same status rather than a separate "Grappled",
+  since the book gives Grappled no baseline penalty beyond also being
+  Grabbed (it's really just a prerequisite flag other technicks check
+  for). **Prone** applies -5 to the prone character's own melee attacks,
+  *and* adjusts incoming attacks against them (+5 easier for melee
+  attackers, -5 harder for ranged) — this second part is handled
+  directly in the attack-resolution code, since it depends on the
+  *attacker's* weapon type, not something a status effect on the prone
+  actor alone can express. The Grab and Grapple actions apply Grabbed to
+  the target automatically on a successful roll. Removing a condition is
+  manual, via the token's status icon (there's no "break free"
+  automation). A **quick condition toggle row** now sits at the top of
+  the Actions tab, above the action-economy tracker — a single button
+  that swaps between "Fall Prone" and "Stand Up" depending on the
+  actor's current status, with no roll or target needed. It's built from
+  a small array in the sheet code, so adding more toggle pairs later is
+  just adding another entry, not new plumbing.
+- **Object Statistics on every piece of equipment** (Chapter 10): weapons,
+  armour/shields, and the 4 new item types below all now track their own
+  Size (driving a size-based Durability/Break DC/Reflex Modifier baseline
+  — see `LAST_ARC.objectSizes`), their own Break Gauge position, and misc
+  adjustments layered on top — so an individual sword or suit of armour
+  can be attacked/broken as its own object, not just abstractly.
+- **The Material system** — a from-scratch, GM-customizable mechanic
+  (the book itself has no universal "what does Mythril do" rule; its
+  named materials are crafting-recipe ingredients that produce a
+  separately, fully-statted item, not a modifier applied to any base
+  item — see the Technical Notes below for the full reasoning). A new
+  **Material** item type has bonus fields covering Durability/Break DC/
+  object Ref Defence, Bulk, Cost, weapon Attack/Damage/extra dice/
+  Capacity, and armour Ref/DR/Max Agility Bonus, plus free-text Special
+  — every field defaults to 0/blank, so a GM fills in only what's
+  relevant to a given material. **Drag a Material item onto any piece of
+  equipment's own item sheet** (a dedicated Material Socket drop zone)
+  to apply its bonuses live — editing the Material afterward updates
+  every item it's socketed into, since it's a reference, not a copy.
+  Dragging one in **from a Compendium** imports a real copy first (onto
+  the same actor, or into the world if there isn't one) before socketing
+  it, since `prepareDerivedData` resolves the socket synchronously and
+  can't reliably reach into a lazy-loaded compendium — world/actor-
+  sourced drops are unaffected and stay true live references. Socketed
+  bonuses are folded automatically into weapon attack/damage rolls and
+  into an actor's Defences/DR when the piece is equipped.
+- **4 new equipment item types**: Instrument (with a Perform-check
+  bonus), Accessory, Prosthetic Limb, and Ammunition (with an optional
+  damage bonus/type override) — all get the Object Statistics and
+  Material Socket above. Ammunition isn't yet linked to a specific
+  ranged weapon automatically (see Not Yet Built).
+- **Max Agility Bonus** (Chapter 10) — a previously-missing mechanic:
+  heavier armour can cap how much of a wearer's Agi modifier applies to
+  their Reflex Defence. Now tracked per armour piece (and adjustable by
+  a socketed Material), with the most restrictive cap among all equipped
+  pieces applied automatically.
 
 ### Not yet built (candidates for the next pass)
 
+- Ammunition items exist but aren't linked to a specific ranged weapon —
+  an ammo item's damage bonus/type override isn't factored into a
+  weapon's damage roll automatically yet; add it to the weapon's own
+  Damage Formula manually for now.
+- The Material system's `damageDiceBonus` field (e.g. "+1d6") is appended
+  to the weapon's damage formula as plain text, not parsed/validated —
+  a malformed entry there will just produce a Roll formula error when
+  that weapon's damage is rolled.
+- Equipment Break Gauge (the new per-item one) isn't yet tied to the
+  Break/Attack an Object actions from the previous pass — those still
+  need a DC entered manually rather than reading an item's own computed
+  Break DC automatically.
 - Automatic damage application to a target's HP, and Break Gauge steps that
   trigger automatically off of Break Threshold being exceeded (currently the
   Break Gauge track is adjusted manually via the ▲/▼ buttons).
-- Status-condition tracking (grabbed, grappled, prone, and the various
-  conditions spells can inflict — blinded, silenced, petrified, etc.) —
-  several rolls resolve correctly now, but nothing yet tracks or applies
-  their resulting mechanical effects automatically.
+- "Can't fight, cast, or perform defensively while Grabbed" isn't
+  enforced — there's no action-blocking hook in this system, so a
+  Grabbed character can still technically use any action; this is a
+  manual table reminder for now. Fall Prone is also still reference-only
+  (self-targeted, no roll/target to hook the automatic status-application
+  onto) — toggle Prone on your own token via the Token HUD after using it.
+- The various conditions spells can inflict (blinded, silenced,
+  petrified, etc.) aren't modelled — only Grabbed/Prone are.
 - Counterattack and Activate Trap remain reference-card-only, since they
   trigger off a *different* creature's action rather than a single roll.
 - There's no "object" entity in Foundry to attack automatically — Attack
   an Object still needs its Ref Defence entered manually (reference table
   in the action's description), same as Break an Object's DC.
-- The actual spell catalog (~50-56 spells across 5 schools) isn't
-  authored yet — only the casting infrastructure is built.
 - "Cast defensively" (a -5 penalty per threatening creature, to avoid
   provoking a counterattack) isn't automated — there's no roll-time
   options dialog anywhere in this system yet, so this is a manual
   adjustment for now.
+- Area-of-effect targeting (cones/circles/lines) isn't built — spells
+  marked "area effect" or "cone" above still need you to target/apply
+  each affected creature by hand. Scoped for a future pass: auto-target
+  every token inside a placed template, with the template placed after
+  a successful Spellcraft check.
 - Talent trees / Advanced Classes (Chapter 12).
 - Performances (Bard, Chapter 9) and Technicks beyond a basic item type.
-- Compendium packs (pre-built spells, technicks, equipment, bestiary).
+- Compendium packs for equipment, technicks, and a bestiary (spells now
+  have their own — see above — but these others don't yet).
 - Active Effects integration for equipment/status bonuses.
 - Airships, Aeons, and other advanced-chapter content.
 
@@ -170,6 +277,7 @@ templates/                      Handlebars templates
 lang/en.json                    Localization strings
 css/last-arc.css                Sheet styling
 macros/create-starter-actions.js  Paste into a Foundry Macro to bulk-create starter Action items
+macros/create-spell-compendium.js  Paste into a Foundry Macro to bulk-create the full 74-spell catalog
 ```
 
 ## Extending this system
@@ -180,6 +288,23 @@ then wire up any new fields in the corresponding `module/data/*.mjs` schema
 and template.
 
 ## Technical notes
+
+**Item-to-item drag-and-drop (the Material Socket):** unlike `ActorSheetV2`,
+which gets automatic drag-and-drop handling for free, `ItemSheetV2` has
+*no* automatic drop support — dropping a Material item onto another
+item's own sheet required manually wiring up Foundry's `DragDrop`
+controller class (`foundry.applications.ux.DragDrop`), bound in
+`_onRender`, with the drop payload read via
+`foundry.applications.ux.TextEditor.implementation.getDragEventData()`
+and resolved to a real Item via `Item.implementation.fromDropData()`.
+See `LastArcItemSheet` in `module/sheets/item-sheet.mjs` if extending
+this pattern elsewhere.
+
+**`CONFIG.statusEffects` shape differs between v13 and v14:** it's an
+array in v13, but an object keyed by status id in v14. The
+`registerStatusEffect` helper in the system's main entry point handles
+both shapes, so Grabbed/Prone register correctly either way —
+worth knowing if you add more status effects later.
 
 **Form submission workaround (`_processSubmitData` in both sheet classes):**
 on Foundry v14 (confirmed on build 14.367), the default `submitOnChange`
@@ -192,3 +317,18 @@ form directly from `this.element` and call `document.update()` themselves.
 If a future Foundry release fixes this upstream, these overrides should be
 safe to remove — the constructor/schema code they call
 (`foundry.applications.ux.FormDataExtended`) is stable, documented API.
+
+**Scroll position on re-render:** both sheets declare `scrollable: [".sheet-body"]`
+on their `PARTS` entry, which tells ApplicationV2 to preserve that
+element's scroll offset across the re-renders that happen on every field
+save. Without this, editing a field mid-scroll snaps the sheet back to
+the top every time.
+
+**Spell effect tiers are capped at 4** (`tier1`-`tier4` fixed fields
+rather than a true dynamic array), which was enough to model every
+multi-tier spell found while researching Chapter 8 (including Black
+Hole's 4-tier DC 20/25/30 progression). If a spell genuinely needs more
+than 4, either consolidate tiers or fold the extra nuance into the
+Special text field; converting to a dynamic array (with its own add/
+remove-row UI) is the natural upgrade path if 4 turns out to be too few
+in practice.

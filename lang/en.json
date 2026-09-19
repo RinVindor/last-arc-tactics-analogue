@@ -114,6 +114,12 @@
     "Weapons": "Weapons",
     "Armor": "Armour",
     "Gear": "Gear",
+    "Instruments": "Instruments",
+    "Accessories": "Accessories",
+    "Prosthetics": "Prosthetics",
+    "Ammunition": "Ammunition",
+    "Materials": "Materials",
+    "MaterialsHint": "Drag a Material onto a weapon, armour, instrument, accessory, prosthetic, or ammunition's own item sheet to socket it.",
     "Spells": "Spells",
     "Technicks": "Technicks",
     "Biography": "Biography",
@@ -154,11 +160,21 @@
     "Cast": "Cast",
     "Use": "Use",
     "RollSpellCast": "Casting {spell} (Spellcraft)",
-    "HighArcana": "High Arcana",
     "SpellVsDefence": "vs. {target} ({defenceType} {defence})",
     "RollSpellDamage": "{spell} Damage",
     "TechnickActivated": "Activated",
     "NotEnoughMana": "{name} costs {cost} MP, but {current} remain — not enough Mana Points.",
+
+    "HighArcanaAdamant": "Adamant Spell",
+    "HighArcanaDistant": "Distant Spell",
+    "HighArcanaEnlarged": "Enlarged Spell",
+    "HighArcanaIntensified": "Intensified Spell",
+    "HighArcanaLingering": "Lingering Spell",
+    "HighArcanaMulti": "Multi-Spell",
+    "HighArcanaReminderDistant": "Distant Spell: this cast's range is doubled (not tracked automatically — adjust manually).",
+    "HighArcanaReminderEnlarged": "Enlarged Spell: this cast's targeted area is doubled, not including secondary effects (not tracked automatically — adjust manually).",
+    "HighArcanaReminderLingering": "Lingering Spell: this cast's duration is doubled (only applies to spells with a scaling duration; not tracked automatically — adjust manually).",
+    "HighArcanaReminderMulti": "Multi-Spell: you may target additional creatures equal to your Mnd modifier (min 1) — single-target spells only, and area effects may not overlap. Not tracked automatically — resolve the extra targets manually.",
 
     "ActionPrimary": "Primary",
     "ActionSecondary": "Secondary",
@@ -173,7 +189,13 @@
     "NoActionsYet": "No actions added yet.",
     "UseAction": "Use",
     "ProvokesCounterattack": "Provokes a counterattack",
+    "ConditionGrabbed": "Grabbed",
+    "ConditionProne": "Prone",
+    "ConditionToggleFallProne": "Fall Prone",
+    "ConditionToggleStandUp": "Stand Up",
     "NoActionAvailable": "No {category} action available for {name}.",
+    "MaterialSlotWrongType": "Only a Material item can be socketed here.",
+    "MaterialImported": "Imported {name} from the compendium before socketing it.",
     "OutcomeNoIncomingAttack": "No attack on record to block — nothing has targeted you recently.",
     "BlockingAttackFrom": "Blocking an attack from {name}",
     "OpposedRollFrom": "{name}'s opposed roll"
@@ -189,7 +211,12 @@
       "gear": "Gear",
       "spell": "Spell",
       "technick": "Technick",
-      "action": "Action"
+      "action": "Action",
+      "material": "Material",
+      "instrument": "Instrument",
+      "accessory": "Accessory",
+      "prosthetic": "Prosthetic Limb",
+      "ammunition": "Ammunition"
     }
   }
 }

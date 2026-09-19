@@ -374,3 +374,20 @@ LAST_ARC.objectSizes = {
   gargantuan: { reflexModifier: -15, durability: 70, breakDC: 40 },
   colossal: { reflexModifier: -20, durability: 100, breakDC: 80 }
 };
+
+/* -------------------------------------------- */
+/*  High Arcana (Chapter 8)                      */
+/* -------------------------------------------- */
+
+// The 6 High Arcana options a spellcaster can apply when casting any
+// spell (at most one at a time — "cannot be stacked"), each doubling
+// the spell's Mana Cost. `abbr` is the single-letter label shown next
+// to each toggle on the character sheet's spell row.
+LAST_ARC.highArcana = {
+  adamant: { label: "LASTARC.HighArcanaAdamant", abbr: "A" },
+  distant: { label: "LASTARC.HighArcanaDistant", abbr: "D" },
+  enlarged: { label: "LASTARC.HighArcanaEnlarged", abbr: "E" },
+  intensified: { label: "LASTARC.HighArcanaIntensified", abbr: "I" },
+  lingering: { label: "LASTARC.HighArcanaLingering", abbr: "L" },
+  multi: { label: "LASTARC.HighArcanaMulti", abbr: "M" }
+};

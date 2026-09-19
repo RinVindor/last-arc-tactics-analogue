@@ -62,7 +62,18 @@ export default class LastArcActionData extends foundry.abstract.TypeDataModel {
       // Added to the target's real Ref Defence rather than overriding it
       // (e.g. Disarm's +10, or +15 vs a two-handed weapon). Ignored if
       // targetNumber is set. Only meaningful for rollType "attack".
-      targetNumberBonus: new NumberField({ required: true, integer: true, initial: 0 })
+      targetNumberBonus: new NumberField({ required: true, integer: true, initial: 0 }),
+
+      // If set, applies this status condition (Chapter 10) to the target
+      // on a successful use (a "hit" or "critical" outcome) — e.g. both
+      // Grab and Grapple apply "grabbed" (the book gives Grappled no
+      // baseline penalty beyond also being Grabbed, so it's tracked as
+      // the same status rather than a separate one).
+      appliesStatus: new StringField({
+        required: true,
+        initial: "none",
+        choices: ["none", "grabbed", "prone"]
+      })
     };
   }
 }

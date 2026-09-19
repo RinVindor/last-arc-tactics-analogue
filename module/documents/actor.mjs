@@ -38,23 +38,38 @@ export default class LastArcActor extends Actor {
     system.breakGauge.penalty = gaugeTier.penalty;
     system.breakGauge.broken = !!gaugeTier.broken;
 
+    // ----- Equipped armour: find the most-restrictive Max Agility Bonus
+    // cap among all equipped pieces (Chapter 10), factoring in each
+    // piece's own socketed Material adjustment. null = uncapped. -----
+    const equippedArmor = this.items.filter(i => i.type === "armor" && i.system.equipped);
+    let maxAgiBonusCap = null;
+    for (const piece of equippedArmor) {
+      const pieceCap = piece.system.maxAgiBonus;
+      if (pieceCap === null || pieceCap === undefined) continue;
+      const adjustedCap = pieceCap + (piece.system.materialMaxAgiBonusChange ?? 0);
+      maxAgiBonusCap = (maxAgiBonusCap === null) ? adjustedCap : Math.min(maxAgiBonusCap, adjustedCap);
+    }
+
     // ----- Defences: 10 + level + attribute mod + class bonus + misc + Break Gauge -----
+    // Reflex Defence's Agi contribution is capped by equipped armour's
+    // Max Agility Bonus, if any (Chapter 10).
     for (const [key, def] of Object.entries(LAST_ARC.defences)) {
       const target = system.defences[key];
-      const attrMod = system.attributes[def.attribute].mod;
+      let attrMod = system.attributes[def.attribute].mod;
+      if (key === "reflex" && maxAgiBonusCap !== null) attrMod = Math.min(attrMod, maxAgiBonusCap);
       const classBonus = classData.defenceBonus?.[key] ?? 0;
       target.attribute = def.attribute;
       target.classBonus = classBonus;
       target.total = 10 + level + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty;
     }
 
-    // ----- Apply equipped armour bonuses to Defences, and sum Damage Reduction -----
-    const equippedArmor = this.items.filter(i => i.type === "armor" && i.system.equipped);
+    // ----- Apply equipped armour bonuses to Defences (including each
+    // piece's socketed Material), and sum Damage Reduction -----
     let armorDR = 0;
     for (const piece of equippedArmor) {
-      system.defences.reflex.total += piece.system.defenceBonus.reflex ?? 0;
+      system.defences.reflex.total += (piece.system.defenceBonus.reflex ?? 0) + (piece.system.materialArmorRefBonus ?? 0);
       system.defences.fortitude.total += piece.system.defenceBonus.fortitude ?? 0;
-      armorDR += piece.system.damageReduction ?? 0;
+      armorDR += (piece.system.damageReduction ?? 0) + (piece.system.materialDrBonus ?? 0);
     }
     system.damageReduction.total = Math.max(0, armorDR + (system.damageReduction.misc ?? 0));
 

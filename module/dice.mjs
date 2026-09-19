@@ -41,18 +41,27 @@ export async function rollLastArcCheck({ actor, parts = [], data = {}, flavor = 
  * @param {number|null} [options.fixedDefence]  Overrides the target's real Ref Defence entirely.
  * @param {number} [options.defenceBonus]  Added to the target's real Ref Defence (ignored if fixedDefence is set).
  * @param {string} [options.attackerName]  Name to remember alongside the target's incoming-attack flag.
+ * @param {boolean} [options.isRanged]     Whether this is a ranged attack — affects the Prone bonus/penalty below.
  * @returns {Promise<{roll: Roll, natural: number|null, outcome: string, targetDefence: number|null, target: Token|null}>}
  */
-async function resolveAttackRoll({ skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0, attackerName = "" } = {}) {
+async function resolveAttackRoll({ skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0, attackerName = "", isRanged = false } = {}) {
   const roll = await new Roll("1d20 + @total + @modifier", { total: skillTotal, modifier }).evaluate();
   const natural = roll.dice[0]?.total ?? null;
 
   const target = Array.from(game.user.targets)[0];
   const targetActor = target?.actor;
   const realDefence = targetActor?.system?.defences?.reflex?.total ?? null;
+
+  // Prone Targets (Chapter 10): melee attacks against a prone target get
+  // +5 (easier to hit — lower effective Defence); ranged attacks suffer
+  // -5 (harder to hit). Only applies when comparing against the target's
+  // real Defence, not a fixed target number (e.g. Suppress, Block).
+  let proneAdjustment = 0;
+  if (targetActor?.statuses?.has("prone")) proneAdjustment = isRanged ? 5 : -5;
+
   const targetDefence = (fixedDefence !== null && fixedDefence !== undefined)
     ? fixedDefence
-    : (realDefence !== null ? realDefence + defenceBonus : null);
+    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment : null);
 
   let outcome = "unknown";
   if (natural === 20) outcome = "critical";
@@ -83,7 +92,10 @@ function doubleDiceFormula(formula) {
  * Melee: weapon damage + 1/2 character level + Strength-type modifier
  * (doubled for two-handed weapons) + misc.
  * Ranged: weapon damage + 1/2 character level + misc (no attribute mod).
- * (Chapter 10: Combat Statistics.)
+ * (Chapter 10: Combat Statistics.) Plus any socketed Material's damage
+ * bonus/extra dice. (Ammunition items exist but aren't yet linked to a
+ * specific weapon automatically — an ammo item's own damage bonus isn't
+ * factored in here yet; add it manually for now.)
  *
  * @param {Item} weapon              The weapon Item being used.
  * @param {object} [options]
@@ -100,9 +112,10 @@ export async function rollWeaponDamage(weapon, { critical = false } = {}) {
     attrMod = actor.system.attributes[attrKey]?.mod ?? 0;
     if (system.handedness === "two") attrMod *= 2;
   }
-  const damageBonus = actor ? (actor.system.damageBonus ?? 0) : 0;
+  const damageBonus = (actor ? (actor.system.damageBonus ?? 0) : 0) + (system.materialDamageBonus ?? 0);
 
   let formula = system.damage.formula;
+  if (system.materialDamageDice) formula += ` + ${system.materialDamageDice.replace(/^\+/, "")}`;
   if (critical) formula = doubleDiceFormula(formula);
 
   const roll = await new Roll(`${formula} + @attrMod + @damageBonus`, { attrMod, damageBonus }).evaluate();
@@ -136,7 +149,9 @@ export async function rollWeaponAttack(weapon) {
 
   const { roll, outcome, targetDefence, target } = await resolveAttackRoll({
     skillTotal: skill?.total ?? 0,
-    attackerName: actor.name
+    modifier: weapon.system.materialAtkBonus ?? 0,
+    attackerName: actor.name,
+    isRanged: !!weapon.system.ranged
   });
 
   const lines = [`<div class="last-arc-attack">`];
@@ -182,10 +197,20 @@ export async function rollWeaponAttack(weapon) {
  * wastes a resource), then rolls a Spellcraft check. Spells aren't
  * attacks (no natural 20/1 auto-success/fail), so this compares the
  * check straight against the target's chosen Defence, if any. On
- * success, evaluates the spell's effect tiers (tier1 -> tier2 -> tier3,
- * highest threshold met first) and rolls that tier's damage formula if
- * it has one; falls back to the spell's flat damage formula if no tier
- * has a label set.
+ * success, evaluates the spell's effect tiers (tier1 -> tier6, highest
+ * threshold met first) and rolls that tier's damage formula if it has
+ * one; falls back to the spell's flat damage formula if no tier has a
+ * label set. Also surfaces the spell's "Special" text (exceptions/
+ * conditions that don't fit the tier model) if set.
+ *
+ * If exactly one High Arcana is toggled active on this spell (Chapter
+ * 8 — "cannot be stacked", enforced when toggling on the sheet), this
+ * doubles the Mana Cost and applies whichever of the two automatable
+ * effects matches (Adamant ignores the Break Gauge penalty on this
+ * roll; Intensified doubles the reached tier's damage dice). The other
+ * four (Distant/Enlarged/Lingering/Multi) affect range, area, duration,
+ * or extra targets — not things this system tracks as real numbers —
+ * so those just get flagged in the chat card as a manual reminder.
  *
  * @param {Item} spell  The spell Item being cast.
  * @returns {Promise<Roll|null>}  The Spellcraft roll, or null if uncastable.
@@ -195,7 +220,8 @@ export async function rollSpellCast(spell) {
   if (!actor) return null;
 
   const system = spell.system;
-  const cost = (system.manaCost ?? 0) * (system.highArcana ? 2 : 1);
+  const activeKey = Object.entries(system.highArcanaActive).find(([, active]) => active)?.[0] ?? null;
+  const cost = (system.manaCost ?? 0) * (activeKey ? 2 : 1);
   const mp = actor.system.resources.mp;
 
   if (cost > mp.value) {
@@ -222,7 +248,13 @@ export async function rollSpellCast(spell) {
   if (cost > 0) await actor.update({ "system.resources.mp.value": mp.value - cost });
 
   const skill = actor.system.skills.spellcraft;
-  const roll = await new Roll("1d20 + @total", { total: skill?.total ?? 0 }).evaluate();
+  // Adamant Spell: ignore the Break Gauge penalty on this Spellcraft
+  // check specifically (skill.total already has it baked in, so
+  // subtracting the penalty value cancels it back out).
+  const spellcraftTotal = (activeKey === "adamant")
+    ? (skill?.total ?? 0) - (actor.system.breakGauge?.penalty ?? 0)
+    : (skill?.total ?? 0);
+  const roll = await new Roll("1d20 + @total", { total: spellcraftTotal }).evaluate();
 
   const target = Array.from(game.user.targets)[0];
   const targetActor = target?.actor;
@@ -237,7 +269,7 @@ export async function rollSpellCast(spell) {
 
   // Pick the first tier (highest threshold first) whose threshold the
   // roll total meets, or whose threshold is blank (an "any success" tier).
-  const tiers = [system.tier1, system.tier2, system.tier3].filter(t => t?.label);
+  const tiers = [system.tier1, system.tier2, system.tier3, system.tier4, system.tier5, system.tier6].filter(t => t?.label);
   tiers.sort((a, b) => (b.threshold ?? -Infinity) - (a.threshold ?? -Infinity));
   const reachedTier = (outcome === "hit")
     ? tiers.find(t => t.threshold === null || t.threshold === undefined || roll.total >= t.threshold)
@@ -247,7 +279,7 @@ export async function rollSpellCast(spell) {
   const outcomeLabels = { hit: "LASTARC.OutcomeHit", miss: "LASTARC.OutcomeMiss", unknown: "LASTARC.OutcomeNoTarget" };
 
   const lines = [`<div class="last-arc-attack">`];
-  lines.push(`<strong>${spell.name}</strong> — ${categoryLabel}${system.highArcana ? ` (${game.i18n.localize("LASTARC.HighArcana")})` : ""}`);
+  lines.push(`<strong>${spell.name}</strong> — ${categoryLabel}${activeKey ? ` (${game.i18n.localize(LAST_ARC.highArcana[activeKey].label)})` : ""}`);
   if (target && targetDefence !== null) {
     lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.SpellVsDefence", {
       target: target.name,
@@ -261,6 +293,18 @@ export async function rollSpellCast(spell) {
   if (reachedTier) {
     lines.push(`<div class="attack-note"><strong>${reachedTier.label}</strong></div>`);
   }
+  if (["distant", "enlarged", "lingering", "multi"].includes(activeKey)) {
+    const reminderKeys = {
+      distant: "LASTARC.HighArcanaReminderDistant",
+      enlarged: "LASTARC.HighArcanaReminderEnlarged",
+      lingering: "LASTARC.HighArcanaReminderLingering",
+      multi: "LASTARC.HighArcanaReminderMulti"
+    };
+    lines.push(`<div class="attack-note">${game.i18n.localize(reminderKeys[activeKey])}</div>`);
+  }
+  if (system.special) {
+    lines.push(`<div class="attack-note">${system.special}</div>`);
+  }
   lines.push(`</div>`);
 
   await roll.toMessage({
@@ -269,9 +313,13 @@ export async function rollSpellCast(spell) {
   });
 
   if (outcome === "hit") {
-    const damageFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
+    let damageFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
     if (damageFormula) {
-      const damageRoll = await new Roll(damageFormula).evaluate();
+      // Intensified Spell: double the damage dice.
+      if (activeKey === "intensified") damageFormula = doubleDiceFormula(damageFormula);
+      // Pass roll data so formulas can reference the caster's own stats
+      // (e.g. "5 + @details.level" for level-scaled healing spells).
+      const damageRoll = await new Roll(damageFormula, actor.getRollData()).evaluate();
       await damageRoll.toMessage({
         speaker: ChatMessage.getSpeaker({ actor }),
         flavor: game.i18n.format("LASTARC.RollSpellDamage", { spell: spell.name })
@@ -346,7 +394,8 @@ async function rollActionCheck(action) {
       modifier: system.checkModifier ?? 0,
       fixedDefence: system.targetNumber,
       defenceBonus: system.targetNumberBonus ?? 0,
-      attackerName: actor.name
+      attackerName: actor.name,
+      isRanged: system.checkKey === "ranged"
     });
     return { ...result, opposedRoll: null, attackerName: null };
   }
@@ -424,10 +473,11 @@ async function rollActionCheck(action) {
  * Use a combat action Item (Chapter 10): spend the matching Primary/
  * Secondary/Minor/All-Out slot from the actor's turn (applying the
  * book's downgrade rules — see LastArcActor#spendAction), or spend
- * nothing for a Reaction. If the action has rollType "attack" or
- * "skillCheck" set, also makes that roll and reports hit/miss; otherwise
- * just posts a reference card. Warns instead of posting if no matching
- * action was available this turn.
+ * nothing for a Reaction. If the action has a rollType set, also makes
+ * that roll and reports the outcome; otherwise just posts a reference
+ * card. On a successful roll, also applies the action's configured
+ * status condition (Grabbed/Prone) to the target, if any.
+ * Warns instead of posting if no matching action was available this turn.
  *
  * @param {Item} action  The action Item being used.
  * @returns {Promise<boolean>}  Whether the action was actually available and used.
@@ -510,6 +560,13 @@ export async function useCombatAction(action) {
       speaker: ChatMessage.getSpeaker({ actor: result.target?.actor }),
       flavor: game.i18n.format("LASTARC.OpposedRollFrom", { name: result.target?.name ?? "?" })
     });
+  }
+
+  // Apply this action's status condition to the target on success
+  // (Chapter 10) — e.g. Grab/Grapple both apply "grabbed".
+  const status = action.system.appliesStatus;
+  if (status !== "none" && ["hit", "critical"].includes(result.outcome) && result.target?.actor) {
+    await result.target.actor.toggleStatusEffect(status, { active: true });
   }
 
   return true;

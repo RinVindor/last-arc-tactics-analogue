@@ -69,13 +69,15 @@ const ACTIONS = [
     rollType: "attack",
     checkKey: "unarmed",
     checkModifier: -5,
-    description: "Attempt to grab a target within your reach (unarmed check at -5, unless you have the Pin or Trip technicks). Deals no damage and provokes a counterattack (unless you have Brawler). Only against a creature up to one size larger than you. If successful, the target's speed becomes 0 and they take -2 to attacks (excluding unarmed/light weapons); stacks per grabber. A grabbed creature can't fight, cast, or perform defensively. As a primary action, a creature can break free from a number of grabs equal to their Str modifier (min 1)."
+    appliesStatus: "grabbed",
+    description: "Attempt to grab a target within your reach (unarmed check at -5, unless you have the Pin or Trip technicks). Deals no damage and provokes a counterattack (unless you have Brawler). Only against a creature up to one size larger than you. If successful, the target's speed becomes 0 and they take -2 to attacks (excluding unarmed/light weapons); stacks per grabber. A grabbed creature can't fight, cast, or perform defensively — this last part isn't auto-enforced, so it's a manual reminder for the table. As a primary action, a creature can break free from a number of grabs equal to their Str modifier (min 1) — removing the Grabbed condition is manual too, via the token's status icon."
   },
   {
     name: "Grapple",
     category: "primary",
     rollType: "opposedGrapple",
-    description: "Requires the Pin or Trip technick. After a successful Grab, both you and the target make opposed grapple checks (unarmed skill + size modifiers). If you win, you may immediately resolve a technick/ability requiring the target to be grappled. If you lose, the target isn't grappled but remains grabbed. You may attempt a grapple on an already-grabbed target without another Grab."
+    appliesStatus: "grabbed",
+    description: "Requires the Pin or Trip technick. After a successful Grab, both you and the target make opposed grapple checks (unarmed skill + size modifiers). If you win, you may immediately resolve a technick/ability requiring the target to be grappled (mechanically the same as Grabbed in this system — the book gives it no additional baseline penalty). If you lose, the target isn't grappled but remains grabbed. You may attempt a grapple on an already-grabbed target without another Grab."
   },
   {
     name: "Break an Object",
@@ -251,7 +253,8 @@ const ACTIONS = [
       checkKey: a.checkKey ?? "",
       checkModifier: a.checkModifier ?? 0,
       targetNumber: a.targetNumber ?? null,
-      targetNumberBonus: a.targetNumberBonus ?? 0
+      targetNumberBonus: a.targetNumberBonus ?? 0,
+      appliesStatus: a.appliesStatus ?? "none"
     }
   }));
 

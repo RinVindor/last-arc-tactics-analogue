@@ -18,6 +18,53 @@
     </div>
     {{/unless}}
 
+    {{#if isEquipment}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Object Statistics (Chapter 10)</label>
+    </div>
+    <div class="field-row">
+      <label>Size</label>
+      <select name="system.size">
+        {{#each sizeOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.size)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>Break Gauge</label>
+      <input type="number" name="system.breakGauge.value" value="{{system.breakGauge.value}}" min="0" max="5"
+             title="This item's own position on its Break Gauge (0 = pristine, 5 = disabled/destroyed).">
+    </div>
+    <div class="field-row">
+      <label>Durability (misc)</label>
+      <input type="number" name="system.durabilityMisc" value="{{system.durabilityMisc}}" title="Added to the size-based baseline.">
+      <label>Break DC (misc)</label>
+      <input type="number" name="system.breakDCMisc" value="{{system.breakDCMisc}}" title="Added to the size-based baseline.">
+      <label>Ref Defence (misc)</label>
+      <input type="number" name="system.objectRefDefenceMisc" value="{{system.objectRefDefenceMisc}}" title="Added to the size-based baseline (used when this item is attacked as an object).">
+    </div>
+    <div class="field-row static-stats">
+      <span>Durability: <strong>{{system.durability}}</strong></span>
+      <span>Break DC: <strong>{{system.breakDC}}</strong></span>
+      <span>Ref Defence: <strong>{{signed system.objectRefDefence}}</strong></span>
+    </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Material Socket — drag a Material item here to apply its bonuses</label>
+    </div>
+    <div class="material-slot">
+      {{#if system.material}}
+      <div class="material-slot-filled">
+        <img src="{{system.material.img}}" class="material-icon">
+        <span class="material-name">{{system.material.name}}</span>
+        <a data-action="clearMaterial" title="Remove Material"><i class="fa-solid fa-xmark"></i></a>
+      </div>
+      {{else}}
+      <div class="material-slot-empty">
+        <i class="fa-solid fa-gem"></i> Drop a Material item here
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
+
     {{#if (eq item.type "weapon")}}
     <div class="field-row">
       <label>Weapon Skill</label>
@@ -79,6 +126,129 @@
       <input type="number" name="system.defenceBonus.fortitude" value="{{system.defenceBonus.fortitude}}">
       <label>Damage Reduction</label>
       <input type="number" name="system.damageReduction" value="{{system.damageReduction}}" min="0">
+      <label>Max Agility Bonus</label>
+      <input type="number" name="system.maxAgiBonus" value="{{system.maxAgiBonus}}" placeholder="blank = no cap"
+             title="Caps how much of the wearer's Agi modifier applies to Ref Defence while worn.">
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "instrument")}}
+    <div class="field-row">
+      <label>Category</label>
+      <select name="system.category">
+        <option value="string" {{#if (eq system.category "string")}}selected{{/if}}>String</option>
+        <option value="wind" {{#if (eq system.category "wind")}}selected{{/if}}>Wind</option>
+        <option value="percussion" {{#if (eq system.category "percussion")}}selected{{/if}}>Percussion</option>
+        <option value="voice" {{#if (eq system.category "voice")}}selected{{/if}}>Voice</option>
+        <option value="other" {{#if (eq system.category "other")}}selected{{/if}}>Other</option>
+      </select>
+      <label>Perform Bonus</label>
+      <input type="number" name="system.performBonus" value="{{system.performBonus}}">
+      <label>Equipped</label>
+      <input type="checkbox" name="system.equipped" {{#if system.equipped}}checked{{/if}}>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "accessory")}}
+    <div class="field-row">
+      <label>Category</label>
+      <select name="system.category">
+        <option value="ring" {{#if (eq system.category "ring")}}selected{{/if}}>Ring</option>
+        <option value="amulet" {{#if (eq system.category "amulet")}}selected{{/if}}>Amulet</option>
+        <option value="belt" {{#if (eq system.category "belt")}}selected{{/if}}>Belt</option>
+        <option value="cloak" {{#if (eq system.category "cloak")}}selected{{/if}}>Cloak</option>
+        <option value="boots" {{#if (eq system.category "boots")}}selected{{/if}}>Boots</option>
+        <option value="gloves" {{#if (eq system.category "gloves")}}selected{{/if}}>Gloves</option>
+        <option value="headwear" {{#if (eq system.category "headwear")}}selected{{/if}}>Headwear</option>
+        <option value="other" {{#if (eq system.category "other")}}selected{{/if}}>Other</option>
+      </select>
+      <label>Equipped</label>
+      <input type="checkbox" name="system.equipped" {{#if system.equipped}}checked{{/if}}>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "prosthetic")}}
+    <div class="field-row">
+      <label>Limb Type</label>
+      <select name="system.limbType">
+        <option value="arm" {{#if (eq system.limbType "arm")}}selected{{/if}}>Arm</option>
+        <option value="hand" {{#if (eq system.limbType "hand")}}selected{{/if}}>Hand</option>
+        <option value="leg" {{#if (eq system.limbType "leg")}}selected{{/if}}>Leg</option>
+        <option value="foot" {{#if (eq system.limbType "foot")}}selected{{/if}}>Foot</option>
+        <option value="other" {{#if (eq system.limbType "other")}}selected{{/if}}>Other</option>
+      </select>
+      <label>Equipped</label>
+      <input type="checkbox" name="system.equipped" {{#if system.equipped}}checked{{/if}}>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "ammunition")}}
+    <div class="field-row">
+      <label>Category</label>
+      <select name="system.category">
+        <option value="arrow" {{#if (eq system.category "arrow")}}selected{{/if}}>Arrow</option>
+        <option value="bolt" {{#if (eq system.category "bolt")}}selected{{/if}}>Bolt</option>
+        <option value="bullet" {{#if (eq system.category "bullet")}}selected{{/if}}>Bullet</option>
+        <option value="shot" {{#if (eq system.category "shot")}}selected{{/if}}>Shot</option>
+        <option value="other" {{#if (eq system.category "other")}}selected{{/if}}>Other</option>
+      </select>
+      <label>Damage Bonus</label>
+      <input type="number" name="system.damageBonus" value="{{system.damageBonus}}">
+      <label>Damage Type Override</label>
+      <select name="system.damageType">
+        <option value="" {{#if (eq system.damageType "")}}selected{{/if}}>(none)</option>
+        {{#each damageTypeOptions as |d|}}
+        <option value="{{d.key}}" {{#if (eq d.key ../system.damageType)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "material")}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Bonuses this Material grants when socketed (leave at 0/blank for no effect)</label>
+    </div>
+    <div class="field-row">
+      <label>Durability</label>
+      <input type="number" name="system.durabilityBonus" value="{{system.durabilityBonus}}">
+      <label>Break DC</label>
+      <input type="number" name="system.breakDCBonus" value="{{system.breakDCBonus}}">
+      <label>Object Ref Defence</label>
+      <input type="number" name="system.objectRefDefenceBonus" value="{{system.objectRefDefenceBonus}}">
+    </div>
+    <div class="field-row">
+      <label>Bulk Change</label>
+      <input type="number" name="system.bulkChange" value="{{system.bulkChange}}" step="0.1">
+      <label>Cost Bonus</label>
+      <input type="number" name="system.costBonus" value="{{system.costBonus}}">
+    </div>
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Weapon-specific</label>
+    </div>
+    <div class="field-row">
+      <label>Attack Bonus</label>
+      <input type="number" name="system.atkBonus" value="{{system.atkBonus}}">
+      <label>Damage Bonus</label>
+      <input type="number" name="system.damageBonus" value="{{system.damageBonus}}">
+      <label>Extra Damage Dice</label>
+      <input type="text" name="system.damageDiceBonus" value="{{system.damageDiceBonus}}" placeholder="e.g. 1d6">
+      <label>Capacity Bonus</label>
+      <input type="number" name="system.capacityBonus" value="{{system.capacityBonus}}">
+    </div>
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Armour / Shield-specific</label>
+    </div>
+    <div class="field-row">
+      <label>Armor Ref Bonus</label>
+      <input type="number" name="system.armorRefBonus" value="{{system.armorRefBonus}}">
+      <label>DR Bonus</label>
+      <input type="number" name="system.drBonus" value="{{system.drBonus}}">
+      <label>Max Agi Bonus Change</label>
+      <input type="number" name="system.maxAgiBonusChange" value="{{system.maxAgiBonusChange}}">
+    </div>
+    <div class="field-row description">
+      <label>Special</label>
+      <textarea name="system.special" placeholder="Rules text that doesn't fit a numeric field above, e.g. 'This weapon's damage becomes holy instead of slashing.'">{{system.special}}</textarea>
     </div>
     {{/if}}
 
@@ -94,8 +264,6 @@
       </select>
       <label>Mana Cost</label>
       <input type="number" name="system.manaCost" value="{{system.manaCost}}" min="0">
-      <label>High Arcana</label>
-      <input type="checkbox" name="system.highArcana" {{#if system.highArcana}}checked{{/if}} title="Doubles the Mana Cost above when cast. High Arcana is an upgraded casting, not a 6th school.">
     </div>
     <div class="field-row">
       <label>Casting Time</label>
@@ -119,9 +287,21 @@
       <input type="text" name="system.target" value="{{system.target}}" placeholder="e.g. One creature within 12 squares and line of sight">
     </div>
 
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>High Arcana available for this spell (doubles Mana Cost when active; toggled per-cast on the character sheet)</label>
+    </div>
+    <div class="field-row high-arcana-row">
+      {{#each highArcanaOptions as |h|}}
+      <label class="high-arcana-check" title="{{h.label}}">
+        <span class="ha-abbr">{{h.abbr}}</span>
+        <input type="checkbox" name="system.highArcanaAvailable.{{h.key}}" {{#if (lookup ../system.highArcanaAvailable h.key)}}checked{{/if}}>
+      </label>
+      {{/each}}
+    </div>
+
     <div class="field-row">
       <label>Fallback Damage Formula</label>
-      <input type="text" name="system.damage.formula" value="{{system.damage.formula}}" title="Used only if none of the 3 effect tiers below have a label set.">
+      <input type="text" name="system.damage.formula" value="{{system.damage.formula}}" title="Used only if none of the effect tiers below have a label set.">
       <label>Damage Type</label>
       <select name="system.damage.type">
         {{#each damageTypeOptions as |d|}}
@@ -131,7 +311,7 @@
     </div>
 
     <div class="field-row description" style="margin-top: 4px;">
-      <label>Effect Tiers (optional — leave a tier's label blank to skip it)</label>
+      <label>Effect Tiers (optional — leave a tier's label blank to skip it; up to 6 covers even Cleanse's DC ladder)</label>
     </div>
     <div class="field-row">
       <label>Tier 1 Threshold</label>
@@ -156,6 +336,34 @@
       <input type="text" name="system.tier3.label" value="{{system.tier3.label}}">
       <label>Damage</label>
       <input type="text" name="system.tier3.damageFormula" value="{{system.tier3.damageFormula}}">
+    </div>
+    <div class="field-row">
+      <label>Tier 4 Threshold</label>
+      <input type="number" name="system.tier4.threshold" value="{{system.tier4.threshold}}" placeholder="blank = any success">
+      <label>Tier 4 Effect</label>
+      <input type="text" name="system.tier4.label" value="{{system.tier4.label}}">
+      <label>Damage</label>
+      <input type="text" name="system.tier4.damageFormula" value="{{system.tier4.damageFormula}}">
+    </div>
+    <div class="field-row">
+      <label>Tier 5 Threshold</label>
+      <input type="number" name="system.tier5.threshold" value="{{system.tier5.threshold}}" placeholder="blank = any success">
+      <label>Tier 5 Effect</label>
+      <input type="text" name="system.tier5.label" value="{{system.tier5.label}}">
+      <label>Damage</label>
+      <input type="text" name="system.tier5.damageFormula" value="{{system.tier5.damageFormula}}">
+    </div>
+    <div class="field-row">
+      <label>Tier 6 Threshold</label>
+      <input type="number" name="system.tier6.threshold" value="{{system.tier6.threshold}}" placeholder="blank = any success">
+      <label>Tier 6 Effect</label>
+      <input type="text" name="system.tier6.label" value="{{system.tier6.label}}">
+      <label>Damage</label>
+      <input type="text" name="system.tier6.damageFormula" value="{{system.tier6.damageFormula}}">
+    </div>
+    <div class="field-row description">
+      <label>Special</label>
+      <textarea name="system.special" placeholder="Rules text that doesn't fit the tiers above, e.g. 'Targets in more than one square take +1 die of damage.'">{{system.special}}</textarea>
     </div>
     {{/if}}
 
@@ -185,6 +393,15 @@
       </select>
       <label>Provokes Counterattack</label>
       <input type="checkbox" name="system.provokesCounterattack" {{#if system.provokesCounterattack}}checked{{/if}}>
+    </div>
+
+    <div class="field-row">
+      <label>Applies Status (on success)</label>
+      <select name="system.appliesStatus">
+        <option value="none" {{#if (eq system.appliesStatus "none")}}selected{{/if}}>None</option>
+        <option value="grabbed" {{#if (eq system.appliesStatus "grabbed")}}selected{{/if}}>Grabbed</option>
+        <option value="prone" {{#if (eq system.appliesStatus "prone")}}selected{{/if}}>Prone</option>
+      </select>
     </div>
 
     <div class="field-row">

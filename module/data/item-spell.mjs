@@ -10,14 +10,31 @@ const { SchemaField, NumberField, StringField, BooleanField } = foundry.data.fie
  * (meaning "any success"). Spells with graduated effects (e.g. "DC 20:
  * full effect; otherwise: half effect") use threshold to require the
  * check's raw total to reach that number before this tier applies.
- * Evaluated tier1 -> tier2 -> tier3, from the highest threshold down;
- * the first tier whose threshold is met (or left blank) is used.
+ * Evaluated tier1 -> tier6, from the highest threshold down; the first
+ * tier whose threshold is met (or left blank) is used. 6 slots covers
+ * every DC ladder found in the book (Cleanse's is the longest, at 6).
  */
 function tierSchema() {
   return new SchemaField({
     threshold: new NumberField({ required: false, integer: true, nullable: true, initial: null }),
     label: new StringField({ required: false, initial: "" }),
     damageFormula: new StringField({ required: false, initial: "" })
+  });
+}
+
+/**
+ * One boolean per High Arcana option (Chapter 8), used for both the
+ * "available on this spell" schema (item sheet) and the "active for
+ * the next cast" schema (character sheet row toggle) below.
+ */
+function highArcanaSchema(initial) {
+  return new SchemaField({
+    adamant: new BooleanField({ required: true, initial }),
+    distant: new BooleanField({ required: true, initial }),
+    enlarged: new BooleanField({ required: true, initial }),
+    intensified: new BooleanField({ required: true, initial }),
+    lingering: new BooleanField({ required: true, initial }),
+    multi: new BooleanField({ required: true, initial })
   });
 }
 
@@ -32,13 +49,26 @@ export default class LastArcSpellData extends LastArcItemBaseData {
       choices: ["black", "blue", "green", "red", "white"]
     });
 
-    // High Arcana (Chapter 8) isn't its own school — it's an upgraded
-    // casting of a spell from one of the 5 schools above, at double MP
-    // cost. Represent it as a flag on the spell entry rather than a
-    // separate roll-time choice, since this system doesn't have a
-    // roll-time options dialog; duplicate the item if a character wants
-    // both versions available.
-    schema.highArcana = new BooleanField({ required: true, initial: false });
+    // High Arcana (Chapter 8): special abilities a caster applies when
+    // casting ANY spell — not spell-specific templates — but not every
+    // option makes sense for every spell (Multi-Spell only works on
+    // single-target spells; Lingering Spell only on ones with a scaling
+    // duration; etc.), so each spell tracks two separate 6-flag sets:
+    //  - highArcanaAvailable: which of the 6 are offered at all for
+    //    this spell (edited on the item's own sheet).
+    //  - highArcanaActive: which one is toggled on for the next/current
+    //    casting (edited directly from the spell's row on the character
+    //    sheet). The book says High Arcana "cannot be stacked" — the
+    //    sheet enforces at most one active at a time.
+    // Using any High Arcana doubles the spell's Mana Cost. Two of the
+    // six have an automatable mechanical effect (Adamant ignores the
+    // Break Gauge penalty on the Spellcraft check; Intensified doubles
+    // damage dice); the other four (Distant/Enlarged/Lingering/Multi)
+    // affect range, area, duration, or extra targets — none of which
+    // this system tracks as real numbers yet, so those are flagged in
+    // the cast's chat card as a manual reminder rather than enforced.
+    schema.highArcanaAvailable = highArcanaSchema(true);
+    schema.highArcanaActive = highArcanaSchema(false);
 
     schema.manaCost = new NumberField({ required: true, integer: true, initial: 1, min: 0 });
 
@@ -63,12 +93,21 @@ export default class LastArcSpellData extends LastArcItemBaseData {
       choices: ["none", "fortitude", "reflex", "will"]
     });
 
-    // Up to 3 graduated effect tiers (see tierSchema above). Simple
+    // Up to 6 graduated effect tiers (see tierSchema above). Simple
     // single-effect spells just need tier1's label (and damageFormula,
     // if any) filled in.
     schema.tier1 = tierSchema();
     schema.tier2 = tierSchema();
     schema.tier3 = tierSchema();
+    schema.tier4 = tierSchema();
+    schema.tier5 = tierSchema();
+    schema.tier6 = tierSchema();
+
+    // Rules text that doesn't fit the tier model — extra conditions,
+    // exceptions, or bonuses (e.g. Black Hole's "targets in more than
+    // one square take +1 die of damage"). Purely informational; not
+    // evaluated by the casting roll.
+    schema.special = new StringField({ required: false, initial: "" });
 
     // Kept as a simple fallback: if no tier has a label set, casting
     // just rolls this flat formula on a successful check (the original,
