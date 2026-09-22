@@ -1,6 +1,6 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 
-const { SchemaField, NumberField, StringField, HTMLField, BooleanField } = foundry.data.fields;
+const { SchemaField, NumberField, StringField, HTMLField, BooleanField, ArrayField, ObjectField } = foundry.data.fields;
 
 /**
  * DataModel for the "character" Actor type.
@@ -9,6 +9,26 @@ const { SchemaField, NumberField, StringField, HTMLField, BooleanField } = found
  * LastArcActor#prepareDerivedData.
  */
 export default class LastArcCharacterData extends foundry.abstract.TypeDataModel {
+
+  /**
+   * One-time compatibility conversion for actors saved before currency
+   * became location-scoped: the old shape was a flat id → amount map
+   * (e.g. {gp: 50}); the new shape is locationId → id → amount (e.g.
+   * {personal: {gp: 50}, "off-person": {...}, "<dividerId>": {...}} —
+   * see helpers/currencies.mjs). Detected by checking whether this
+   * object's own values are numbers (old shape) or objects (new shape),
+   * and if old, wrapped under the "personal" location — everything
+   * tracked before this existed was implicitly on the character anyway.
+   * @override
+   */
+  static migrateData(source) {
+    if (source.currency && typeof source.currency === "object" && !Array.isArray(source.currency)) {
+      const values = Object.values(source.currency);
+      const looksFlat = values.length > 0 && values.every(v => typeof v === "number");
+      if (looksFlat) source.currency = { personal: { ...source.currency } };
+    }
+    return super.migrateData(source);
+  }
 
   static defineSchema() {
     const schema = {};
@@ -45,6 +65,39 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
         miscMax: new NumberField({ required: true, integer: true, initial: 0 })
       })
     });
+
+    // ----- Currency -----
+    // The rulebook only names gold pieces (gp) outright — see e.g. "A
+    // 1st level bard begins play with 750 gold pieces" — but which
+    // denominations exist is entirely GM-configurable (see the
+    // "Currencies" system setting / settings menu in
+    // module/apps/currency-settings.mjs), from a single gp default, to
+    // the standard pp/gp/sp/cp preset, to any fully custom set the GM
+    // names themselves.
+    //
+    // Currency is also location-scoped, the same way items are filed
+    // under Personal/Off Person/a sub-divider (Chapter 10's Divider
+    // system): Personal holds its own stash, Off Person's general bucket
+    // holds a separate one, and each of Off Person's own player-created
+    // sub-dividers holds its own too. So this is a two-level open-ended
+    // map — locationId → currencyId → amount — rather than a flat one:
+    // {"personal": {"gp": 50}, "off-person": {"gp": 10}, "<dividerId>":
+    // {...}}. See helpers/currencies.mjs's CURRENCY_PERSONAL_KEY for why
+    // Personal's key here is the literal string "personal" rather than
+    // item.system.dividerId's own "" (an empty path segment doesn't
+    // work in a dot-path update key). Because both which currencies
+    // exist AND which locations exist (sub-dividers) can change freely
+    // without a data-model change, this is an ObjectField rather than a
+    // fixed SchemaField — the *currency definitions* (which ids exist,
+    // their label/abbreviation) live in the world setting, not here.
+    // Deleting a currency from that setting, or deleting a Divider,
+    // doesn't erase any amount already stored under its id/location here;
+    // it just stops being shown until re-added. Each leaf value here is
+    // still just a plain number, which is what a module like Item Piles
+    // needs, and what LastArcActor#_prepareCharacterData reads (Personal
+    // only, same Off-Person-is-exempt rule as items) to add coins into
+    // carried Bulk via the "Coin Bulk" world settings.
+    schema.currency = new ObjectField({ required: true, initial: {} });
 
     // ----- Defences (misc modifiers only; base math is derived) -----
     schema.defences = new SchemaField(
@@ -115,6 +168,55 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
       secondaryUsed: new BooleanField({ required: true, initial: false }),
       minorUsed: new BooleanField({ required: true, initial: false })
     });
+
+    // ----- Second Wind (Chapter 10, p.164-165) -----
+    // "Once per day as a minor action, the character may recover HP
+    // equal to 1/4 their max HP or their Vit score, whichever is
+    // higher. You cannot take a second wind if you are above 1/2 your
+    // maximum HP." The math and the guard rails live in
+    // LastArcActor#takeSecondWind; this just tracks the counters and a
+    // couple of manual overrides for talents/racial traits this system
+    // has no coded race/class engine to detect on its own:
+    //  - maxPerDay: raise by 1 per purchase of the Extra Second Wind
+    //    technick.
+    //  - unlimitedPerEncounter: check once the Hale and Hearty technick
+    //    is taken (it removes Extra Second Wind's own once-per-
+    //    encounter cap).
+    //  - bonusHp: a flat amount added to every Second Wind's healing —
+    //    e.g. an Orc's Resilient racial trait (5 + 1/2 level) or a
+    //    Barbarian's Grit talent (double the healing — set this to the
+    //    same amount Second Wind would otherwise heal, on the turns
+    //    Grit is used, then back to 0).
+    // usedToday resets to 0 automatically on an 8+ hour Rest & Recovery
+    // (LastArcActor#restAndRecover); usedThisEncounter resets to 0
+    // automatically whenever a new combat starts (see the combatStart
+    // hook in last-arc-tactics-analogue.mjs). Both can also be reset by
+    // hand from the sheet for a narratively-handled rest/new encounter.
+    schema.secondWind = new SchemaField({
+      usedToday: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+      maxPerDay: new NumberField({ required: true, integer: true, initial: 1, min: 0 }),
+      usedThisEncounter: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+      unlimitedPerEncounter: new BooleanField({ required: true, initial: false }),
+      bonusHp: new NumberField({ required: true, integer: true, initial: 0 })
+    });
+
+    // ----- Inventory Dividers -----
+    // The Inventory tab has two fixed top-level locations — "Personal"
+    // (dividerId "", on your person, counts toward carried Bulk) and
+    // "Off Person" (dividerId LastArcItem.OFF_PERSON_DIVIDER_ID — not on
+    // your person, exempt from Bulk, can't be equipped). Neither of those
+    // is stored here. This array holds only the player-creatable
+    // sub-groupings *within* Off Person (e.g. "Camp", "Party Cart") —
+    // each rendered as its own horizontal-rule-separated block on the
+    // Off Person tab (see LastArcActor#addDivider/renameDivider/
+    // deleteDivider).
+    schema.dividers = new ArrayField(
+      new SchemaField({
+        id: new StringField({ required: true }),
+        label: new StringField({ required: true, initial: "Divider" })
+      }),
+      { initial: [] }
+    );
 
     return schema;
   }

@@ -157,6 +157,113 @@
   width: 50px;
 }
 
+.last-arc-character .currency-inputs {
+  display: flex;
+  gap: 6px;
+}
+
+.last-arc-character .currency-field {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.last-arc-character .currency-field input {
+  width: 40px;
+}
+
+.last-arc-character .currency-abbr {
+  font-size: 0.7rem;
+  text-transform: none;
+  color: #6b5c4a;
+}
+
+/* Currency row within the Inventory tab (Personal, Off Person's general
+   bucket, and each of its own sub-dividers each get their own — see
+   templates/partials/currency-row.hbs and _prepareContext's currencyRow
+   helper in actor-sheet.mjs). Which currencies exist at all is GM-only,
+   configured from Foundry's own System Settings — see
+   apps/currency-settings.mjs — not from anything on this sheet. */
+.currency-row-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  background: #efe6d6;
+  border-radius: 4px;
+}
+
+.currency-panel-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #6b5c4a;
+}
+
+/* ---------- Currency settings app (apps/currency-settings.mjs) ---------- */
+
+.currency-settings .currency-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+
+.currency-settings .hint {
+  font-size: 0.8rem;
+  color: #6b5c4a;
+  margin: 0;
+}
+
+.currency-settings .currency-presets {
+  display: flex;
+  gap: 6px;
+}
+
+.currency-settings .currency-rows-header {
+  display: grid;
+  grid-template-columns: 1fr 70px 24px;
+  gap: 6px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: #6b5c4a;
+}
+
+.currency-settings .currency-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.currency-settings .currency-row {
+  display: grid;
+  grid-template-columns: 1fr 70px 24px;
+  gap: 6px;
+  align-items: center;
+}
+
+.currency-settings .currency-abbr-field {
+  width: 100%;
+}
+
+.currency-settings .currency-row a {
+  cursor: pointer;
+  text-align: center;
+  color: #a33;
+}
+
+.currency-settings .currency-add-row a {
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.currency-settings .currency-settings-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
 .last-arc-character .static-value {
   font-weight: bold;
   font-size: 1.1rem;
@@ -172,9 +279,10 @@
 }
 
 .last-arc-character .tab-link {
-  padding: 6px 14px;
+  padding: 12px 20px;
   cursor: pointer;
   font-weight: 600;
+  font-size: 0.95rem;
   color: #6b5c4a;
   border-bottom: 3px solid transparent;
 }
@@ -488,6 +596,14 @@
   border-bottom: 1px solid #efe6d6;
 }
 
+.item-list .item[draggable="true"] {
+  cursor: grab;
+}
+
+.item-list .item[draggable="true"]:active {
+  cursor: grabbing;
+}
+
 .item-list .item-img {
   width: 28px;
   height: 28px;
@@ -513,6 +629,200 @@
 .item-list a {
   color: var(--la-accent);
   cursor: pointer;
+}
+
+.ammo-widget {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+}
+
+.ammo-widget .ammo-select {
+  font-size: 0.75rem;
+  padding: 1px 3px;
+  max-width: 150px;
+}
+
+.ammo-widget .ammo-loaded {
+  color: var(--la-text-muted);
+  white-space: nowrap;
+}
+
+.ammo-widget .ammo-empty {
+  color: var(--la-accent);
+  font-style: italic;
+}
+
+/* ---------- Inventory Dividers ---------- */
+
+.divider-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--la-border);
+}
+
+.divider-tab-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 22px;
+  border-radius: 4px;
+  background: #efe6d6;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border: 2px solid transparent;
+}
+
+.divider-tab-wrap.active {
+  background: var(--la-accent);
+  color: #fff;
+}
+
+/* A same-actor item drag lined up over this pill — see _onDropItem's
+   tab-pill drop-target handling in actor-sheet.mjs. */
+.divider-tab-wrap.drop-hover {
+  border-color: var(--la-accent);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+}
+
+.divider-tab-label {
+  white-space: nowrap;
+  /* The label is purely visual — with this, the mouse/drag pointer
+     always resolves directly to .divider-tab-wrap itself (never this
+     inner <span>) no matter which pixel of the tab it's over, so
+     dropping precisely on the text can never behave differently from
+     dropping on the tab's own padding (see the drop-target handling in
+     actor-sheet.mjs's _onDropItem). */
+  pointer-events: none;
+}
+
+/* A player-created grouping within the Off Person view — its own
+   horizontal rule, editable label, and delete control, sitting above
+   that grouping's own bags/items. */
+.divider-group-rule {
+  border: none;
+  border-top: 1px solid var(--la-border);
+  margin: 14px 0 8px;
+}
+
+.divider-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.divider-add-row {
+  margin-top: 6px;
+}
+
+.divider-group-label {
+  margin: 0;
+  padding: 0;
+  border-bottom: none;
+  color: var(--la-accent);
+  font-size: 0.9rem;
+  text-transform: none;
+  letter-spacing: normal;
+  flex: 1;
+}
+
+.divider-rename,
+.divider-delete {
+  font-size: 0.85rem;
+  opacity: 0.6;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.divider-rename:hover,
+.divider-delete:hover {
+  opacity: 1;
+}
+
+.divider-add {
+  font-size: 0.8rem;
+  padding: 3px 8px;
+  color: var(--la-accent);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+
+/* ---------- Bags & Bulk (Chapter 10 container system) ---------- */
+
+.container-widget {
+  font-size: 0.75rem;
+}
+
+.container-widget .container-select {
+  font-size: 0.75rem;
+  padding: 1px 3px;
+  max-width: 110px;
+}
+
+.item-list .item.bag-item {
+  display: block;
+  padding: 4px 0;
+}
+
+.bag-item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.item-list.bag-contents {
+  margin: 4px 0 4px 36px;
+  padding-left: 8px;
+  border-left: 2px solid #efe6d6;
+}
+
+.item-list.bag-contents .item {
+  padding: 2px 0;
+  border-bottom: none;
+  font-size: 0.85rem;
+}
+
+.bag-empty-hint {
+  margin: 2px 0 4px 36px;
+  font-size: 0.75rem;
+  color: var(--la-text-muted);
+  font-style: italic;
+}
+
+.bag-magic-tag {
+  color: var(--la-accent);
+  font-size: 0.8rem;
+}
+
+.secondary-stats .stat-box.bulk-encumbered .static-value {
+  color: #b5651d;
+}
+
+.secondary-stats .stat-box.bulk-overencumbered .static-value {
+  color: #b3261e;
+}
+
+.bulk-state-label {
+  font-size: 0.65rem;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.secondary-stats .stat-box.bulk-encumbered .bulk-state-label {
+  color: #b5651d;
+}
+
+.secondary-stats .stat-box.bulk-overencumbered .bulk-state-label {
+  color: #b3261e;
 }
 
 /* ---------- Biography ---------- */
@@ -664,6 +974,47 @@
   margin: 4px 0 10px;
 }
 
+.recovery-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  background: var(--la-panel);
+  border: 1px solid var(--la-border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.recovery-block {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.recovery-note {
+  font-size: 0.78rem;
+  color: var(--la-text-muted);
+}
+
+.recovery-config {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--la-text-muted);
+  margin-left: auto;
+}
+
+.recovery-config.checkbox {
+  flex-direction: row-reverse;
+  gap: 4px;
+}
+
+.recovery-config .narrow-input {
+  width: 48px;
+}
+
 /* ---------- Object Stats / Material Socket (item sheet) ---------- */
 
 .static-stats {
@@ -720,6 +1071,31 @@
 .material-slot-filled a {
   color: var(--la-accent);
   cursor: pointer;
+}
+
+.bag-slot {
+  border: 2px dashed var(--la-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  min-height: 32px;
+}
+
+.bag-slot-empty {
+  color: var(--la-text-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bag-slot .item-list .item {
+  border-bottom: 1px solid #efe6d6;
+}
+
+.bag-slot .item-list .item:last-child {
+  border-bottom: none;
 }
 
 /* ---------- Chat cards ---------- */

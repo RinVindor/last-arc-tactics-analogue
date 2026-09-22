@@ -1,0 +1,11 @@
+<div class="currency-row-panel">
+  <span class="currency-panel-label">{{localize "LASTARC.Currency"}}</span>
+  <div class="currency-inputs">
+    {{#each currency as |c|}}
+    <span class="currency-field">
+      <input type="number" name="system.currency.{{../locationId}}.{{c.id}}" value="{{c.value}}" min="0">
+      <span class="currency-abbr">{{c.abbr}}</span>
+    </span>
+    {{/each}}
+  </div>
+</div>

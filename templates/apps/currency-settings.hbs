@@ -1,0 +1,31 @@
+<div class="currency-settings-body">
+  <p class="hint">{{localize "LASTARC.SettingCurrenciesHint"}}</p>
+
+  <div class="currency-presets">
+    <button type="button" data-action="presetSingle">{{localize "LASTARC.PresetSingle"}}</button>
+    <button type="button" data-action="presetStandard">{{localize "LASTARC.PresetStandard"}}</button>
+  </div>
+
+  <div class="currency-rows-header">
+    <span>{{localize "LASTARC.CurrencyLabelPlaceholder"}}</span>
+    <span>{{localize "LASTARC.CurrencyAbbrPlaceholder"}}</span>
+  </div>
+
+  <div class="currency-rows">
+    {{#each currencies as |c i|}}
+    <div class="currency-row" data-index="{{i}}">
+      <input type="text" data-field="label" value="{{c.label}}" placeholder="{{localize 'LASTARC.CurrencyLabelPlaceholder'}}">
+      <input type="text" data-field="abbr" value="{{c.abbr}}" maxlength="6" placeholder="{{localize 'LASTARC.CurrencyAbbrPlaceholder'}}" class="currency-abbr-field">
+      <a data-action="deleteCurrency" title="{{localize 'LASTARC.DeleteCurrency'}}"><i class="fa-solid fa-trash"></i></a>
+    </div>
+    {{/each}}
+  </div>
+
+  <div class="currency-add-row">
+    <a data-action="addCurrency"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddCurrency"}}</a>
+  </div>
+
+  <footer class="currency-settings-footer">
+    <button type="button" data-action="saveCurrencies">{{localize "LASTARC.Save"}}</button>
+  </footer>
+</div>

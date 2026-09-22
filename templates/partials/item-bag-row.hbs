@@ -1,0 +1,30 @@
+<li class="item physical-item bag-item" draggable="true" data-item-id="{{item.id}}">
+  <div class="bag-item-row">
+    <img src="{{item.img}}" class="item-img">
+    <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+    <span class="item-detail">{{item.system.usedCapacity}} / {{item.system.capacity}} {{localize "LASTARC.BulkAbbr"}}</span>
+    {{#if item.system.ignoresContentsBulk}}
+    <span class="bag-magic-tag" title="{{localize 'LASTARC.BagMagicTooltip'}}"><i class="fa-solid fa-wand-sparkles"></i></span>
+    {{/if}}
+    {{#if (eq "" item.system.dividerId)}}
+    <label class="equip-toggle">
+      <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
+    </label>
+    {{/if}}
+    <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+  </div>
+  {{#if item.system.contents.length}}
+  <ol class="item-list bag-contents">
+    {{#each item.system.contents as |c|}}
+    <li class="item physical-item bag-content-item" draggable="true" data-item-id="{{c.id}}">
+      <img src="{{c.img}}" class="item-img">
+      <span class="item-name" data-action="itemEdit">{{c.name}}</span>
+      <span class="item-detail">x{{c.quantity}} · {{c.bulk}} {{localize "LASTARC.BulkAbbr"}}</span>
+      <a data-action="itemTakeOut" title="{{localize 'LASTARC.TakeOut'}}"><i class="fa-solid fa-arrow-up-from-bracket"></i></a>
+    </li>
+    {{/each}}
+  </ol>
+  {{else}}
+  <p class="bag-empty-hint">{{localize "LASTARC.BagEmpty"}}</p>
+  {{/if}}
+</li>

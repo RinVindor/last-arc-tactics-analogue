@@ -5,6 +5,7 @@ import LastArcWeaponData from "./data/item-weapon.mjs";
 import LastArcArmorData from "./data/item-armor.mjs";
 import LastArcGearData from "./data/item-gear.mjs";
 import LastArcSpellData from "./data/item-spell.mjs";
+import LastArcPerformanceData from "./data/item-performance.mjs";
 import LastArcTechnickData from "./data/item-technick.mjs";
 import LastArcActionData from "./data/item-action.mjs";
 import LastArcMaterialData from "./data/item-material.mjs";
@@ -12,6 +13,7 @@ import LastArcInstrumentData from "./data/item-instrument.mjs";
 import LastArcAccessoryData from "./data/item-accessory.mjs";
 import LastArcProstheticData from "./data/item-prosthetic.mjs";
 import LastArcAmmunitionData from "./data/item-ammunition.mjs";
+import LastArcBagData from "./data/item-bag.mjs";
 
 import LastArcActor from "./documents/actor.mjs";
 import LastArcItem from "./documents/item.mjs";
@@ -19,8 +21,98 @@ import LastArcItem from "./documents/item.mjs";
 import LastArcCharacterSheet from "./sheets/actor-sheet.mjs";
 import LastArcItemSheet from "./sheets/item-sheet.mjs";
 
-Hooks.once("init", () => {
+import LastArcCurrencySettings from "./apps/currency-settings.mjs";
+import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
+
+Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
+
+  // ----- Currencies (GM-configurable) -----
+  // The list of denominations shown on every character sheet's Currency
+  // row and available to point an external module like Item Piles at —
+  // see module/apps/currency-settings.mjs and module/helpers/currencies.mjs.
+  // Defaults to a single "gp", matching the only denomination the
+  // rulebook itself names; the settings menu below offers the standard
+  // pp/gp/sp/cp preset or a fully custom list as one-click alternatives.
+  game.settings.register(game.system.id, CURRENCY_SETTING_KEY, {
+    name: "LASTARC.SettingCurrenciesName",
+    hint: "LASTARC.SettingCurrenciesHint",
+    scope: "world",
+    config: false,
+    type: Array,
+    default: CURRENCY_PRESET_SINGLE
+  });
+
+  game.settings.registerMenu(game.system.id, "currenciesMenu", {
+    name: "LASTARC.SettingCurrenciesMenuName",
+    label: "LASTARC.SettingCurrenciesMenuLabel",
+    hint: "LASTARC.SettingCurrenciesMenuHint",
+    icon: "fa-solid fa-coins",
+    type: LastArcCurrencySettings,
+    restricted: true
+  });
+
+  // ----- Coin Bulk (Chapter 10) -----
+  // How many coins (summed across every denomination, weighed equally)
+  // count as how much Bulk — e.g. "10 coins = 0.1 Bulk", but a GM can set
+  // 10-for-1, 100-for-1, or anything else they want. Defaults to 0 Bulk
+  // (coins weigh nothing) until a GM opts in. Simple enough to be plain
+  // config:true settings (shown directly in Foundry's own System
+  // Settings list) rather than needing a custom app. Read by
+  // LastArcActor#_prepareCharacterData via
+  // helpers/currencies.mjs#getCoinBulkRate.
+  //
+  // Bulk is DERIVED data (system.bulkCarried, computed in
+  // prepareDerivedData), not something a character sheet recomputes on
+  // its own — so changing either setting here doesn't retroactively
+  // touch it until something re-triggers that actor's own data
+  // preparation. onChange (fired for every connected client whenever
+  // this world setting changes, GM or not) does that explicitly: re-
+  // prepare every character actor's data, then re-render whichever
+  // character sheets happen to be open, so Bulk updates immediately
+  // rather than only on that actor's next unrelated edit.
+  const refreshBulkForCoinSettings = () => {
+    for (const actor of game.actors) {
+      if (actor.type === "character") actor.prepareData();
+    }
+    for (const app of foundry.applications.api.ApplicationV2.instances?.() ?? []) {
+      if (app?.document?.type === "character") app.render();
+    }
+  };
+
+  game.settings.register(game.system.id, COIN_BULK_COUNT_KEY, {
+    name: "LASTARC.SettingCoinBulkCountName",
+    hint: "LASTARC.SettingCoinBulkCountHint",
+    scope: "world",
+    config: true,
+    type: Number,
+    default: 10,
+    range: { min: 1, max: 1000, step: 1 },
+    onChange: refreshBulkForCoinSettings
+  });
+
+  game.settings.register(game.system.id, COIN_BULK_AMOUNT_KEY, {
+    name: "LASTARC.SettingCoinBulkAmountName",
+    hint: "LASTARC.SettingCoinBulkAmountHint",
+    scope: "world",
+    config: true,
+    type: Number,
+    default: 0,
+    range: { min: 0, max: 10, step: 0.01 },
+    onChange: refreshBulkForCoinSettings
+  });
+
+  // ----- Handlebars partials -----
+  // The "which Bag is this in?" dropdown is identical across every
+  // physical item section on the character sheet (Weapons, Armour,
+  // Gear, Instruments, Accessories, Prosthetics, Ammunition, Resources)
+  // — registered once here and included with {{> lastArcContainerSelect}}
+  // rather than duplicated eight times in the template.
+  await foundry.applications.handlebars.loadTemplates({
+    lastArcContainerSelect: "systems/last-arc-tactics-analogue/templates/partials/item-container-select.hbs",
+    lastArcBagRow: "systems/last-arc-tactics-analogue/templates/partials/item-bag-row.hbs",
+    lastArcCurrencyRow: "systems/last-arc-tactics-analogue/templates/partials/currency-row.hbs"
+  });
 
   game.lastArc = { config: LAST_ARC };
   CONFIG.LASTARC = LAST_ARC;
@@ -35,6 +127,7 @@ Hooks.once("init", () => {
   CONFIG.Item.dataModels.armor = LastArcArmorData;
   CONFIG.Item.dataModels.gear = LastArcGearData;
   CONFIG.Item.dataModels.spell = LastArcSpellData;
+  CONFIG.Item.dataModels.performance = LastArcPerformanceData;
   CONFIG.Item.dataModels.technick = LastArcTechnickData;
   CONFIG.Item.dataModels.action = LastArcActionData;
   CONFIG.Item.dataModels.material = LastArcMaterialData;
@@ -42,6 +135,7 @@ Hooks.once("init", () => {
   CONFIG.Item.dataModels.accessory = LastArcAccessoryData;
   CONFIG.Item.dataModels.prosthetic = LastArcProstheticData;
   CONFIG.Item.dataModels.ammunition = LastArcAmmunitionData;
+  CONFIG.Item.dataModels.bag = LastArcBagData;
 
   // ----- Sheets -----
   const DocumentSheetConfig = foundry.applications.apps.DocumentSheetConfig;
@@ -55,13 +149,14 @@ Hooks.once("init", () => {
 
   DocumentSheetConfig.unregisterSheet(foundry.documents.Item, "core", foundry.appv1.sheets.ItemSheet);
   DocumentSheetConfig.registerSheet(foundry.documents.Item, game.system.id, LastArcItemSheet, {
-    types: ["weapon", "armor", "gear", "spell", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition"],
+    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag"],
     makeDefault: true,
     label: "LASTARC.ItemSheet"
   });
 
   // ----- Handlebars helpers -----
   Handlebars.registerHelper("eq", (a, b) => a === b);
+  Handlebars.registerHelper("gt", (a, b) => Number(a) > Number(b));
   Handlebars.registerHelper("signed", value => {
     const num = Number(value) || 0;
     return num >= 0 ? `+${num}` : `${num}`;
@@ -170,4 +265,22 @@ Hooks.on("updateCombat", async (combat, changed) => {
   if (!actor || actor.type !== "character") return;
 
   await actor.resetActions();
+});
+
+/**
+ * Second Wind's once-per-encounter cap (Chapter 10, p.165 — only ever
+ * relevant once a character has more than one daily use via the Extra
+ * Second Wind technick) resets whenever a new encounter begins, the
+ * same way the action economy resets each turn above.
+ */
+Hooks.on("combatStart", async (combat) => {
+  if (!game.user.isGM) return;
+
+  const actors = combat.combatants
+    .map(c => c.actor)
+    .filter(actor => actor?.type === "character" && actor.system.secondWind?.usedThisEncounter > 0);
+
+  for (const actor of actors) {
+    await actor.update({ "system.secondWind.usedThisEncounter": 0 });
+  }
 });

@@ -284,7 +284,10 @@ LAST_ARC.damageTypes = {
   earth: "LASTARC.DamageEarth",
   wind: "LASTARC.DamageWind",
   light: "LASTARC.DamageLight",
-  dark: "LASTARC.DamageDark"
+  dark: "LASTARC.DamageDark",
+  // Several bardic performances (Chapter 9) deal plain "unaspected"
+  // damage — no elemental type to resist or be immune to.
+  unaspected: "LASTARC.DamageUnaspected"
 };
 
 /* -------------------------------------------- */
@@ -390,4 +393,20 @@ LAST_ARC.highArcana = {
   intensified: { label: "LASTARC.HighArcanaIntensified", abbr: "I" },
   lingering: { label: "LASTARC.HighArcanaLingering", abbr: "L" },
   multi: { label: "LASTARC.HighArcanaMulti", abbr: "M" }
+};
+
+/* -------------------------------------------- */
+/*  Performances (Chapter 9)                     */
+/* -------------------------------------------- */
+
+// The 3 ways a bardic performance can be made, all resolved with the
+// same Perform skill — Chapter 9 just calls each out by name. Only
+// Instrument checks benefit from an equipped Instrument's Performance
+// Bonus; "Performing in Melee" penalises the three differently, given
+// here as `meleePenalty` for the chat-card reminder (not enforced —
+// this system doesn't track threatened areas/melee proximity).
+LAST_ARC.performMethods = {
+  instrument: { label: "LASTARC.PerformMethodInstrument", meleePenalty: -5 },
+  dance: { label: "LASTARC.PerformMethodDance", meleePenalty: -2 },
+  oratory: { label: "LASTARC.PerformMethodOratory", meleePenalty: -2 }
 };

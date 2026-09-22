@@ -17,10 +17,15 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     },
     // Unlike ActorSheetV2, ItemSheetV2 gets no automatic drag-drop
     // handling — this has to be wired up manually. Used here only as a
-    // DROP target (dragSelector left null) for the Material socket.
-    dragDrop: [{ dragSelector: null, dropSelector: ".material-slot" }],
+    // DROP target (dragSelector left null) for the Material socket and,
+    // on a Bag's own sheet, its contents drop zone (Chapter 10).
+    dragDrop: [
+      { dragSelector: null, dropSelector: ".material-slot" },
+      { dragSelector: null, dropSelector: ".bag-slot" }
+    ],
     actions: {
-      clearMaterial: LastArcItemSheet.#onClearMaterial
+      clearMaterial: LastArcItemSheet.#onClearMaterial,
+      takeOutOfBag: LastArcItemSheet.#onTakeOutOfBag
     }
   };
 
@@ -37,11 +42,15 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   };
 
   #createDragDropHandlers() {
+    const dropHandlers = {
+      ".material-slot": this.#onDropMaterial.bind(this),
+      ".bag-slot": this.#onDropIntoBag.bind(this)
+    };
     return (this.options.dragDrop ?? []).map(cfg => {
       const config = {
         ...cfg,
         permissions: { drop: () => this.isEditable },
-        callbacks: { drop: this.#onDropMaterial.bind(this) }
+        callbacks: { drop: dropHandlers[cfg.dropSelector] ?? this.#onDropMaterial.bind(this) }
       };
       return new foundry.applications.ux.DragDrop(config);
     });
@@ -100,6 +109,55 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     await this.item.setMaterial(null);
   }
 
+  /**
+   * Handle a document dropped onto a Bag's own Contents drop zone
+   * (Chapter 10 container system): stores the dropped item inside this
+   * bag via LastArcItem#setContainer, which enforces the bag's own Bulk
+   * capacity and warns/refuses if it doesn't fit.
+   *
+   * A bag's contents are tracked by matching sibling items' containerId
+   * against this bag's own ID within the SAME actor's embedded items
+   * (see LastArcItem#prepareDerivedData), so this only works for a bag
+   * that's actually embedded on a character. A dropped item from a
+   * different actor, or from a Compendium, is imported onto this bag's
+   * actor first — the same fix used for the Material socket, since
+   * Bulk/containment math needs a real sibling Item, not a lazily
+   * resolved Compendium/cross-actor reference.
+   */
+  async #onDropIntoBag(event) {
+    event.preventDefault();
+
+    if (!this.item.actor) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.BagNeedsActor"));
+      return;
+    }
+
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if (data?.type !== "Item") return;
+
+    let dropped = await Item.implementation.fromDropData(data);
+    if (!dropped) return;
+
+    if (dropped.type === "bag") {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.BagsCannotNest"));
+      return;
+    }
+
+    if (dropped.pack || dropped.actor?.id !== this.item.actor.id) {
+      const itemData = dropped.toObject();
+      const [created] = await this.item.actor.createEmbeddedDocuments("Item", [itemData]);
+      dropped = created;
+      ui.notifications?.info(game.i18n.format("LASTARC.ItemImportedToBag", { name: dropped.name }));
+    }
+
+    await dropped.setContainer(this.item.id);
+  }
+
+  static #onTakeOutOfBag(event, target) {
+    const itemId = target.dataset.itemId;
+    this.item.actor?.items.get(itemId)?.setContainer(null);
+  }
+
   /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
@@ -123,6 +181,15 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.highArcanaOptions = Object.entries(LAST_ARC.highArcana).map(([key, h]) => ({
       key, abbr: h.abbr, label: game.i18n.localize(h.label)
     }));
+    context.performMethodOptions = Object.entries(LAST_ARC.performMethods).map(([key, m]) => ({
+      key, label: game.i18n.localize(m.label)
+    }));
+    context.areaShapeOptions = [
+      { key: "none", label: game.i18n.localize("LASTARC.AreaShapeNone") },
+      { key: "circle", label: game.i18n.localize("LASTARC.AreaShapeCircle") },
+      { key: "cone", label: game.i18n.localize("LASTARC.AreaShapeCone") },
+      { key: "ray", label: game.i18n.localize("LASTARC.AreaShapeRay") }
+    ];
     context.sizeOptions = Object.entries(LAST_ARC.sizes).map(([key, label]) => ({
       key, label: game.i18n.localize(label)
     }));

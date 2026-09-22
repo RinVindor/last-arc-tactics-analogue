@@ -11,10 +11,11 @@
     <div class="field-row">
       <label>Quantity</label>
       <input type="number" name="system.quantity" value="{{system.quantity}}" min="0">
-      <label>Weight</label>
-      <input type="number" name="system.weight" value="{{system.weight}}" step="0.1" min="0">
-      <label>Price</label>
-      <input type="text" name="system.price" value="{{system.price}}">
+      <label>Bulk (per unit)</label>
+      <input type="number" name="system.bulk" value="{{system.bulk}}" step="0.01" min="0"
+             title="Chapter 10: an item's overall cumbersome nature, not just simple weight. This item's stack contributes Bulk × Quantity to its carrier's total, unless it's stored inside a Bag. Use 0.1 for a &quot;Light bulk (1/10)&quot; item (potions, scrolls, prosthetics, accessories, etc.); for ammunition batches ('every 10 units... weighs 1/10 bulk'), that's 0.01 per single unit.">
+      <label>Price (gp)</label>
+      <input type="number" name="system.price" value="{{system.price}}" min="0" step="1">
     </div>
     {{/unless}}
 
@@ -91,6 +92,14 @@
       </select>
     </div>
     <div class="field-row">
+      <label>Explode On</label>
+      <input type="number" name="system.damage.explodeThreshold" value="{{system.damage.explodeThreshold}}" min="0"
+        title="NOTE 7: damage dice explode (reroll and add) on their own maximum by default. Leave at 0 for that; set to a lower number to override it, e.g. an 8 or higher on a bigger die.">
+      <label>Extra Dice / Explosion (when active)</label>
+      <input type="number" name="system.damage.explodeExtraDice" value="{{system.damage.explodeExtraDice}}" min="1"
+        title="How many new dice each explosion adds. Only used while this weapon's own inventory-row toggle is switched on for the roll (a couple of item+technick combos in the book call for 2 instead of the normal 1) — set once here, then flip the toggle on the inventory row on/off per use. Leave at 1 and the toggle won't even show up.">
+    </div>
+    <div class="field-row">
       <label>Ranged</label>
       <input type="checkbox" name="system.ranged" {{#if system.ranged}}checked{{/if}}
         title="Ranged weapons do not add an attribute modifier to damage.">
@@ -106,6 +115,27 @@
       <input type="number" name="system.range.value" value="{{system.range.value}}" min="0">
       <label>Properties</label>
       <input type="text" name="system.properties" value="{{system.properties}}">
+    </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Ammunition (Chapter 10) — Accepted Types</label>
+    </div>
+    <div class="field-row">
+      <label class="high-arcana-check" title="Arrow"><span class="ha-abbr">Arrow</span>
+        <input type="checkbox" name="system.acceptedAmmo.arrow" {{#if system.acceptedAmmo.arrow}}checked{{/if}}></label>
+      <label class="high-arcana-check" title="Bolt"><span class="ha-abbr">Bolt</span>
+        <input type="checkbox" name="system.acceptedAmmo.bolt" {{#if system.acceptedAmmo.bolt}}checked{{/if}}></label>
+      <label class="high-arcana-check" title="Bullet"><span class="ha-abbr">Bullet</span>
+        <input type="checkbox" name="system.acceptedAmmo.bullet" {{#if system.acceptedAmmo.bullet}}checked{{/if}}></label>
+      <label class="high-arcana-check" title="Shot"><span class="ha-abbr">Shot</span>
+        <input type="checkbox" name="system.acceptedAmmo.shot" {{#if system.acceptedAmmo.shot}}checked{{/if}}></label>
+      <label class="high-arcana-check" title="Other"><span class="ha-abbr">Other</span>
+        <input type="checkbox" name="system.acceptedAmmo.other" {{#if system.acceptedAmmo.other}}checked{{/if}}></label>
+    </div>
+    <div class="field-row">
+      <label>Capacity</label>
+      <input type="number" name="system.capacity" value="{{system.capacity}}" min="0"
+             title="0 = no magazine (bows — pick ammo per shot). Above 0 = a crossbow/firearm's magazine size; must Load/Unload from the character sheet.">
     </div>
     {{/if}}
 
@@ -204,6 +234,46 @@
     </div>
     {{/if}}
 
+    {{#if (eq item.type "bag")}}
+    <div class="field-row">
+      <label>Capacity (Bulk)</label>
+      <input type="number" name="system.capacity" value="{{system.capacity}}" step="0.1" min="0"
+             title="How much total Bulk (contained items' own Bulk × Quantity) this bag can hold before it's full.">
+      <label>Equipped</label>
+      <input type="checkbox" name="system.equipped" {{#if system.equipped}}checked{{/if}}>
+    </div>
+    <div class="field-row">
+      <label class="static-value">Used: {{system.usedCapacity}} / {{system.capacity}} Bulk ({{system.remainingCapacity}} remaining)</label>
+    </div>
+    <div class="field-row">
+      <label>Magic (contents don't count toward carrier's Bulk)</label>
+      <input type="checkbox" name="system.ignoresContentsBulk" {{#if system.ignoresContentsBulk}}checked{{/if}}
+             title="On (default): a Magick Bag/Pouch-style container — whatever's stored inside doesn't weigh you down at all. Off: an ordinary sack — it still has its own capacity for what fits inside, but stored items keep counting against your own total Bulk normally.">
+    </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Contents — drag any item here to store it (this bag must be on a character; drops onto an unowned bag are ignored)</label>
+    </div>
+    <div class="bag-slot">
+      {{#if system.contents.length}}
+      <ol class="item-list">
+        {{#each system.contents as |c|}}
+        <li class="item">
+          <img src="{{c.img}}" class="item-img">
+          <span class="item-name">{{c.name}}</span>
+          <span class="item-detail">x{{c.quantity}} · {{c.bulk}} Bulk</span>
+          <a data-action="takeOutOfBag" data-item-id="{{c.id}}" title="Take out"><i class="fa-solid fa-arrow-up-from-bracket"></i></a>
+        </li>
+        {{/each}}
+      </ol>
+      {{else}}
+      <div class="bag-slot-empty">
+        <i class="fa-solid fa-suitcase"></i> Drop an item here to store it
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
+
     {{#if (eq item.type "material")}}
     <div class="field-row description" style="margin-top: 4px;">
       <label>Bonuses this Material grants when socketed (leave at 0/blank for no effect)</label>
@@ -287,6 +357,18 @@
       <input type="text" name="system.target" value="{{system.target}}" placeholder="e.g. One creature within 12 squares and line of sight">
     </div>
 
+    <div class="field-row">
+      <label>Area Template</label>
+      <select name="system.area.shape">
+        {{#each areaShapeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.area.shape)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>Size (squares)</label>
+      <input type="number" name="system.area.size" value="{{system.area.size}}" min="0"
+        title="Radius for a Circle, length for a Cone or Ray. Doubled automatically when Enlarged Spell is active for a cast.">
+    </div>
+
     <div class="field-row description" style="margin-top: 4px;">
       <label>High Arcana available for this spell (doubles Mana Cost when active; toggled per-cast on the character sheet)</label>
     </div>
@@ -367,6 +449,116 @@
     </div>
     {{/if}}
 
+    {{#if (eq item.type "performance")}}
+    <div class="field-row">
+      <label>Perform Method</label>
+      <select name="system.method">
+        {{#each performMethodOptions as |m|}}
+        <option value="{{m.key}}" {{#if (eq m.key ../system.method)}}selected{{/if}}>{{m.label}}</option>
+        {{/each}}
+      </select>
+      <label>Action</label>
+      <select name="system.performTime">
+        {{#each actionCategoryOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq c.key ../system.performTime)}}selected{{/if}}>{{c.label}}</option>
+        {{/each}}
+      </select>
+      <label>Opposes Will Defence</label>
+      <input type="checkbox" name="system.opposesWill" {{#if system.opposesWill}}checked{{/if}}
+        title="On for an enfeebling performance made against an enemy's Will Defence; off for an enhancing performance that just takes effect on allies with no roll to beat.">
+    </div>
+    <div class="field-row">
+      <label>Range</label>
+      <input type="text" name="system.range" value="{{system.range}}" placeholder="e.g. 6 squares">
+      <label>Target</label>
+      <input type="text" name="system.target" value="{{system.target}}" placeholder="e.g. All allies within 6 squares">
+    </div>
+
+    <div class="field-row">
+      <label>Area Template</label>
+      <select name="system.area.shape">
+        {{#each areaShapeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.area.shape)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>Size (squares)</label>
+      <input type="number" name="system.area.size" value="{{system.area.size}}" min="0"
+        title="Radius for a Circle, length for a Cone or Ray.">
+    </div>
+
+    <div class="field-row">
+      <label>Fallback Formula</label>
+      <input type="text" name="system.damage.formula" value="{{system.damage.formula}}" title="Used only if none of the effect tiers below have a label set.">
+      <label>Damage Type</label>
+      <select name="system.damage.type">
+        {{#each damageTypeOptions as |d|}}
+        <option value="{{d.key}}" {{#if (eq d.key ../system.damage.type)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </select>
+      <label>Applies To</label>
+      <select name="system.damage.resource">
+        <option value="hp" {{#if (eq system.damage.resource "hp")}}selected{{/if}}>HP (damage)</option>
+        <option value="mp" {{#if (eq system.damage.resource "mp")}}selected{{/if}}>MP (drain)</option>
+      </select>
+    </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Effect Tiers (optional — leave a tier's label blank to skip it; up to 6 covers every DC ladder in Chapter 9)</label>
+    </div>
+    <div class="field-row">
+      <label>Tier 1 Threshold</label>
+      <input type="number" name="system.tier1.threshold" value="{{system.tier1.threshold}}" placeholder="blank = any success" title="Roll total needed to reach this tier. Leave blank for 'any successful check'.">
+      <label>Tier 1 Effect</label>
+      <input type="text" name="system.tier1.label" value="{{system.tier1.label}}" placeholder="e.g. Allies deal +1d4 damage on ranged attacks">
+      <label>Formula</label>
+      <input type="text" name="system.tier1.damageFormula" value="{{system.tier1.damageFormula}}" placeholder="e.g. 1d4">
+    </div>
+    <div class="field-row">
+      <label>Tier 2 Threshold</label>
+      <input type="number" name="system.tier2.threshold" value="{{system.tier2.threshold}}" placeholder="blank = any success">
+      <label>Tier 2 Effect</label>
+      <input type="text" name="system.tier2.label" value="{{system.tier2.label}}">
+      <label>Formula</label>
+      <input type="text" name="system.tier2.damageFormula" value="{{system.tier2.damageFormula}}">
+    </div>
+    <div class="field-row">
+      <label>Tier 3 Threshold</label>
+      <input type="number" name="system.tier3.threshold" value="{{system.tier3.threshold}}" placeholder="blank = any success">
+      <label>Tier 3 Effect</label>
+      <input type="text" name="system.tier3.label" value="{{system.tier3.label}}">
+      <label>Formula</label>
+      <input type="text" name="system.tier3.damageFormula" value="{{system.tier3.damageFormula}}">
+    </div>
+    <div class="field-row">
+      <label>Tier 4 Threshold</label>
+      <input type="number" name="system.tier4.threshold" value="{{system.tier4.threshold}}" placeholder="blank = any success">
+      <label>Tier 4 Effect</label>
+      <input type="text" name="system.tier4.label" value="{{system.tier4.label}}">
+      <label>Formula</label>
+      <input type="text" name="system.tier4.damageFormula" value="{{system.tier4.damageFormula}}">
+    </div>
+    <div class="field-row">
+      <label>Tier 5 Threshold</label>
+      <input type="number" name="system.tier5.threshold" value="{{system.tier5.threshold}}" placeholder="blank = any success">
+      <label>Tier 5 Effect</label>
+      <input type="text" name="system.tier5.label" value="{{system.tier5.label}}">
+      <label>Formula</label>
+      <input type="text" name="system.tier5.damageFormula" value="{{system.tier5.damageFormula}}">
+    </div>
+    <div class="field-row">
+      <label>Tier 6 Threshold</label>
+      <input type="number" name="system.tier6.threshold" value="{{system.tier6.threshold}}" placeholder="blank = any success">
+      <label>Tier 6 Effect</label>
+      <input type="text" name="system.tier6.label" value="{{system.tier6.label}}">
+      <label>Formula</label>
+      <input type="text" name="system.tier6.damageFormula" value="{{system.tier6.damageFormula}}">
+    </div>
+    <div class="field-row description">
+      <label>Special</label>
+      <textarea name="system.special" placeholder="Rules text that doesn't fit the tiers above, e.g. 'Targets affected by this performance become immune to it until the start of your next turn.'">{{system.special}}</textarea>
+    </div>
+    {{/if}}
+
     {{#if (eq item.type "technick")}}
     <div class="field-row">
       <label>Prerequisite</label>
@@ -377,9 +569,16 @@
       <select name="system.actionType">
         <option value="primary" {{#if (eq system.actionType "primary")}}selected{{/if}}>Primary</option>
         <option value="secondary" {{#if (eq system.actionType "secondary")}}selected{{/if}}>Secondary</option>
+        <option value="minor" {{#if (eq system.actionType "minor")}}selected{{/if}}>Minor</option>
+        <option value="allOut" {{#if (eq system.actionType "allOut")}}selected{{/if}}>All-Out</option>
         <option value="reaction" {{#if (eq system.actionType "reaction")}}selected{{/if}}>Reaction</option>
         <option value="passive" {{#if (eq system.actionType "passive")}}selected{{/if}}>Passive</option>
       </select>
+    </div>
+    <div class="field-row">
+      <label>Repeatable</label>
+      <input type="checkbox" name="system.repeatable" {{#if system.repeatable}}checked{{/if}}
+        title="On if the book says this technick may be taken more than once (e.g. Extra Second Wind, Skill Focus, Weapon Proficiency).">
     </div>
     {{/if}}
 

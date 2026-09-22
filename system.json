@@ -4,7 +4,7 @@
   "description": "An unofficial Foundry VTT system for Last Arc: Tactics Analogue, a JRPG-inspired d20 tabletop RPG.",
   "version": "0.1.0",
   "compatibility": {
-    "minimum": "13",
+    "minimum": "14",
     "verified": "14",
     "maximum": "14"
   },
@@ -35,13 +35,15 @@
       "armor": {},
       "gear": {},
       "spell": {},
+      "performance": {},
       "technick": {},
       "action": {},
       "material": {},
       "instrument": {},
       "accessory": {},
       "prosthetic": {},
-      "ammunition": {}
+      "ammunition": {},
+      "bag": {}
     }
   },
   "grid": {

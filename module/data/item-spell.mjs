@@ -84,6 +84,19 @@ export default class LastArcSpellData extends LastArcItemBaseData {
     schema.range = new StringField({ required: false, initial: "" });
     schema.target = new StringField({ required: false, initial: "" });
 
+    // Area of Effect template (Chapter 8's area-effect spells, e.g.
+    // Luminescence/Healing Wind's "within 6 squares" burst or the
+    // Monologue talent's "6 square cone"): "none" for a single-target
+    // spell with nothing to place; otherwise a shape to draw on the
+    // canvas via this item's "Place Template" button. `size` is in
+    // squares, matching how every distance in the book is written —
+    // converted to the scene's actual distance units at placement time.
+    // Enlarged Spell (High Arcana) doubles this automatically when active.
+    schema.area = new SchemaField({
+      shape: new StringField({ required: true, initial: "none", choices: ["none", "circle", "cone", "ray"] }),
+      size: new NumberField({ required: true, integer: true, initial: 0, min: 0 })
+    });
+
     // Which Defence (if any) the Spellcraft check must beat for the
     // spell to take effect at all. "none" means the spell doesn't
     // oppose a Defence (buffs, heals, and other unopposed effects).

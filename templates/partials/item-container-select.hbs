@@ -1,0 +1,8 @@
+<span class="container-widget">
+  <select class="container-select" data-item-id="{{item.id}}" title="{{localize 'LASTARC.ContainerTooltip'}}">
+    <option value="">{{localize "LASTARC.NotContained"}}</option>
+    {{#each bags as |bag|}}
+    <option value="{{bag.id}}" {{#if (eq bag.id item.system.containerId)}}selected{{/if}}>{{bag.name}}</option>
+    {{/each}}
+  </select>
+</span>

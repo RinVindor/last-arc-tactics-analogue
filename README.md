@@ -197,13 +197,43 @@ as the foundation for everything else:
   their Reflex Defence. Now tracked per armour piece (and adjustable by
   a socketed Material), with the most restrictive cap among all equipped
   pieces applied automatically.
-
-### Not yet built (candidates for the next pass)
-
-- Ammunition items exist but aren't linked to a specific ranged weapon —
-  an ammo item's damage bonus/type override isn't factored into a
-  weapon's damage roll automatically yet; add it to the weapon's own
-  Damage Formula manually for now.
+- **Ammunition tracking, matching Bows vs. Crossbows/Firearms** (Chapter
+  10 — bows have no listed Capacity in the book; crossbows/firearms do).
+  A weapon now has 5 accepted-ammo checkboxes (Arrow/Bolt/Bullet/Shot/
+  Other) and a Capacity field. **Capacity 0** (bows): a live dropdown of
+  every compatible Ammunition item on the actor sits directly left of
+  the Attack/Damage icons — pick one per shot, nothing persists between
+  shots. **Capacity > 0** (crossbows/firearms): the same spot instead
+  shows either the loaded ammo and its count ("Bolts 3/5") with an
+  Unload button, or — once empty — a reload dropdown and Load button.
+  Loading draws up to Capacity from that ammo's on-hand quantity (less
+  if there isn't enough) and refuses if already loaded; Unloading
+  returns whatever's left and clears the magazine — matching the book's
+  treatment of removing/swapping loaded ammo as its own distinct
+  process from firing. Firing consumes one round (from the magazine, or
+  from the selected ammo's own quantity for bows) and folds that ammo's
+  damage bonus/type into the resulting damage roll automatically.
+- **Load/Unload spend a Secondary action** (Chapter 10 — "Reloading a
+  crossbow is a secondary action"; no Quick Reload talent exists yet in
+  this system to reduce that to a Minor action). Both refuse with a
+  warning, and spend nothing, if no Secondary (or a downgradable
+  Primary) is available this turn.
+- **Ammo Damage Type actually overrides the roll**, not just a flavor
+  note: a fired Ammunition's Damage Type, when set, fully replaces the
+  weapon's own damage type for that specific damage roll's effective
+  type (shown in the chat card, with a note that it was overridden).
+- **Automatic HP damage application and Break Gauge auto-trigger**
+  (Chapter 10). Weapon and (opposed-Defence) spell damage rolls that
+  have a target now apply automatically to that target's HP, after
+  subtracting their total Damage Reduction, and report the result in
+  the same chat card. If that single instance of post-DR damage meets
+  or beats the target's Break Threshold, their Break Gauge
+  automatically worsens by exactly one step (never more than one, no
+  matter how far over the threshold the hit was, per the book). If the
+  target is at/reduced to 0 HP when this happens, the chat card flags
+  it as needing a Hero Point check (page 170) — that save itself, and
+  the Injury & Dismemberment roll, aren't automated and still need to
+  be resolved manually. See `LastArcActor#applyDamage`.
 - The Material system's `damageDiceBonus` field (e.g. "+1d6") is appended
   to the weapon's damage formula as plain text, not parsed/validated —
   a malformed entry there will just produce a Roll formula error when
@@ -212,9 +242,89 @@ as the foundation for everything else:
   Break/Attack an Object actions from the previous pass — those still
   need a DC entered manually rather than reading an item's own computed
   Break DC automatically.
-- Automatic damage application to a target's HP, and Break Gauge steps that
-  trigger automatically off of Break Threshold being exceeded (currently the
-  Break Gauge track is adjusted manually via the ▲/▼ buttons).
+- **Bulk & Encumbrance, and Bags as real containers** (Chapter 10). Every
+  physical item (weapon, armour, gear, instrument, accessory, prosthetic,
+  ammunition, material, bag) now has its own per-unit Bulk stat; a
+  stack's contribution is Bulk × Quantity. The Main tab shows an
+  actor's total carried Bulk against the book's formula (max 5 + Str
+  score, Overencumbered above 10 + Str score — the Overencumbered
+  state is flagged on the sheet, but this build doesn't yet auto-apply
+  its flat-footed/speed-0 penalty; that's still a manual table call).
+  **Bags** are a new Item type with their own Bulk capacity: drag any
+  item onto a bag's own sheet, or use the new "→ Bag" dropdown on an
+  item's row in Weapons/Armour/Gear/Instruments/Accessories/
+  Prosthetics/Ammunition/Resources, to store it inside — refused with a
+  warning if it wouldn't fit the bag's remaining capacity. A stored
+  item is hidden from its normal section and listed nested under its
+  bag instead (with a one-click "take out"). Each Bag has its own
+  **Magic toggle** (on by default, a small wand icon marks a Magic bag
+  in the Bags list): on, its contents **don't count against its
+  carrier's own Bulk total at all** — this build's reinterpretation of
+  the book's magic bags/pouches (written there as a flat +5/+10 to your
+  own max Bulk) as real containers, so "pull an item out of your bag"
+  is a meaningful action rather than just bookkeeping; off, it's an
+  ordinary sack — it still has its own capacity for what fits inside,
+  but stored items keep counting toward the carrier's Bulk normally, so
+  a GM can decide per-bag whether that "doesn't weigh you down" effect
+  is reserved for actual magic items or not. Bags can't be nested
+  inside other bags. Convention for Bulk values: the book's "Light bulk
+  (1/10)" items (potions, scrolls, prosthetics, accessories, etc.) use
+  0.1; ammunition's "every 10 units... weighs 1/10 bulk" is 0.01 per
+  single unit. The "Materials" section is renamed **"Resources"** — Materials (the
+  Chapter 10 socketing system) live there today, with room for other
+  resource-type items in a future pass.
+- **Inventory Dividers** — the Inventory tab now has two fixed tabs above
+  the item sections: **Personal** (everything from before this pass
+  lives here by default, and it's the only one that counts toward your
+  carried Bulk or can be equipped) and **Off Person** (not on your
+  character — exempt from Bulk, and nothing filed there can be
+  equipped; its equip toggles are hidden, and the equip action itself
+  refuses with a warning as a backstop). The Off Person tab shows a
+  flat, type-agnostic list — its own general/unsorted bucket first,
+  then any number of player-created **dividers** underneath, each its
+  own block separated by a horizontal rule, with a pencil icon to
+  rename it (via a small dialog prompt) and a × to delete it (its
+  contents fall back to Off Person's general bucket, nothing is lost).
+  Click **+ Add Divider** (at the bottom of the Off Person tab) to
+  create another one (e.g. "Camp", "Party Cart", "Bank Vault"). Every
+  item row across Weapons/Armour/Gear/Instruments/Accessories/
+  Prosthetics/Ammunition/Resources, and every Bag, has a second
+  "→ divider" dropdown next to the existing "→ Bag" one, offering
+  Personal, Off Person, and each of its sub-groupings, so an item can
+  be filed anywhere independent of which bag (if any) it's in. A bag's
+  own divider always wins for anything stored inside it — an item's own
+  divider is only used once it's taken back out. Equipping an item and
+  then moving it to a bag now correctly unequips it first (previously a
+  bug let an equipped item sit "equipped" inside a bag). Every physical
+  item row (and bag) is now a real drag source: with the Inventory tab
+  open, **switch to Personal or Off Person and drag the item in from
+  anywhere on the sheet** to file it under whichever of those two is
+  currently showing — no need to land precisely on the tab itself, the
+  whole sheet counts while that tab is open. It can't target one
+  specific sub-divider this way yet, so use the "→ divider" dropdown
+  afterward for that. Dragging an Item onto the sheet from a compendium
+  or the Items sidebar still lands it in whichever top-level tab is
+  currently open, same as before.
+- **Trading items between characters** — drag an item from one
+  character sheet and drop it onto a *different* character's sheet
+  (both need to be open, and you need permission to edit both — same
+  as any other cross-actor drop) to give it to them: after a "Give
+  {item} from {A} to {B}?" confirmation, it's removed from the giving
+  character and a fresh copy is created on the receiving one (landing
+  in whichever of their Personal/Off Person tabs was open when it
+  landed). This replaces Foundry's default behaviour of just leaving a
+  duplicate behind on the giving character. Trading the whole stack at
+  once is all this pass supports — splitting off part
+  of a stacked Quantity isn't available yet. If the drop doesn't go
+  through, it's almost always a permissions issue (you need edit access
+  to both characters) rather than a bug — you'll get a notification
+  either way.
+
+### Not yet built (candidates for the next pass)
+
+- Hero Point death-save and the Injury & Dismemberment table (page 170)
+  aren't automated — flagged in chat as a manual prompt when a hit both
+  beats the Break Threshold and lands at/brings a target to 0 HP.
 - "Can't fight, cast, or perform defensively while Grabbed" isn't
   enforced — there's no action-blocking hook in this system, so a
   Grabbed character can still technically use any action; this is a

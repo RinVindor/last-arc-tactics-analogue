@@ -1,5 +1,7 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 import { rollLastArcCheck } from "../dice.mjs";
+import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "./item.mjs";
+import { CURRENCY_PERSONAL_KEY, getCoinBulkRate } from "../helpers/currencies.mjs";
 
 /**
  * Extend the base Actor document to implement Last Arc: Tactics Analogue
@@ -78,22 +80,77 @@ export default class LastArcActor extends Actor {
     const hpMax = classData.hitDie.start + vitMod + (classData.hitDie.perLevel + vitMod) * (level - 1)
       + (system.resources.hp.miscMax ?? 0);
     system.resources.hp.max = Math.max(1, hpMax);
-    system.resources.hp.value = Math.clamp
-      ? Math.clamp(system.resources.hp.value, 0, system.resources.hp.max)
-      : Math.min(Math.max(system.resources.hp.value, 0), system.resources.hp.max);
+    system.resources.hp.value = Math.clamp(system.resources.hp.value, 0, system.resources.hp.max);
 
     // ----- Mana Points -----
     const mndMod = system.attributes.mnd.mod;
     const mpMax = classData.manaDie.start + mndMod + (classData.manaDie.perLevel + mndMod) * (level - 1)
       + (system.resources.mp.miscMax ?? 0);
     system.resources.mp.max = Math.max(0, mpMax);
-    system.resources.mp.value = Math.clamp
-      ? Math.clamp(system.resources.mp.value, 0, system.resources.mp.max)
-      : Math.min(Math.max(system.resources.mp.value, 0), system.resources.mp.max);
+    system.resources.mp.value = Math.clamp(system.resources.mp.value, 0, system.resources.mp.max);
 
     // ----- Break Threshold: Fortitude Defence + size bonus + misc (Chapter 10) -----
     const sizeBonus = LAST_ARC.breakThresholdSizeBonus[system.details.size] ?? 0;
     system.breakThreshold.total = system.defences.fortitude.total + sizeBonus + (system.breakThreshold.misc ?? 0);
+
+    // ----- Bulk & Encumbrance (Chapter 10): max carried Bulk is 5 + Str
+    // score, Overencumbered above 10 + Str score. An item counts toward
+    // carried Bulk (its own effective Bulk — own Bulk stat, adjusted by
+    // any socketed Material's Bulk Change — times its quantity) only
+    // when its EFFECTIVE Divider is Personal (id "") and it isn't
+    // sitting in a Magic Bag:
+    //  - An uncontained item's effective Divider is just its own
+    //    dividerId. Anything outside Personal ("Off Person" or a custom
+    //    Divider) doesn't count — it isn't on the character's body.
+    //  - A contained item's effective Divider is its Bag's dividerId
+    //    (its own dividerId is ignored the whole time it's contained —
+    //    a Bag's contents are wherever the Bag itself is), and it's
+    //    additionally exempt whenever that Bag's "ignoresContentsBulk"
+    //    toggle is on (the default — this build's "magic bag/pouch"
+    //    reinterpretation of the book's flat "+N max Bulk" wording). A
+    //    GM can flip that toggle off per-bag so an ordinary sack's
+    //    contents still weigh the carrier down while it's Personal. -----
+    const bagsById = new Map();
+    for (const item of this.items) {
+      if (item.type === "bag") bagsById.set(item.id, item);
+    }
+    let totalBulk = 0;
+    for (const item of this.items) {
+      if (!PHYSICAL_TYPES.includes(item.type)) continue;
+
+      const bag = item.system.containerId ? bagsById.get(item.system.containerId) : null;
+      if (item.system.containerId && !bag) continue; // stale container reference — don't count a limbo item
+      const effectiveDivider = bag ? (bag.system.dividerId ?? "") : (item.system.dividerId ?? "");
+      if (effectiveDivider !== "") continue; // not Personal
+      if (bag && bag.system.ignoresContentsBulk) continue; // Magic bag
+
+      const bulkPerUnit = item.system.effectiveBulk ?? item.system.bulk ?? 0;
+      totalBulk += bulkPerUnit * (item.system.quantity ?? 1);
+    }
+    // Coins contribute to Personal Bulk too, on the same exemption rule
+    // as items — only what's actually on the character's person (the
+    // "personal" location) counts; Off Person's general bucket and its
+    // own sub-dividers are exempt, same as an Off Person item. All
+    // denominations are weighed equally (a copper counts the same as a
+    // platinum), matching the usual d20 "N coins per unit of Bulk/weight"
+    // convention — the GM sets N and the resulting Bulk via the "Coin
+    // Bulk" world settings (see helpers/currencies.mjs#getCoinBulkRate).
+    let coinCount = 0;
+    for (const amount of Object.values(system.currency?.[CURRENCY_PERSONAL_KEY] ?? {})) {
+      coinCount += Number(amount) || 0;
+    }
+    const { coinsPerBulk, bulkPerCoins } = getCoinBulkRate();
+    totalBulk += (coinCount / coinsPerBulk) * bulkPerCoins;
+
+    const strScore = system.attributes.str.value;
+    system.bulkCarried = {
+      total: Math.round(totalBulk * 100) / 100,
+      max: 5 + strScore,
+      overencumberedAt: 10 + strScore
+    };
+    system.bulkCarried.state = (system.bulkCarried.total > system.bulkCarried.overencumberedAt)
+      ? "overencumbered"
+      : (system.bulkCarried.total > system.bulkCarried.max ? "encumbered" : "normal");
 
     // ----- Skills (including Break Gauge penalty) -----
     for (const [key, skill] of Object.entries(LAST_ARC.skills)) {
@@ -248,6 +305,226 @@ export default class LastArcActor extends Actor {
   }
 
   /**
+   * Apply a single instance of damage to this actor's HP (Chapter 10):
+   * subtracts this actor's total Damage Reduction from the raw amount
+   * (never below 0), then reduces current HP by what's left, clamped to
+   * 0..max.
+   *
+   * Also implements the Break Threshold trigger (Chapter 10: "A single
+   * instance of damage that beats one's Break Threshold moves them one
+   * (-1) step down the Break Gauge. No matter how much damage is taken,
+   * you only move -1 step down the Break Gauge, unless otherwise
+   * stated."): if the post-DR amount meets or beats this actor's Break
+   * Threshold, the Break Gauge worsens by exactly one step, however far
+   * over the threshold the hit was.
+   *
+   * Full Injury & Dismemberment rolls and the Hero Point death-save
+   * (also triggered per the book when a Break-Threshold-beating hit
+   * lands while the target is at, or reduced to, 0 HP) aren't automated
+   * here — the returned summary flags that case (`lethalRisk`) so the
+   * caller can surface it as a manual prompt instead of the system
+   * silently killing a character.
+   *
+   * @param {number} rawAmount           The rolled damage total, before Damage Reduction.
+   * @param {object} [options]
+   * @param {boolean} [options.ignoreDR] Skip the Damage Reduction subtraction entirely.
+   * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean}>}
+   */
+  async applyDamage(rawAmount, { ignoreDR = false } = {}) {
+    const dr = ignoreDR ? 0 : (this.system.damageReduction?.total ?? 0);
+    const damageDealt = Math.max(0, Math.round(rawAmount) - dr);
+
+    const hp = this.system.resources.hp;
+    const hpMax = hp.max ?? hp.value;
+    const hpBefore = hp.value;
+    const hpAfter = Math.max(0, Math.min(hpMax, hpBefore - damageDealt));
+
+    const threshold = this.system.breakThreshold?.total ?? Infinity;
+    const beatsThreshold = damageDealt > 0 && damageDealt >= threshold;
+
+    const updateData = { "system.resources.hp.value": hpAfter };
+
+    let gaugeShifted = false;
+    if (beatsThreshold) {
+      const currentGauge = this.system.breakGauge.value;
+      const nextGauge = Math.min(5, currentGauge + 1);
+      if (nextGauge !== currentGauge) {
+        updateData["system.breakGauge.value"] = nextGauge;
+        gaugeShifted = true;
+      }
+    }
+
+    await this.update(updateData);
+
+    return {
+      rawAmount,
+      damageReduction: dr,
+      damageDealt,
+      hpBefore,
+      hpAfter,
+      beatsThreshold,
+      gaugeShifted,
+      lethalRisk: beatsThreshold && (hpBefore <= 0 || hpAfter <= 0)
+    };
+  }
+
+  /**
+   * Drain a flat amount of this actor's MP (e.g. Scamp's Nocturne,
+   * Chapter 9's bardic performance that drains an enemy's mana) — a
+   * plain subtraction, clamped to 0, with no Damage Reduction or Break
+   * Gauge interaction (the book only describes those for HP damage).
+   *
+   * @param {number} rawAmount  The rolled amount to remove.
+   * @returns {Promise<{rawAmount:number, mpBefore:number, mpAfter:number, mpLost:number}>}
+   */
+  async applyMpLoss(rawAmount) {
+    const mp = this.system.resources.mp;
+    const mpBefore = mp.value;
+    const mpAfter = Math.max(0, mpBefore - Math.max(0, Math.round(rawAmount)));
+    await this.update({ "system.resources.mp.value": mpAfter });
+    return { rawAmount, mpBefore, mpAfter, mpLost: mpBefore - mpAfter };
+  }
+
+  /**
+   * Apply healing to this actor's HP, clamped to max. Symmetric to
+   * applyDamage, but with no Damage Reduction or Break Gauge
+   * interaction — healing isn't damage, and the book never describes
+   * either applying to it.
+   * @param {number} rawAmount  The amount of HP to restore.
+   * @returns {Promise<{rawAmount:number, hpBefore:number, hpAfter:number, hpHealed:number}>}
+   */
+  async applyHealing(rawAmount) {
+    const hp = this.system.resources.hp;
+    const hpBefore = hp.value;
+    const hpAfter = Math.min(hp.max, hpBefore + Math.max(0, Math.round(rawAmount)));
+    await this.update({ "system.resources.hp.value": hpAfter });
+    return { rawAmount, hpBefore, hpAfter, hpHealed: hpAfter - hpBefore };
+  }
+
+  /**
+   * Restore a flat amount of this actor's MP, clamped to max. Symmetric
+   * to applyMpLoss.
+   * @param {number} rawAmount  The amount of MP to restore.
+   * @returns {Promise<{rawAmount:number, mpBefore:number, mpAfter:number, mpRecovered:number}>}
+   */
+  async applyMpRecovery(rawAmount) {
+    const mp = this.system.resources.mp;
+    const mpBefore = mp.value;
+    const mpAfter = Math.min(mp.max, mpBefore + Math.max(0, Math.round(rawAmount)));
+    await this.update({ "system.resources.mp.value": mpAfter });
+    return { rawAmount, mpBefore, mpAfter, mpRecovered: mpAfter - mpBefore };
+  }
+
+  /**
+   * Take a Second Wind (Chapter 10, p.164-165): a minor action, usable
+   * only while at or below half max HP, that heals max(Vit score, 1/4
+   * max HP) HP, plus this actor's configured secondWind.bonusHp (see
+   * that field's own comment in actor-character.mjs for how to reflect
+   * talents/racial traits this system doesn't automatically detect).
+   * Refuses (with a notification, taking no action and healing
+   * nothing) if the actor is above half HP, has no daily uses left, or
+   * — while secondWind.unlimitedPerEncounter is off and a combat is
+   * active — has already used one this encounter.
+   * @returns {Promise<{hpBefore:number, hpAfter:number, hpHealed:number}|null>}
+   */
+  async takeSecondWind() {
+    const system = this.system;
+    const hp = system.resources.hp;
+    const sw = system.secondWind;
+
+    if (hp.value > Math.floor(hp.max / 2)) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.SecondWindTooHealthy", { name: this.name }));
+      return null;
+    }
+    if (sw.usedToday >= sw.maxPerDay) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.SecondWindNoneLeftToday", { name: this.name }));
+      return null;
+    }
+    if (game.combat && !sw.unlimitedPerEncounter && sw.usedThisEncounter >= 1) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.SecondWindNoneLeftEncounter", { name: this.name }));
+      return null;
+    }
+
+    const spent = await this.spendAction("minor");
+    if (!spent) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.NoActionAvailable", {
+        name: game.i18n.localize("LASTARC.SecondWind"),
+        category: game.i18n.localize(LAST_ARC.actionCategories.minor)
+      }));
+      return null;
+    }
+
+    const vitScore = system.attributes.vit.value;
+    const quarterMax = Math.floor(hp.max / 4);
+    const healAmount = Math.max(vitScore, quarterMax) + (sw.bonusHp ?? 0);
+
+    const result = await this.applyHealing(healAmount);
+    await this.update({
+      "system.secondWind.usedToday": sw.usedToday + 1,
+      "system.secondWind.usedThisEncounter": sw.usedThisEncounter + 1
+    });
+
+    const content = `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.SecondWind")}</strong>`
+      + `<div class="attack-note">${game.i18n.format("LASTARC.SecondWindHealed", {
+          name: this.name, amount: result.hpHealed, hpAfter: result.hpAfter, hpMax: hp.max
+        })}</div></div>`;
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content });
+
+    return result;
+  }
+
+  /**
+   * Rest & Recovery (Chapter 10, p.164-165): out-of-combat downtime
+   * healing. Restores (Vit modifier + level) x hours HP and (Mnd
+   * modifier + level) x hours MP; resting more than 8 hours within a
+   * 24-hour period yields no additional benefit, so the hours actually
+   * applied are capped at 8. An 8+ hour rest also restores all per-day
+   * abilities this system tracks (currently: Second Wind's daily use
+   * count).
+   *
+   * The book also denies HP recovery here to a character suffering a
+   * persistent condition or status effect that directly impacts HP or
+   * MP (disease, poison, etc.) — this system doesn't track a
+   * detectable "persistent" flag for that, so a GM should skip or
+   * adjust this call by hand for an affected character.
+   *
+   * @param {number} hours  Hours spent resting.
+   * @returns {Promise<{hpHealed:number, mpRecovered:number, hoursApplied:number, fullDay:boolean}>}
+   */
+  async restAndRecover(hours) {
+    const cappedHours = Math.max(0, Math.min(8, Math.round(hours) || 0));
+    const system = this.system;
+    const level = system.details.level;
+    const vitMod = system.attributes.vit.mod;
+    const mndMod = system.attributes.mnd.mod;
+
+    const hpAmount = Math.max(0, (vitMod + level) * cappedHours);
+    const mpAmount = Math.max(0, (mndMod + level) * cappedHours);
+
+    const hpResult = hpAmount > 0
+      ? await this.applyHealing(hpAmount)
+      : { hpHealed: 0, hpAfter: system.resources.hp.value };
+    const mpResult = mpAmount > 0
+      ? await this.applyMpRecovery(mpAmount)
+      : { mpRecovered: 0, mpAfter: system.resources.mp.value };
+
+    const fullDay = cappedHours >= 8;
+    if (fullDay && system.secondWind.usedToday > 0) {
+      await this.update({ "system.secondWind.usedToday": 0 });
+    }
+
+    const content = `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.RestAndRecovery")}</strong>`
+      + `<div class="attack-note">${game.i18n.format("LASTARC.RestRecovered", {
+          name: this.name, hours: cappedHours, hp: hpResult.hpHealed, mp: mpResult.mpRecovered
+        })}</div>`
+      + (fullDay ? `<div class="attack-note">${game.i18n.format("LASTARC.RestFullDay", { name: this.name })}</div>` : "")
+      + `</div>`;
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content });
+
+    return { hpHealed: hpResult.hpHealed, mpRecovered: mpResult.mpRecovered, hoursApplied: cappedHours, fullDay };
+  }
+
+  /**
    * Attempt to spend an action of the given category from this turn's
    * economy (Chapter 10). Applies the downgrade rules: a Primary action
    * can cover a Secondary or Minor use; a Secondary can cover a Minor
@@ -323,5 +600,51 @@ export default class LastArcActor extends Actor {
       "system.actionEconomy.secondaryUsed": false,
       "system.actionEconomy.minorUsed": false
     });
+  }
+
+  /**
+   * Create a new sub-grouping within the "Off Person" tab — its own
+   * horizontal-rule-separated block of items, alongside Off Person's own
+   * general/unsorted bucket (e.g. "Camp", "My Horse", "Home Chest").
+   * @param {string} [label]
+   */
+  async addDivider(label = "New Divider") {
+    const dividers = this.system.dividers.map(d => ({ ...d }));
+    dividers.push({ id: foundry.utils.randomID(), label });
+    await this.update({ "system.dividers": dividers });
+  }
+
+  /**
+   * Rename an existing Divider. A blank label is ignored rather than
+   * saved, so clearing the text field by accident doesn't leave the
+   * divider unlabeled.
+   * @param {string} id
+   * @param {string} label
+   */
+  async renameDivider(id, label) {
+    if (!label) return;
+    const dividers = this.system.dividers.map(d => (d.id === id ? { ...d, label } : d));
+    await this.update({ "system.dividers": dividers });
+  }
+
+  /**
+   * Delete a Divider (a sub-grouping within Off Person). Anything filed
+   * under it (directly, or as a Bag whose contents were relying on the
+   * Bag's own Divider) moves back to Off Person's own general bucket —
+   * not all the way back to Personal, since it's still not on the
+   * character's person — so nothing is left pointing at a Divider that
+   * no longer exists.
+   * @param {string} id
+   */
+  async deleteDivider(id) {
+    const affected = this.items.filter(i => (i.system.dividerId ?? "") === id);
+    if (affected.length) {
+      await this.updateEmbeddedDocuments(
+        "Item",
+        affected.map(i => ({ _id: i.id, "system.dividerId": OFF_PERSON_DIVIDER_ID }))
+      );
+    }
+    const dividers = this.system.dividers.filter(d => d.id !== id);
+    await this.update({ "system.dividers": dividers });
   }
 }

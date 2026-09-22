@@ -1,4 +1,6 @@
 import { LAST_ARC } from "../helpers/config.mjs";
+import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "../documents/item.mjs";
+import { getCurrencyDefinitions, CURRENCY_PERSONAL_KEY } from "../helpers/currencies.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -30,16 +32,43 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemRollAttack: LastArcCharacterSheet.#onItemRollAttack,
       itemRollDamage: LastArcCharacterSheet.#onItemRollDamage,
       itemRollCast: LastArcCharacterSheet.#onItemRollCast,
+      itemRollPerform: LastArcCharacterSheet.#onItemRollPerform,
       itemRollUse: LastArcCharacterSheet.#onItemRollUse,
+      itemPlaceTemplate: LastArcCharacterSheet.#onItemPlaceTemplate,
       itemToggleEquip: LastArcCharacterSheet.#onItemToggleEquip,
       itemToggleHighArcana: LastArcCharacterSheet.#onItemToggleHighArcana,
+      itemToggleExplodeExtraDice: LastArcCharacterSheet.#onItemToggleExplodeExtraDice,
       breakGaugeUp: LastArcCharacterSheet.#onBreakGaugeUp,
       breakGaugeDown: LastArcCharacterSheet.#onBreakGaugeDown,
       itemUseAction: LastArcCharacterSheet.#onItemUseAction,
       resetActions: LastArcCharacterSheet.#onResetActions,
       toggleActionSlot: LastArcCharacterSheet.#onToggleActionSlot,
-      toggleCondition: LastArcCharacterSheet.#onToggleCondition
-    }
+      secondWind: LastArcCharacterSheet.#onSecondWind,
+      resetSecondWindDay: LastArcCharacterSheet.#onResetSecondWindDay,
+      resetSecondWindEncounter: LastArcCharacterSheet.#onResetSecondWindEncounter,
+      restAndRecover: LastArcCharacterSheet.#onRestAndRecover,
+      toggleCondition: LastArcCharacterSheet.#onToggleCondition,
+      weaponLoadAmmo: LastArcCharacterSheet.#onWeaponLoadAmmo,
+      weaponUnloadAmmo: LastArcCharacterSheet.#onWeaponUnloadAmmo,
+      itemTakeOut: LastArcCharacterSheet.#onItemTakeOut,
+      switchDivider: LastArcCharacterSheet.#onSwitchDivider,
+      addDivider: LastArcCharacterSheet.#onAddDivider,
+      renameDivider: LastArcCharacterSheet.#onRenameDivider,
+      deleteDivider: LastArcCharacterSheet.#onDeleteDivider
+    },
+    // Unlike the earlier attempts in this file, this doesn't lean on any
+    // assumed "ActorSheetV2 wires drag-drop for me automatically"
+    // behaviour — that assumption was never actually confirmed and kept
+    // producing dead ends (no dragstart payload, then a drop that
+    // silently went nowhere with no console error at all). Instead this
+    // mirrors item-sheet.mjs's OWN drag-drop wiring below (#dragDrop /
+    // #createDragDropHandlers), which is proven to work in this exact
+    // codebase for the Material socket and Bag contents drop zone: a
+    // DragDrop instance built and bound by hand, with its own explicit
+    // callbacks, not inherited magic.
+    dragDrop: [
+      { dragSelector: ".item-list .physical-item", dropSelector: null }
+    ]
   };
 
   /** @override */
@@ -49,6 +78,72 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   /** The currently active primary tab. */
   tab = "main";
+
+  /** The Inventory tab's currently active top-level location — "" is Personal, OFF_PERSON_DIVIDER_ID is Off Person. */
+  inventoryDivider = "";
+
+  #dragDrop;
+
+  constructor(options = {}) {
+    super(options);
+    this.#dragDrop = this.#createDragDropHandlers();
+  }
+
+  /**
+   * Build this sheet's own DragDrop handler(s) by hand, the same way
+   * item-sheet.mjs already does successfully — a real
+   * foundry.applications.ux.DragDrop instance per DEFAULT_OPTIONS.dragDrop
+   * entry, given its own dragstart/drop callbacks and permission checks,
+   * bound to the rendered element in _onRender below. The DragDrop class
+   * itself takes care of the dragover-preventDefault plumbing a native
+   * HTML5 drop needs, so nothing extra is needed for that here.
+   */
+  #createDragDropHandlers() {
+    return (this.options.dragDrop ?? []).map(cfg => {
+      const config = {
+        ...cfg,
+        permissions: {
+          dragstart: () => this.isEditable,
+          drop: () => this.isEditable
+        },
+        callbacks: {
+          dragstart: this.#onDragStartItem.bind(this),
+          drop: this.#onSheetDrop.bind(this)
+        }
+      };
+      return new foundry.applications.ux.DragDrop(config);
+    });
+  }
+
+  /**
+   * dragstart callback for the DragDrop instance above — fires only on
+   * elements matching the dragSelector (".item-list .physical-item"),
+   * with `event.currentTarget` being that exact element.
+   */
+  #onDragStartItem(event) {
+    const itemId = event.currentTarget?.dataset?.itemId;
+    const item = itemId ? this.actor.items.get(itemId) : null;
+    if (!item) return;
+    event.dataTransfer.setData("text/plain", JSON.stringify({ type: "Item", uuid: item.uuid }));
+  }
+
+  /**
+   * drop callback for the DragDrop instance above — since dropSelector is
+   * null, this fires for a drop anywhere on the bound element (the whole
+   * sheet), matching the "switch to the tab you want it filed under, then
+   * drop it in from wherever" behaviour described on _onDropItem below.
+   * Resolves the dropped payload itself (same TextEditor/fromDropData
+   * pattern already proven in item-sheet.mjs) rather than trusting any
+   * inherited automatic resolution, then routes it into _onDropItem.
+   */
+  async #onSheetDrop(event) {
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if (data?.type !== "Item") return;
+    const item = await Item.implementation.fromDropData(data);
+    if (!item) return;
+    event.target?.closest?.(".divider-tab-wrap")?.classList.remove("drop-hover");
+    await this._onDropItem(event, item);
+  }
 
   /* -------------------------------------------- */
 
@@ -61,6 +156,24 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.system = system;
     context.tab = this.tab;
     context.isGM = game.user.isGM;
+
+    // Currency (GM-configurable — see helpers/currencies.mjs and
+    // apps/currency-settings.mjs) is location-scoped, same as items:
+    // Personal has its own stash, Off Person's general bucket has its
+    // own, and each of Off Person's own sub-dividers has its own too
+    // (see the currency row built for each below). currencyRow() builds
+    // one location's row of {id, label, abbr, value} — any denomination
+    // not yet present at that location (e.g. a brand new currency the GM
+    // just added, or one this location has never held) reads as 0 rather
+    // than throwing/undefined.
+    const currencyDefs = getCurrencyDefinitions();
+    const currencyRow = locationId => currencyDefs.map(c => ({
+      id: c.id,
+      label: c.label,
+      abbr: c.abbr,
+      value: system.currency?.[locationId]?.[c.id] ?? 0
+    }));
+    context.personalCurrency = currencyRow(CURRENCY_PERSONAL_KEY);
 
     // Attributes with localized labels
     context.attributes = Object.entries(LAST_ARC.attributes).map(([key, labelKey]) => ({
@@ -112,17 +225,83 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       key, abbr: h.abbr, label: game.i18n.localize(h.label)
     }));
 
-    // Items grouped by type
-    context.weapons = this.actor.items.filter(i => i.type === "weapon");
-    context.armors = this.actor.items.filter(i => i.type === "armor");
-    context.gear = this.actor.items.filter(i => i.type === "gear");
-    context.instruments = this.actor.items.filter(i => i.type === "instrument");
-    context.accessories = this.actor.items.filter(i => i.type === "accessory");
-    context.prosthetics = this.actor.items.filter(i => i.type === "prosthetic");
-    context.ammunition = this.actor.items.filter(i => i.type === "ammunition");
-    context.materials = this.actor.items.filter(i => i.type === "material");
+    // Items grouped by type, for the Personal Divider view. Items stored
+    // inside a Bag (system.containerId set) are left out of their normal
+    // section entirely — they're shown nested under their Bag in the
+    // Bags section below instead (Chapter 10). "Personal" is the fixed
+    // default Divider (dividerId ""); anything filed under a different
+    // Divider ("Off Person" or a custom one) shows in the flat Divider
+    // view instead — see below.
+    const inPersonal = i => !i.system.containerId && (i.system.dividerId || "") === "";
+    context.weapons = this.actor.items.filter(i => i.type === "weapon" && inPersonal(i));
+    context.armors = this.actor.items.filter(i => i.type === "armor" && inPersonal(i));
+    context.gear = this.actor.items.filter(i => i.type === "gear" && inPersonal(i));
+    context.instruments = this.actor.items.filter(i => i.type === "instrument" && inPersonal(i));
+    context.accessories = this.actor.items.filter(i => i.type === "accessory" && inPersonal(i));
+    context.prosthetics = this.actor.items.filter(i => i.type === "prosthetic" && inPersonal(i));
+    context.ammunition = this.actor.items.filter(i => i.type === "ammunition" && inPersonal(i));
+    context.materials = this.actor.items.filter(i => i.type === "material" && inPersonal(i));
     context.spells = this.actor.items.filter(i => i.type === "spell");
+    context.performances = this.actor.items.filter(i => i.type === "performance");
+    context.performMethodLabels = Object.fromEntries(
+      Object.entries(LAST_ARC.performMethods).map(([key, m]) => [key, game.i18n.localize(m.label)])
+    );
     context.technicks = this.actor.items.filter(i => i.type === "technick");
+
+    // Bags (Chapter 10 container system) — each bag's own contents list
+    // is already computed in LastArcItem#prepareDerivedData. containerOptions
+    // is the shared "which bag is this in?" dropdown list used by every
+    // other physical-item section via the item-container-select partial —
+    // every Bag regardless of Divider, since moving an item into a Bag
+    // that's filed elsewhere is how it travels there (see LastArcItem#setContainer).
+    context.bags = this.actor.items.filter(i => i.type === "bag" && (i.system.dividerId || "") === "");
+    context.containerOptions = this.actor.items.filter(i => i.type === "bag").map(b => ({ id: b.id, name: b.name }));
+    context.bulkCarried = system.bulkCarried;
+
+    // Inventory: the Inventory tab has two fixed top-level locations,
+    // Personal (above) and Off Person — items filed under Off Person
+    // don't count toward carried Bulk and can't be equipped (they're
+    // not on the character's body). realDividers is the list of
+    // player-created sub-groupings *within* Off Person (e.g. "Camp"),
+    // each rendered as its own block below (dividerGroups) — filing an
+    // item into one of these, or into Personal/Off Person generally, is
+    // drag-and-drop only now (see _onDropItem); there's no longer a
+    // dropdown alternative.
+    // Defensive: an actor saved by an earlier build of this system could
+    // still have a stray sub-grouping literally named/ided "off-person"
+    // (that used to be a separate top-level tab). Filter it out so it
+    // doesn't render as a duplicate "Off Person" block — its items still
+    // show up fine in the general bucket either way, since their own
+    // dividerId already reads as OFF_PERSON_DIVIDER_ID regardless of
+    // whether this stray array entry exists.
+    const realDividers = system.dividers.filter(d => d.id !== OFF_PERSON_DIVIDER_ID);
+    context.inventoryDivider = this.inventoryDivider;
+
+    if (this.inventoryDivider !== "") {
+      // Off Person's own flat, type-agnostic contents — "should support
+      // all items but just in general houses them", unlike Personal's
+      // type-divided sections above. Split into the general/unsorted
+      // bucket (dividerId exactly OFF_PERSON_DIVIDER_ID) plus one block
+      // per player-created sub-grouping, each separated by a horizontal
+      // rule in the template. Bags get their own nested-contents
+      // rendering, same as in Personal; everything else is one generic
+      // list per bucket.
+      const bagsIn = id => this.actor.items.filter(i => i.type === "bag" && (i.system.dividerId || "") === id);
+      const itemsIn = id => this.actor.items
+        .filter(i => PHYSICAL_TYPES.includes(i.type) && i.type !== "bag" && !i.system.containerId && (i.system.dividerId || "") === id)
+        .map(item => ({ item, typeLabel: game.i18n.localize(`TYPES.Item.${item.type}`) }));
+
+      context.offPersonBags = bagsIn(OFF_PERSON_DIVIDER_ID);
+      context.offPersonItems = itemsIn(OFF_PERSON_DIVIDER_ID);
+      context.offPersonCurrency = currencyRow(OFF_PERSON_DIVIDER_ID);
+      context.dividerGroups = realDividers.map(d => ({
+        id: d.id,
+        label: d.label,
+        bags: bagsIn(d.id),
+        items: itemsIn(d.id),
+        currency: currencyRow(d.id)
+      }));
+    }
 
     // Combat Actions (Chapter 10) — dragged/added onto the actor, grouped
     // by category so Primary/Secondary/Minor/All-Out/Reaction are easy
@@ -137,6 +316,14 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
     // Action economy slot state, for the tracker UI
     context.actionEconomy = system.actionEconomy;
+
+    // Second Wind / Rest & Recovery (Chapter 10) — remaining-use counts
+    // for the recovery panel UI.
+    context.secondWind = {
+      ...system.secondWind,
+      dailyRemaining: Math.max(0, system.secondWind.maxPerDay - system.secondWind.usedToday),
+      canUse: system.resources.hp.value <= Math.floor(system.resources.hp.max / 2)
+    };
 
     // Quick condition toggles (Chapter 10) — a small, extensible row of
     // single-click status switches for common back-and-forth states that
@@ -164,6 +351,170 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     }));
 
     return context;
+  }
+
+  /**
+   * Wire up plain (non-form-bound) <select> dropdowns nested inside the
+   * actor's item lists — these write directly to the specific embedded
+   * Item they belong to, since they aren't part of the actor-level form
+   * submission this sheet's _processSubmitData handles below.
+   *
+   * - .ammo-select: persists whichever Ammunition a weapon's per-shot/
+   *   reload dropdown currently has picked, so it stays selected across
+   *   the sheet's next re-render instead of visually snapping back to
+   *   the dropdown's first option (e.g. immediately after firing a shot).
+   * - .container-select: moves an item into the chosen Bag (or out of
+   *   any Bag, for the blank option) — Chapter 10's container system,
+   *   via LastArcItem#setContainer, which also enforces the bag's own
+   *   Bulk capacity.
+   *
+   * (Moving an item to Personal/Off Person/a sub-grouping used to have
+   * its own .divider-select dropdown here too, alongside drag-and-drop —
+   * removed now that drag-and-drop (see #dragDrop/_onDropItem) is fully
+   * working, per the standing plan to drop the fallback once it was.
+   * Renaming a Divider is handled by the renameDivider action below via
+   * a dialog prompt, not a listener here.)
+   * @override
+   */
+  _onRender(context, options) {
+    super._onRender(context, options);
+
+    this.#dragDrop.forEach(d => d.bind(this.element));
+
+    for (const select of this.element.querySelectorAll(".ammo-select")) {
+      select.addEventListener("change", () => {
+        const itemId = select.dataset.itemId;
+        this.actor.items.get(itemId)?.update({ "system.selectedAmmoUuid": select.value });
+      });
+    }
+
+    for (const select of this.element.querySelectorAll(".container-select")) {
+      select.addEventListener("change", () => {
+        const itemId = select.dataset.itemId;
+        this.actor.items.get(itemId)?.setContainer(select.value || null);
+      });
+    }
+
+
+    // Purely visual feedback for dragging a same-actor item onto the
+    // Personal/Off Person tab pill (see _onDropItem) — highlights the
+    // pill while a drag is lined up over it, so it's clear that's a
+    // valid, distinct drop target rather than just part of the tab bar.
+    for (const pill of this.element.querySelectorAll(".divider-tab-wrap")) {
+      pill.addEventListener("dragenter", () => pill.classList.add("drop-hover"));
+      pill.addEventListener("dragleave", () => pill.classList.remove("drop-hover"));
+    }
+  }
+
+  /**
+   * Handle an Item document dropped onto the sheet.
+   *
+   * - **Already on this actor, Inventory tab open**: re-files it under
+   *   the drop's target location. Personal and Off Person are two
+   *   separate tab *views* on the same actor — only one is ever visible
+   *   at a time — so a same-actor drag between them can't be expressed
+   *   as "drop it anywhere while the destination tab is open" the way a
+   *   drop from elsewhere can: you'd have to see an item that's on the
+   *   hidden tab to drag it. The one thing that stays visible and
+   *   clickable no matter which tab is active is the Personal/Off Person
+   *   tab-pill pair itself, so dropping directly on one of those pills
+   *   (".divider-tab-wrap", checked via the drop event's own target)
+   *   names the destination explicitly; dropping anywhere else on the
+   *   sheet re-files it under whichever tab is currently showing, same
+   *   as a drop from elsewhere. Never falls through to the default
+   *   (super) handling for this case, so there's exactly one outcome and
+   *   no risk of also triggering its own create-as-fallback behaviour
+   *   alongside this.
+   * - **Already on this actor, elsewhere (or not a physical item)**:
+   *   unchanged default reorder-in-place.
+   * - **From a different Actor's sheet** (trading between characters):
+   *   rather than leaving a duplicate behind on the giving character
+   *   (the base implementation's default), this moves it — deletes the
+   *   original there and creates a fresh copy here — after a
+   *   confirmation prompt, so a stray drag can't hand away gear by
+   *   accident. Requires permission to edit both actors; Foundry's own
+   *   permission checks on the create/delete calls enforce that, and a
+   *   failure is reported rather than left to fail silently.
+   * - **From a compendium or the Items sidebar**: default creation,
+   *   landing in whichever Inventory location is currently showing
+   *   (a drop while the Off Person tab is open shouldn't silently land
+   *   in Personal).
+   * @override
+   */
+  async _onDropItem(event, item) {
+    const wasAlreadyOurs = item.actor?.id === this.actor.id;
+    const onInventoryTab = this.tab === "inventory";
+
+    // A drop landing directly on the Personal/Off Person tab pill names
+    // its destination explicitly, overriding whichever tab happens to be
+    // showing right now — see the doc comment above for why that's the
+    // only way to express a same-actor move between them.
+    const tabPill = event.target?.closest?.(".divider-tab-wrap");
+    const targetDivider = tabPill ? (tabPill.dataset.divider ?? "") : this.inventoryDivider;
+
+    if (wasAlreadyOurs) {
+      if (onInventoryTab && PHYSICAL_TYPES.includes(item.type)) {
+        await item.setDivider(targetDivider);
+        return item;
+      }
+      return super._onDropItem(event, item);
+    }
+
+    // Cross-actor: hand it over instead of duplicating it.
+    if (item.actor) {
+      const created = await this.#receiveItem(item);
+      if (created && onInventoryTab && PHYSICAL_TYPES.includes(created.type)) {
+        await created.setDivider(targetDivider);
+      }
+      return created;
+    }
+
+    // Plain compendium/world Item: fall back to the default creation.
+    const created = await super._onDropItem(event, item);
+    if (created && onInventoryTab && PHYSICAL_TYPES.includes(created.type)) {
+      await created.setDivider(targetDivider);
+    }
+    return created;
+  }
+
+  /**
+   * Move an Item from another Actor onto this one: confirm with the
+   * user first, then delete the original and create a fresh copy here
+   * (rather than leaving a duplicate behind), landing in Personal with
+   * its containerId cleared — whatever bag or divider it was in on the
+   * other character doesn't carry over. Returns the new Item, or null
+   * if the user cancelled or the move failed (e.g. a permissions
+   * error deleting the original, reported via a notification).
+   * @param {Item} item  The Item document, still owned by its source actor.
+   * @returns {Promise<Item|null>}
+   */
+  async #receiveItem(item) {
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("LASTARC.TradeConfirmTitle") },
+      content: `<p>${game.i18n.format("LASTARC.TradeConfirmContent", {
+        item: item.name, from: item.actor.name, to: this.actor.name
+      })}</p>`
+    }).catch(() => false);
+    if (!confirmed) return null;
+
+    // Capture the data before deleting, rather than after, so nothing
+    // depends on the state of an already-deleted document.
+    const itemData = item.toObject();
+    delete itemData._id;
+    itemData.system ??= {};
+    itemData.system.containerId = "";
+    itemData.system.dividerId = "";
+
+    try {
+      await item.delete();
+    } catch (err) {
+      console.error("Last Arc | Trade FAILED (couldn't remove item from giving character):", err);
+      ui.notifications?.error(game.i18n.format("LASTARC.TradeNoPermission", { name: item.actor.name }));
+      return null;
+    }
+
+    const [created] = await this.actor.createEmbeddedDocuments("Item", [itemData]);
+    return created ?? null;
   }
 
   /**
@@ -237,8 +588,13 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   }
 
   static #onItemRollAttack(event, target) {
-    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
-    this.actor.items.get(itemId)?.rollAttack();
+    const li = target.closest("[data-item-id]");
+    const itemId = li?.dataset.itemId;
+    // Read whatever's currently picked in this weapon's per-shot ammo
+    // dropdown (bows), if it has one — nothing persists this selection,
+    // it's just read fresh at the moment of firing.
+    const ammoUuid = li?.querySelector(".ammo-select")?.value || null;
+    this.actor.items.get(itemId)?.rollAttack(ammoUuid);
   }
 
   static #onItemRollDamage(event, target) {
@@ -246,9 +602,95 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     this.actor.items.get(itemId)?.rollDamage();
   }
 
+  static #onWeaponLoadAmmo(event, target) {
+    const li = target.closest("[data-item-id]");
+    const itemId = li?.dataset.itemId;
+    const ammoUuid = li?.querySelector(".ammo-select")?.value;
+    if (!ammoUuid) return;
+    this.actor.items.get(itemId)?.loadAmmo(ammoUuid);
+  }
+
+  static #onWeaponUnloadAmmo(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.unloadAmmo();
+  }
+
+  static #onItemTakeOut(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.setContainer(null);
+  }
+
+  static #onSwitchDivider(event, target) {
+    this.inventoryDivider = target.dataset.divider ?? "";
+    this.render();
+  }
+
+  static async #onAddDivider() {
+    await this.actor.addDivider();
+  }
+
+  /**
+   * Rename a Divider via a small dialog prompt, rather than an
+   * always-editable inline text field (which was fiddly to click
+   * precisely inside a flex row).
+   */
+  static async #onRenameDivider(event, target) {
+    const dividerId = target.dataset.dividerId;
+    if (!dividerId) return;
+    const currentLabel = target.dataset.dividerLabel ?? "";
+    // Escape by hand rather than relying on foundry.utils.escapeHTML,
+    // which isn't confirmed present across all supported Foundry
+    // builds — a missing/renamed util here would otherwise throw and
+    // silently kill the whole rename before the dialog even opens.
+    const safeLabel = currentLabel
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    let result;
+    try {
+      result = await foundry.applications.api.DialogV2.prompt({
+        window: { title: game.i18n.localize("LASTARC.RenameDividerTitle") },
+        content: `<input type="text" name="label" value="${safeLabel}" autofocus>`,
+        // Explicit, rather than relying on prompt()'s default form-data
+        // auto-extraction — that was observed to resolve to the button's
+        // own id ("ok") instead of the input's value in practice.
+        ok: {
+          label: game.i18n.localize("LASTARC.Confirm"),
+          callback: (evt, button) => button.form.elements.label.value
+        }
+      });
+    } catch (err) {
+      // A rejection here just means the dialog was dismissed/cancelled.
+      return;
+    }
+    if (!result) return;
+
+    const newLabel = (typeof result === "string" ? result : result.label ?? "").trim();
+    if (!newLabel || newLabel === currentLabel) return;
+    await this.actor.renameDivider(dividerId, newLabel);
+  }
+
+  static async #onDeleteDivider(event, target) {
+    const dividerId = target.dataset.dividerId;
+    if (!dividerId) return;
+    await this.actor.deleteDivider(dividerId);
+  }
+
   static #onItemRollCast(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     this.actor.items.get(itemId)?.rollCast();
+  }
+
+  static #onItemRollPerform(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.rollPerform();
+  }
+
+  static #onItemPlaceTemplate(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.placeTemplate();
   }
 
   static #onItemRollUse(event, target) {
@@ -259,7 +701,16 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   static async #onItemToggleEquip(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     const item = this.actor.items.get(itemId);
-    await item?.update({ "system.equipped": !item.system.equipped });
+    if (!item) return;
+    // Items filed under Off Person (general bucket or a sub-grouping)
+    // aren't on the character's body, so they can't be equipped — the
+    // template already hides this control for them, but this guard
+    // covers it either way.
+    if (item.system.dividerId) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.CannotEquipOffPerson"));
+      return;
+    }
+    await item.update({ "system.equipped": !item.system.equipped });
   }
 
   /**
@@ -280,6 +731,19 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       update[`system.highArcanaActive.${k}`] = (k === key) ? !currentlyActive : false;
     }
     await item.update(update);
+  }
+
+  /**
+   * Toggle a weapon's "N extra dice per explosion" effect on/off for its
+   * next damage roll (see item-weapon.mjs's schema.damage.explodeExtraDiceActive)
+   * — a per-use switch rather than a standing property, since this
+   * system doesn't auto-detect which technick is active.
+   */
+  static async #onItemToggleExplodeExtraDice(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    const item = this.actor.items.get(itemId);
+    if (!item) return;
+    await item.update({ "system.damage.explodeExtraDiceActive": !item.system.damage.explodeExtraDiceActive });
   }
 
   static #onBreakGaugeUp() {
@@ -316,6 +780,51 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
     const usedKey = `${slot}Used`;
     this.actor.update({ [`system.actionEconomy.${usedKey}`]: !econ[usedKey] });
+  }
+
+  static #onSecondWind() {
+    this.actor.takeSecondWind();
+  }
+
+  /**
+   * Manually clear Second Wind's daily-use counter — a fallback for a
+   * rest handled narratively rather than through the Rest & Recovery
+   * prompt below (which also clears it automatically on an 8+ hour rest).
+   */
+  static #onResetSecondWindDay() {
+    this.actor.update({ "system.secondWind.usedToday": 0 });
+  }
+
+  /**
+   * Manually clear Second Wind's once-per-encounter counter — a
+   * fallback for tables not using the Combat Tracker (which also clears
+   * it automatically when a new encounter starts).
+   */
+  static #onResetSecondWindEncounter() {
+    this.actor.update({ "system.secondWind.usedThisEncounter": 0 });
+  }
+
+  /**
+   * Prompt for hours rested, then apply Rest & Recovery (Chapter 10).
+   */
+  static async #onRestAndRecover() {
+    let result;
+    try {
+      result = await foundry.applications.api.DialogV2.prompt({
+        window: { title: game.i18n.localize("LASTARC.RestAndRecovery") },
+        content: `<p>${game.i18n.localize("LASTARC.RestPromptHours")}</p>
+          <input type="number" name="hours" value="8" min="1" max="24" step="1" autofocus>`,
+        ok: {
+          label: game.i18n.localize("LASTARC.Confirm"),
+          callback: (evt, button) => Number(button.form.elements.hours.value)
+        }
+      });
+    } catch (err) {
+      // Dialog dismissed/cancelled.
+      return;
+    }
+    if (!result || result <= 0) return;
+    await this.actor.restAndRecover(result);
   }
 
   /**

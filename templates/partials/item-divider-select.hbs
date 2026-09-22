@@ -1,0 +1,9 @@
+<span class="divider-widget">
+  <select class="divider-select" data-item-id="{{item.id}}" title="{{localize 'LASTARC.DividerTooltip'}}">
+    <option value="" {{#if (eq "" item.system.dividerId)}}selected{{/if}}>{{localize "LASTARC.Personal"}}</option>
+    <option value="off-person" {{#if (eq "off-person" item.system.dividerId)}}selected{{/if}}>{{localize "LASTARC.OffPerson"}}</option>
+    {{#each dividerOptions as |d|}}
+    <option value="{{d.id}}" {{#if (eq d.id item.system.dividerId)}}selected{{/if}}>↳ {{d.label}}</option>
+    {{/each}}
+  </select>
+</span>
