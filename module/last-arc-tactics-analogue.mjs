@@ -1,6 +1,7 @@
 import { LAST_ARC } from "./helpers/config.mjs";
 
 import LastArcCharacterData from "./data/actor-character.mjs";
+import LastArcNpcData from "./data/actor-npc.mjs";
 import LastArcWeaponData from "./data/item-weapon.mjs";
 import LastArcArmorData from "./data/item-armor.mjs";
 import LastArcGearData from "./data/item-gear.mjs";
@@ -19,6 +20,7 @@ import LastArcActor from "./documents/actor.mjs";
 import LastArcItem from "./documents/item.mjs";
 
 import LastArcCharacterSheet from "./sheets/actor-sheet.mjs";
+import LastArcNpcSheet from "./sheets/npc-sheet.mjs";
 import LastArcItemSheet from "./sheets/item-sheet.mjs";
 
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
@@ -73,10 +75,10 @@ Hooks.once("init", async () => {
   // rather than only on that actor's next unrelated edit.
   const refreshBulkForCoinSettings = () => {
     for (const actor of game.actors) {
-      if (actor.type === "character") actor.prepareData();
+      if (actor.type === "character" || actor.type === "npc") actor.prepareData();
     }
     for (const app of foundry.applications.api.ApplicationV2.instances?.() ?? []) {
-      if (app?.document?.type === "character") app.render();
+      if (app?.document?.type === "character" || app?.document?.type === "npc") app.render();
     }
   };
 
@@ -123,6 +125,7 @@ Hooks.once("init", async () => {
 
   // ----- Data models -----
   CONFIG.Actor.dataModels.character = LastArcCharacterData;
+  CONFIG.Actor.dataModels.npc = LastArcNpcData;
   CONFIG.Item.dataModels.weapon = LastArcWeaponData;
   CONFIG.Item.dataModels.armor = LastArcArmorData;
   CONFIG.Item.dataModels.gear = LastArcGearData;
@@ -145,6 +148,11 @@ Hooks.once("init", async () => {
     types: ["character"],
     makeDefault: true,
     label: "LASTARC.CharacterSheet"
+  });
+  DocumentSheetConfig.registerSheet(foundry.documents.Actor, game.system.id, LastArcNpcSheet, {
+    types: ["npc"],
+    makeDefault: true,
+    label: "LASTARC.NpcSheet"
   });
 
   DocumentSheetConfig.unregisterSheet(foundry.documents.Item, "core", foundry.appv1.sheets.ItemSheet);
@@ -262,7 +270,7 @@ Hooks.on("updateCombat", async (combat, changed) => {
   if (!game.user.isGM) return;
 
   const actor = combat.combatant?.actor;
-  if (!actor || actor.type !== "character") return;
+  if (!actor || (actor.type !== "character" && actor.type !== "npc")) return;
 
   await actor.resetActions();
 });
@@ -278,7 +286,7 @@ Hooks.on("combatStart", async (combat) => {
 
   const actors = combat.combatants
     .map(c => c.actor)
-    .filter(actor => actor?.type === "character" && actor.system.secondWind?.usedThisEncounter > 0);
+    .filter(actor => (actor?.type === "character" || actor?.type === "npc") && actor.system.secondWind?.usedThisEncounter > 0);
 
   for (const actor of actors) {
     await actor.update({ "system.secondWind.usedThisEncounter": 0 });

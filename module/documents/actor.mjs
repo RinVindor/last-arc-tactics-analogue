@@ -13,7 +13,11 @@ export default class LastArcActor extends Actor {
   prepareDerivedData() {
     super.prepareDerivedData();
 
-    if (this.type === "character") this._prepareCharacterData();
+    // "npc" is built on the "character" data model (see data/actor-npc.mjs)
+    // and uses exactly the same attributes/Defences/HP-MP/skills/Break
+    // Gauge math — a GM statblock is just a character presented compactly,
+    // not a different engine — so both types share this one method.
+    if (this.type === "character" || this.type === "npc") this._prepareCharacterData();
   }
 
   /* -------------------------------------------- */
@@ -646,5 +650,30 @@ export default class LastArcActor extends Actor {
     }
     const dividers = this.system.dividers.filter(d => d.id !== id);
     await this.update({ "system.dividers": dividers });
+  }
+
+  /* -------------------------------------------- */
+  /*  NPC Loot / Steal tables (Chapter 15)         */
+  /* -------------------------------------------- */
+
+  /**
+   * Add a blank reward-table row (Loot or Steal, the two %-chance
+   * post-defeat tables in an NPC's Items block).
+   * @param {"loot"|"steal"} kind
+   */
+  async addRewardEntry(kind) {
+    const list = (this.system[kind] ?? []).map(e => ({ ...e }));
+    list.push({ label: "", chance: kind === "steal" ? 50 : 100 });
+    await this.update({ [`system.${kind}`]: list });
+  }
+
+  /**
+   * Remove a reward-table row by index.
+   * @param {"loot"|"steal"} kind
+   * @param {number} index
+   */
+  async deleteRewardEntry(kind, index) {
+    const list = (this.system[kind] ?? []).filter((_, i) => i !== index);
+    await this.update({ [`system.${kind}`]: list });
   }
 }

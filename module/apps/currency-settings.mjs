@@ -120,7 +120,7 @@ export default class LastArcCurrencySettings extends HandlebarsApplicationMixin(
     // new list immediately, rather than waiting for their next
     // unrelated re-render.
     for (const app of ApplicationV2.instances?.() ?? []) {
-      if (app?.document?.type === "character") app.render();
+      if (app?.document?.type === "character" || app?.document?.type === "npc") app.render();
     }
 
     ui.notifications?.info(game.i18n.localize("LASTARC.SettingCurrenciesSaved"));

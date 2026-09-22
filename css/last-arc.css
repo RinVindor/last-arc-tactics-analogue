@@ -131,6 +131,18 @@
   width: 55px;
 }
 
+/* NPC sheet header fields (Ethos, Class Levels, Languages, Senses,
+   Immunities/Resistances/Weaknesses) that need more room than the
+   fixed-width Race/Class/Size selects above. */
+.last-arc-character .header-row label.wide {
+  flex: 1;
+  min-width: 160px;
+}
+
+.last-arc-character .header-row label.wide input {
+  width: 100%;
+}
+
 .last-arc-character .resources {
   gap: 16px;
 }
@@ -629,6 +641,16 @@
 .item-list a {
   color: var(--la-accent);
   cursor: pointer;
+}
+
+/* NPC sheet's Loot/Steal reward-table rows (label + %-chance) */
+.item-list.reward-table .reward-row input[type="text"] {
+  flex: 1;
+}
+
+.item-list.reward-table .reward-chance-sign {
+  font-size: 0.75rem;
+  color: #6b5c4a;
 }
 
 .ammo-widget {

@@ -1,0 +1,795 @@
+<form class="last-arc-character last-arc-npc" autocomplete="off">
+
+  <header class="sheet-header">
+    <img class="portrait" src="{{actor.img}}" data-action="editImage" data-edit="img" title="{{actor.name}}">
+
+    <div class="header-fields">
+      <input class="charname" type="text" name="name" value="{{actor.name}}" placeholder="{{localize 'LASTARC.NpcName'}}">
+
+      <div class="header-row">
+        <label>{{localize "LASTARC.Ethos"}}
+          <input type="text" name="system.npc.ethos" value="{{system.npc.ethos}}" placeholder="Pure Neutral">
+        </label>
+
+        <label>{{localize "LASTARC.Size"}}
+          <select name="system.details.size">
+            {{#each sizeOptions as |s|}}
+              <option value="{{s.key}}" {{#if (eq s.key ../system.details.size)}}selected{{/if}}>{{s.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        <label class="wide">{{localize "LASTARC.Race"}}
+          <input type="text" name="system.details.race" value="{{system.details.race}}" placeholder="Half-Elf">
+        </label>
+
+        <label class="narrow">{{localize "LASTARC.ChallengeRating"}}
+          <input type="text" name="system.npc.cr" value="{{system.npc.cr}}">
+        </label>
+
+        <label class="narrow">{{localize "LASTARC.XpReward"}}
+          <input type="number" name="system.npc.xpReward" value="{{system.npc.xpReward}}" min="0">
+        </label>
+      </div>
+
+      <div class="header-row">
+        <label class="wide">{{localize "LASTARC.ClassLevels"}}
+          <input type="text" name="system.npc.classLevels" value="{{system.npc.classLevels}}" placeholder="Nonheroic 2 / Initiate 4" title="{{localize 'LASTARC.ClassLevelsHint'}}">
+        </label>
+
+        <label>{{localize "LASTARC.Class"}}
+          <select name="system.details.class" title="{{localize 'LASTARC.ClassLevelsHint'}}">
+            {{#each classOptions as |c|}}
+              <option value="{{c.key}}" {{#if (eq c.key ../system.details.class)}}selected{{/if}}>{{c.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        <label class="narrow">{{localize "LASTARC.Level"}}
+          <input type="number" name="system.details.level" value="{{system.details.level}}" min="1" max="20" title="{{localize 'LASTARC.ClassLevelsHint'}}">
+        </label>
+
+        <label class="wide">{{localize "LASTARC.Languages"}}
+          <input type="text" name="system.npc.languages" value="{{system.npc.languages}}" placeholder="Common, Elven, Sylvan">
+        </label>
+      </div>
+
+      <div class="header-row">
+        <label class="wide">{{localize "LASTARC.Senses"}}
+          <input type="text" name="system.npc.senses" value="{{system.npc.senses}}" placeholder="Low-light Vision">
+        </label>
+
+        <label class="narrow">{{localize "LASTARC.PassivePerception"}}
+          <input type="number" name="system.npc.passivePerception" value="{{system.npc.passivePerception}}">
+        </label>
+      </div>
+
+      <div class="header-row">
+        <label class="wide">{{localize "LASTARC.Immunities"}}
+          <input type="text" name="system.npc.immunities" value="{{system.npc.immunities}}">
+        </label>
+        <label class="wide">{{localize "LASTARC.Resistances"}}
+          <input type="text" name="system.npc.resistances" value="{{system.npc.resistances}}">
+        </label>
+        <label class="wide">{{localize "LASTARC.Weaknesses"}}
+          <input type="text" name="system.npc.weaknesses" value="{{system.npc.weaknesses}}">
+        </label>
+      </div>
+
+      <div class="header-row resources">
+        <div class="resource">
+          <label>{{localize "LASTARC.HitPoints"}}</label>
+          <div class="resource-value">
+            <input type="number" name="system.resources.hp.value" value="{{system.resources.hp.value}}">
+            <span>/ {{system.resources.hp.max}}</span>
+          </div>
+        </div>
+        <div class="resource">
+          <label>{{localize "LASTARC.ManaPoints"}}</label>
+          <div class="resource-value">
+            <input type="number" name="system.resources.mp.value" value="{{system.resources.mp.value}}">
+            <span>/ {{system.resources.mp.max}}</span>
+          </div>
+        </div>
+        <div class="resource">
+          <label>{{localize "LASTARC.Speed"}}</label>
+          <input type="number" name="system.speed" value="{{system.speed}}" class="narrow-input">
+        </div>
+        <div class="resource">
+          <label>{{localize "LASTARC.Initiative"}}</label>
+          <button type="button" class="roll-button" data-action="rollInitiative">
+            {{system.initiative.die}} {{signed system.initiative.total}}
+          </button>
+        </div>
+        <div class="resource">
+          <label>{{localize "LASTARC.DamageBonus"}}</label>
+          <span class="static-value">{{signed system.damageBonus}}</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="sheet-tabs">
+    <a class="tab-link {{#if (eq tab "main")}}active{{/if}}" data-action="changeTab" data-tab="main">{{localize "LASTARC.TabMain"}}</a>
+    <a class="tab-link {{#if (eq tab "actions")}}active{{/if}}" data-action="changeTab" data-tab="actions">{{localize "LASTARC.TabActions"}}</a>
+    <a class="tab-link {{#if (eq tab "skills")}}active{{/if}}" data-action="changeTab" data-tab="skills">{{localize "LASTARC.TabSkills"}}</a>
+    <a class="tab-link {{#if (eq tab "inventory")}}active{{/if}}" data-action="changeTab" data-tab="inventory">{{localize "LASTARC.TabInventory"}}</a>
+    <a class="tab-link {{#if (eq tab "magick")}}active{{/if}}" data-action="changeTab" data-tab="magick">{{localize "LASTARC.TabMagick"}}</a>
+    <a class="tab-link {{#if (eq tab "performances")}}active{{/if}}" data-action="changeTab" data-tab="performances">{{localize "LASTARC.TabPerformances"}}</a>
+    <a class="tab-link {{#if (eq tab "technicks")}}active{{/if}}" data-action="changeTab" data-tab="technicks">{{localize "LASTARC.TabTechnicks"}}</a>
+    <a class="tab-link {{#if (eq tab "loot")}}active{{/if}}" data-action="changeTab" data-tab="loot">{{localize "LASTARC.TabLoot"}}</a>
+    <a class="tab-link {{#if (eq tab "biography")}}active{{/if}}" data-action="changeTab" data-tab="biography">{{localize "LASTARC.TabBiography"}}</a>
+  </nav>
+
+  <section class="sheet-body">
+
+    {{#if (eq tab "main")}}
+    <div class="tab-panel">
+      <h3>{{localize "LASTARC.Attributes"}}</h3>
+      <div class="attribute-grid">
+        {{#each attributes as |a|}}
+        <div class="attribute-box">
+          <label>{{a.abbr}}</label>
+          <input type="number" name="system.attributes.{{a.key}}.value" value="{{a.value}}">
+          <button type="button" class="roll-button mod-button" data-action="rollAttribute" data-key="{{a.key}}">
+            {{signed a.mod}}
+          </button>
+        </div>
+        {{/each}}
+      </div>
+
+      <h3>{{localize "LASTARC.Defences"}}</h3>
+      <div class="defence-grid">
+        {{#each defences as |d|}}
+        <div class="defence-box">
+          <button type="button" class="roll-button defence-total" data-action="rollDefence" data-key="{{d.key}}">
+            {{d.total}}
+          </button>
+          <label>{{d.label}}</label>
+          <input type="number" class="misc-input" name="system.defences.{{d.key}}.misc" value="{{d.misc}}" title="Misc modifier">
+        </div>
+        {{/each}}
+      </div>
+
+      <h3>{{localize "LASTARC.BreakGauge"}}</h3>
+      <div class="break-gauge-panel {{#if system.breakGauge.broken}}broken{{/if}}">
+        <button type="button" class="roll-button gauge-btn" data-action="breakGaugeUp" title="{{localize 'LASTARC.BreakGaugeRecover'}}">▲</button>
+        <div class="break-gauge-track">
+          {{#each breakGaugeSteps as |step|}}
+          <div class="gauge-step {{#if step.filled}}filled{{/if}} {{#if step.active}}active{{/if}} {{#if step.broken}}broken{{/if}}"
+               title="{{step.label}} ({{step.penalty}})"></div>
+          {{/each}}
+        </div>
+        <button type="button" class="roll-button gauge-btn" data-action="breakGaugeDown" title="{{localize 'LASTARC.BreakGaugeWorsen'}}">▼</button>
+        <div class="break-gauge-info">
+          <span class="gauge-label">{{localize system.breakGauge.label}}</span>
+          <span class="gauge-penalty">{{signed system.breakGauge.penalty}}</span>
+        </div>
+      </div>
+
+      <div class="secondary-stats">
+        <div class="stat-box">
+          <label>{{localize "LASTARC.BreakThreshold"}}</label>
+          <span class="static-value">{{system.breakThreshold.total}}</span>
+        </div>
+        <div class="stat-box">
+          <label>{{localize "LASTARC.DamageReduction"}}</label>
+          <span class="static-value">{{system.damageReduction.total}}</span>
+        </div>
+        <div class="stat-box bulk-{{bulkCarried.state}}" title="{{localize 'LASTARC.BulkTooltip'}}">
+          <label>{{localize "LASTARC.Bulk"}}</label>
+          <span class="static-value">{{bulkCarried.total}} / {{bulkCarried.max}}</span>
+          {{#if (eq bulkCarried.state "encumbered")}}
+          <span class="bulk-state-label">{{localize "LASTARC.Encumbered"}}</span>
+          {{/if}}
+          {{#if (eq bulkCarried.state "overencumbered")}}
+          <span class="bulk-state-label">{{localize "LASTARC.Overencumbered"}}</span>
+          {{/if}}
+        </div>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "actions")}}
+    <div class="tab-panel">
+      <div class="condition-toggle-panel">
+        {{#each conditionToggles as |c|}}
+        <button type="button" class="roll-button condition-toggle {{#if c.active}}active{{/if}}"
+                data-action="toggleCondition" data-status="{{c.id}}">
+          {{#if c.active}}{{localize c.activeLabel}}{{else}}{{localize c.inactiveLabel}}{{/if}}
+        </button>
+        {{/each}}
+      </div>
+
+      <div class="action-economy-panel">
+        <div class="action-slot {{#unless actionEconomy.primaryUsed}}available{{/unless}}"
+             data-action="toggleActionSlot" data-slot="primary">
+          <span class="slot-label">{{localize "LASTARC.ActionPrimary"}}</span>
+          <span class="slot-state">{{#if actionEconomy.primaryUsed}}{{localize "LASTARC.ActionUsed"}}{{else}}{{localize "LASTARC.ActionAvailable"}}{{/if}}</span>
+        </div>
+        <div class="action-slot {{#unless actionEconomy.secondaryUsed}}available{{/unless}}"
+             data-action="toggleActionSlot" data-slot="secondary">
+          <span class="slot-label">{{localize "LASTARC.ActionSecondary"}}</span>
+          <span class="slot-state">{{#if actionEconomy.secondaryUsed}}{{localize "LASTARC.ActionUsed"}}{{else}}{{localize "LASTARC.ActionAvailable"}}{{/if}}</span>
+        </div>
+        <div class="action-slot {{#unless actionEconomy.minorUsed}}available{{/unless}}"
+             data-action="toggleActionSlot" data-slot="minor">
+          <span class="slot-label">{{localize "LASTARC.ActionMinor"}}</span>
+          <span class="slot-state">{{#if actionEconomy.minorUsed}}{{localize "LASTARC.ActionUsed"}}{{else}}{{localize "LASTARC.ActionAvailable"}}{{/if}}</span>
+        </div>
+        <div class="action-slot allout {{#if actionEconomy.allOutAvailable}}available{{/if}}"
+             data-action="toggleActionSlot" data-slot="allOut">
+          <span class="slot-label">{{localize "LASTARC.ActionAllOut"}}</span>
+          <span class="slot-state">{{#if actionEconomy.allOutAvailable}}{{localize "LASTARC.ActionAvailable"}}{{else}}{{localize "LASTARC.ActionUnavailable"}}{{/if}}</span>
+        </div>
+        <button type="button" class="roll-button reset-actions-btn" data-action="resetActions">
+          {{localize "LASTARC.ResetActions"}}
+        </button>
+      </div>
+
+      <div class="recovery-panel">
+        <div class="recovery-block">
+          <button type="button" class="roll-button" data-action="secondWind" {{#unless secondWind.canUse}}disabled{{/unless}}>
+            {{localize "LASTARC.SecondWind"}}
+          </button>
+          <span class="recovery-note">
+            {{localize "LASTARC.SecondWindUsesLeft"}}: {{secondWind.dailyRemaining}} / {{secondWind.maxPerDay}}
+            {{#unless secondWind.unlimitedPerEncounter}} · {{localize "LASTARC.SecondWindEncounterUsed"}}: {{secondWind.usedThisEncounter}}{{/unless}}
+          </span>
+          <a data-action="resetSecondWindDay" title="{{localize 'LASTARC.SecondWindResetDay'}}"><i class="fa-solid fa-sun"></i></a>
+          <a data-action="resetSecondWindEncounter" title="{{localize 'LASTARC.SecondWindResetEncounter'}}"><i class="fa-solid fa-shield-halved"></i></a>
+        </div>
+        <div class="recovery-block">
+          <button type="button" class="roll-button" data-action="restAndRecover">
+            {{localize "LASTARC.RestAndRecovery"}}
+          </button>
+          <span class="recovery-note">{{localize "LASTARC.RestHint"}}</span>
+        </div>
+        <label class="recovery-config">
+          {{localize "LASTARC.SecondWindMaxPerDay"}}
+          <input type="number" name="system.secondWind.maxPerDay" value="{{system.secondWind.maxPerDay}}" min="0" class="narrow-input">
+        </label>
+        <label class="recovery-config">
+          {{localize "LASTARC.SecondWindBonusHp"}}
+          <input type="number" name="system.secondWind.bonusHp" value="{{system.secondWind.bonusHp}}" class="narrow-input">
+        </label>
+        <label class="recovery-config checkbox">
+          <input type="checkbox" name="system.secondWind.unlimitedPerEncounter" {{#if system.secondWind.unlimitedPerEncounter}}checked{{/if}}>
+          {{localize "LASTARC.SecondWindUnlimitedPerEncounter"}}
+        </label>
+      </div>
+
+      <p class="action-hint">{{localize "LASTARC.ActionDragHint"}}</p>
+
+      {{#if hasActions}}
+        {{#each actionsByCategory as |group|}}
+        <div class="item-section">
+          <div class="item-section-header">
+            <h3>{{group.label}}</h3>
+          </div>
+          <ol class="item-list">
+            {{#each group.items as |item|}}
+            <li class="item" data-item-id="{{item.id}}">
+              <img src="{{item.img}}" class="item-img">
+              <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+              {{#if item.system.provokesCounterattack}}
+              <span class="item-detail" title="{{localize 'LASTARC.ProvokesCounterattack'}}"><i class="fa-solid fa-triangle-exclamation"></i></span>
+              {{/if}}
+              <a data-action="itemUseAction" title="{{localize 'LASTARC.UseAction'}}"><i class="fa-solid fa-bolt"></i></a>
+              <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+            </li>
+            {{/each}}
+          </ol>
+        </div>
+        {{/each}}
+      {{else}}
+        <p class="action-hint">{{localize "LASTARC.NoActionsYet"}}</p>
+      {{/if}}
+
+      <div class="item-section-header">
+        <a data-action="itemCreate" data-type="action"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "skills")}}
+    <div class="tab-panel">
+      <h3>{{localize "LASTARC.WeaponSkills"}}</h3>
+      <table class="skills-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>{{localize "LASTARC.WeaponSkills"}}</th>
+            <th>{{localize "LASTARC.Proficient"}}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each weaponSkills as |s|}}
+          <tr>
+            <td class="attr-abbr">{{s.attrAbbr}}</td>
+            <td>{{s.label}}</td>
+            <td class="center">
+              <input type="checkbox" name="system.weaponSkills.{{s.key}}.proficient" {{#if s.proficient}}checked{{/if}}>
+            </td>
+            <td class="center">
+              <button type="button" class="roll-button" data-action="rollWeaponSkill" data-key="{{s.key}}">
+                {{signed s.total}}
+              </button>
+            </td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+
+      <h3>{{localize "LASTARC.Skills"}}</h3>
+      <table class="skills-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>{{localize "LASTARC.Skills"}}</th>
+            <th>{{localize "LASTARC.Trained"}}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each skills as |s|}}
+          <tr>
+            <td class="attr-abbr">{{s.attrAbbr}}</td>
+            <td>{{s.label}}</td>
+            <td class="center">
+              <input type="checkbox" name="system.skills.{{s.key}}.trained" {{#if s.trained}}checked{{/if}}>
+            </td>
+            <td class="center">
+              <button type="button" class="roll-button" data-action="rollSkill" data-key="{{s.key}}">
+                {{signed s.total}}
+              </button>
+            </td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "inventory")}}
+    <div class="tab-panel">
+      <div class="divider-tabs">
+        <div class="divider-tab-wrap {{#unless inventoryDivider}}active{{/unless}}" data-action="switchDivider" data-divider="">
+          <span class="divider-tab-label">{{localize "LASTARC.Personal"}}</span>
+        </div>
+        <div class="divider-tab-wrap {{#if inventoryDivider}}active{{/if}}" data-action="switchDivider" data-divider="off-person">
+          <span class="divider-tab-label">{{localize "LASTARC.OffPerson"}}</span>
+        </div>
+      </div>
+
+      {{#if (eq inventoryDivider "")}}
+      {{> lastArcCurrencyRow currency=personalCurrency locationId="personal"}}
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Weapons"}}</h3>
+          <a data-action="itemCreate" data-type="weapon"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each weapons as |item|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="ammo-widget">
+              {{#if (eq item.system.capacity 0)}}
+                {{#if item.system.compatibleAmmo.length}}
+                <select class="ammo-select" data-item-id="{{item.id}}" title="{{localize 'LASTARC.SelectAmmo'}}">
+                  {{#each item.system.compatibleAmmo as |a|}}
+                  <option value="{{a.uuid}}" {{#if (eq a.uuid item.system.selectedAmmoUuid)}}selected{{/if}}>{{a.name}} (x{{a.quantity}})</option>
+                  {{/each}}
+                </select>
+                {{/if}}
+              {{else}}
+                {{#if item.system.loadedAmmo}}
+                <span class="ammo-loaded" title="{{item.system.loadedAmmo.name}}">{{item.system.loadedAmmo.name}} {{item.system.loadedCount}}/{{item.system.capacity}}</span>
+                <a data-action="weaponUnloadAmmo" title="{{localize 'LASTARC.Unload'}}"><i class="fa-solid fa-box-open"></i></a>
+                {{else}}
+                  {{#if item.system.compatibleAmmo.length}}
+                  <select class="ammo-select" data-item-id="{{item.id}}" title="{{localize 'LASTARC.SelectAmmoToLoad'}}">
+                    {{#each item.system.compatibleAmmo as |a|}}
+                    <option value="{{a.uuid}}" {{#if (eq a.uuid item.system.selectedAmmoUuid)}}selected{{/if}}>{{a.name}} (x{{a.quantity}})</option>
+                    {{/each}}
+                  </select>
+                  <a data-action="weaponLoadAmmo" title="{{localize 'LASTARC.Load'}}"><i class="fa-solid fa-arrow-up-from-bracket"></i></a>
+                  {{else}}
+                  <span class="ammo-empty">{{localize "LASTARC.Empty"}}</span>
+                  {{/if}}
+                {{/if}}
+              {{/if}}
+            </span>
+            <span class="item-detail">{{item.system.damage.formula}} {{item.system.damage.type}}</span>
+            {{#if (gt item.system.damage.explodeExtraDice 1)}}
+            <label class="ha-toggle" title="{{localize 'LASTARC.ExplodeExtraDiceToggleTooltip'}}">
+              <span class="ha-abbr">×{{item.system.damage.explodeExtraDice}}</span>
+              <input type="checkbox" data-action="itemToggleExplodeExtraDice" {{#if item.system.damage.explodeExtraDiceActive}}checked{{/if}}>
+            </label>
+            {{/if}}
+            <label class="equip-toggle">
+              <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
+            </label>
+            <a data-action="itemRollAttack" title="Attack"><i class="fa-solid fa-dice-d20"></i></a>
+            <a data-action="itemRollDamage" title="Damage"><i class="fa-solid fa-burst"></i></a>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Armor"}}</h3>
+          <a data-action="itemCreate" data-type="armor"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each armors as |item|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">Ref {{signed item.system.defenceBonus.reflex}} / Fort {{signed item.system.defenceBonus.fortitude}}</span>
+            <label class="equip-toggle">
+              <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
+            </label>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Gear"}}</h3>
+          <a data-action="itemCreate" data-type="gear"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each gear as |item|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">x{{item.system.quantity}}</span>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Instruments"}}</h3>
+          <a data-action="itemCreate" data-type="instrument"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each instruments as |item|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">{{item.system.category}}{{#if item.system.material}} · {{item.system.material.name}}{{/if}}</span>
+            <label class="equip-toggle">
+              <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
+            </label>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Accessories"}}</h3>
+          <a data-action="itemCreate" data-type="accessory"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each accessories as |item|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">{{item.system.category}}{{#if item.system.material}} · {{item.system.material.name}}{{/if}}</span>
+            <label class="equip-toggle">
+              <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
+            </label>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Prosthetics"}}</h3>
+          <a data-action="itemCreate" data-type="prosthetic"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each prosthetics as |item|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">{{item.system.limbType}}{{#if item.system.material}} · {{item.system.material.name}}{{/if}}</span>
+            <label class="equip-toggle">
+              <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
+            </label>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Ammunition"}}</h3>
+          <a data-action="itemCreate" data-type="ammunition"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each ammunition as |item|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">x{{item.system.quantity}} · {{item.system.category}}</span>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Bags"}}</h3>
+          <a data-action="itemCreate" data-type="bag"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <p class="action-hint">{{localize "LASTARC.BagsHint"}}</p>
+        <ol class="item-list">
+          {{#each bags as |item|}}
+          {{> lastArcBagRow item=item}}
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Resources"}}</h3>
+          <a data-action="itemCreate" data-type="material"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <p class="action-hint">{{localize "LASTARC.ResourcesHint"}}</p>
+        <ol class="item-list">
+          {{#each materials as |item|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">x{{item.system.quantity}}</span>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+      {{else}}
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.OffPerson"}}</h3>
+          <a data-action="itemCreate" data-type="bag"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <p class="action-hint">{{localize "LASTARC.OffPersonHint"}}</p>
+        {{> lastArcCurrencyRow currency=offPersonCurrency locationId="off-person"}}
+        {{#if offPersonBags.length}}
+        <ol class="item-list">
+          {{#each offPersonBags as |item|}}
+          {{> lastArcBagRow item=item}}
+          {{/each}}
+        </ol>
+        {{/if}}
+        {{#if offPersonItems.length}}
+        <ol class="item-list">
+          {{#each offPersonItems as |entry|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{entry.item.id}}">
+            <img src="{{entry.item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{entry.item.name}}</span>
+            <span class="item-detail">{{entry.typeLabel}} · x{{entry.item.system.quantity}}</span>
+            {{#if ../containerOptions.length}}{{> lastArcContainerSelect item=entry.item bags=../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+        {{/if}}
+        {{#unless offPersonBags.length}}
+          {{#unless offPersonItems.length}}
+          <p class="bag-empty-hint">{{localize "LASTARC.DividerEmpty"}}</p>
+          {{/unless}}
+        {{/unless}}
+
+        <div class="divider-add-row">
+          <a class="divider-add" data-action="addDivider" title="{{localize 'LASTARC.AddDividerTooltip'}}"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddDivider"}}</a>
+        </div>
+
+        {{#each dividerGroups as |group|}}
+        <hr class="divider-group-rule">
+        <div class="divider-group-header">
+          <h4 class="divider-group-label">{{group.label}}</h4>
+          <a class="divider-rename" data-action="renameDivider" data-divider-id="{{group.id}}" data-divider-label="{{group.label}}" title="{{localize 'LASTARC.RenameDividerTooltip'}}"><i class="fa-solid fa-pencil"></i></a>
+          <a class="divider-delete" data-action="deleteDivider" data-divider-id="{{group.id}}" title="{{localize 'LASTARC.DeleteDividerTooltip'}}"><i class="fa-solid fa-xmark"></i></a>
+        </div>
+        {{> lastArcCurrencyRow currency=group.currency locationId=group.id}}
+        {{#if group.bags.length}}
+        <ol class="item-list">
+          {{#each group.bags as |item|}}
+          {{> lastArcBagRow item=item}}
+          {{/each}}
+        </ol>
+        {{/if}}
+        {{#if group.items.length}}
+        <ol class="item-list">
+          {{#each group.items as |entry|}}
+          <li class="item physical-item" draggable="true" data-item-id="{{entry.item.id}}">
+            <img src="{{entry.item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{entry.item.name}}</span>
+            <span class="item-detail">{{entry.typeLabel}} · x{{entry.item.system.quantity}}</span>
+            {{#if ../../containerOptions.length}}{{> lastArcContainerSelect item=entry.item bags=../../containerOptions}}{{/if}}
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+        {{/if}}
+        {{#unless group.bags.length}}
+          {{#unless group.items.length}}
+          <p class="bag-empty-hint">{{localize "LASTARC.DividerEmpty"}}</p>
+          {{/unless}}
+        {{/unless}}
+        {{/each}}
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "magick")}}
+    <div class="tab-panel">
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Spells"}}</h3>
+          <a data-action="itemCreate" data-type="spell"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each spells as |item|}}
+          <li class="item" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="high-arcana-toggles">
+              {{#each ../highArcanaOptions as |h|}}
+              {{#if (lookup item.system.highArcanaAvailable h.key)}}
+              <label class="ha-toggle" title="{{h.label}}">
+                <span class="ha-abbr">{{h.abbr}}</span>
+                <input type="checkbox" data-action="itemToggleHighArcana" data-key="{{h.key}}"
+                       {{#if (lookup item.system.highArcanaActive h.key)}}checked{{/if}}>
+              </label>
+              {{/if}}
+              {{/each}}
+            </span>
+            <span class="item-detail">{{item.system.school}} · {{spellCost item.system.manaCost item.system.highArcanaActive}} MP</span>
+            {{#unless (eq item.system.area.shape "none")}}
+            <a data-action="itemPlaceTemplate" title="{{localize 'LASTARC.PlaceTemplate'}}"><i class="fa-solid fa-bullseye"></i></a>
+            {{/unless}}
+            <a data-action="itemRollCast" title="{{localize 'LASTARC.Cast'}}"><i class="fa-solid fa-wand-sparkles"></i></a>
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "technicks")}}
+    <div class="tab-panel">
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Technicks"}}</h3>
+          <a data-action="itemCreate" data-type="technick"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each technicks as |item|}}
+          <li class="item" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            {{#if item.system.prerequisite}}
+            <span class="item-detail" title="{{localize 'LASTARC.Prerequisite'}}: {{item.system.prerequisite}}"><i class="fa-solid fa-list-check"></i> {{item.system.prerequisite}}</span>
+            {{/if}}
+            {{#if item.system.repeatable}}
+            <span class="item-detail" title="{{localize 'LASTARC.Repeatable'}}"><i class="fa-solid fa-repeat"></i></span>
+            {{/if}}
+            {{#if item.system.manaCost}}
+            <span class="item-detail">{{item.system.manaCost}} MP</span>
+            {{/if}}
+            <a data-action="itemRollUse" title="{{localize 'LASTARC.Use'}}"><i class="fa-solid fa-bolt"></i></a>
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "performances")}}
+    <div class="tab-panel">
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Performances"}}</h3>
+          <a data-action="itemCreate" data-type="performance"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        <ol class="item-list">
+          {{#each performances as |item|}}
+          <li class="item" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">{{lookup ../performMethodLabels item.system.method}}</span>
+            {{#unless (eq item.system.area.shape "none")}}
+            <a data-action="itemPlaceTemplate" title="{{localize 'LASTARC.PlaceTemplate'}}"><i class="fa-solid fa-bullseye"></i></a>
+            {{/unless}}
+            <a data-action="itemRollPerform" title="{{localize 'LASTARC.Perform'}}"><i class="fa-solid fa-music"></i></a>
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "loot")}}
+    <div class="tab-panel">
+      <p class="action-hint">{{localize "LASTARC.LootHint"}}</p>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.LootTable"}}</h3>
+          <a data-action="addRewardEntry" data-kind="loot"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddRewardEntry"}}</a>
+        </div>
+        <ol class="item-list reward-table">
+          {{#each system.loot as |entry index|}}
+          <li class="item reward-row">
+            <input type="text" name="system.loot.{{index}}.label" value="{{entry.label}}" placeholder="{{localize 'LASTARC.RewardLabelPlaceholder'}}">
+            <input type="number" class="narrow-input" name="system.loot.{{index}}.chance" value="{{entry.chance}}" min="0" max="100">
+            <span class="reward-chance-sign">%</span>
+            <a data-action="deleteRewardEntry" data-kind="loot" data-index="{{index}}" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{else}}
+          <p class="action-hint">{{localize "LASTARC.RewardTableEmpty"}}</p>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.StealTable"}}</h3>
+          <a data-action="addRewardEntry" data-kind="steal"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddRewardEntry"}}</a>
+        </div>
+        <ol class="item-list reward-table">
+          {{#each system.steal as |entry index|}}
+          <li class="item reward-row">
+            <input type="text" name="system.steal.{{index}}.label" value="{{entry.label}}" placeholder="{{localize 'LASTARC.RewardLabelPlaceholder'}}">
+            <input type="number" class="narrow-input" name="system.steal.{{index}}.chance" value="{{entry.chance}}" min="0" max="100">
+            <span class="reward-chance-sign">%</span>
+            <a data-action="deleteRewardEntry" data-kind="steal" data-index="{{index}}" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{else}}
+          <p class="action-hint">{{localize "LASTARC.RewardTableEmpty"}}</p>
+          {{/each}}
+        </ol>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "biography")}}
+    <div class="tab-panel">
+      <textarea name="system.details.biography" class="biography">{{system.details.biography}}</textarea>
+    </div>
+    {{/if}}
+
+  </section>
+
+</form>

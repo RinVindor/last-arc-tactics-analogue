@@ -1,6 +1,7 @@
 {
   "LASTARC": {
     "CharacterSheet": "Character Sheet",
+    "NpcSheet": "NPC Sheet",
     "ItemSheet": "Item Sheet",
 
     "AttributeStr": "Strength",
@@ -97,6 +98,26 @@
     "TabTechnicks": "Technicks",
     "TabBiography": "Bio",
     "TabActions": "Actions",
+    "TabLoot": "Loot",
+
+    "NpcName": "NPC Name",
+    "Ethos": "Ethos",
+    "ChallengeRating": "CR",
+    "XpReward": "XP Reward",
+    "ClassLevels": "Class Levels",
+    "ClassLevelsHint": "Flavour text only (e.g. \"Nonheroic 2 / Initiate 4\") — the Class and Level fields to its right are what actually drive HP/MP/Defences/skills below, same as a player character.",
+    "Languages": "Languages",
+    "Senses": "Senses",
+    "PassivePerception": "Passive Perception",
+    "Immunities": "Immunities",
+    "Resistances": "Resistances",
+    "Weaknesses": "Weaknesses",
+    "LootHint": "Rolled individually when this NPC is defeated — each entry's chance is independent, matching the book's own \"Wooden Breastplate (5%), Panacea (20%)...\" format.",
+    "LootTable": "Loot",
+    "StealTable": "Steal",
+    "AddRewardEntry": "Add Entry",
+    "RewardLabelPlaceholder": "Item or gold amount",
+    "RewardTableEmpty": "No entries yet.",
 
     "Level": "Level",
     "Experience": "XP",
@@ -312,7 +333,8 @@
 
   "TYPES": {
     "Actor": {
-      "character": "Character"
+      "character": "Character",
+      "npc": "NPC"
     },
     "Item": {
       "weapon": "Weapon",
