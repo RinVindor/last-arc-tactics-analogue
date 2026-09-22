@@ -26,6 +26,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       rollDefence: LastArcCharacterSheet.#onRollDefence,
       rollInitiative: LastArcCharacterSheet.#onRollInitiative,
       changeTab: LastArcCharacterSheet.#onChangeTab,
+      changeMainTab: LastArcCharacterSheet.#onChangeMainTab,
       itemCreate: LastArcCharacterSheet.#onItemCreate,
       itemEdit: LastArcCharacterSheet.#onItemEdit,
       itemDelete: LastArcCharacterSheet.#onItemDelete,
@@ -76,8 +77,22 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     sheet: { template: "systems/last-arc-tactics-analogue/templates/actor/character-sheet.hbs", scrollable: [".sheet-body"] }
   };
 
+  /**
+   * Item types of which an actor may only ever carry one at a time —
+   * dropping a new one replaces whichever one is already there, rather
+   * than stacking or being treated as a normal reorder/create. See
+   * #dropSingletonItem. Trait ("language"/"sense"/etc.) is deliberately
+   * NOT here, and neither is Class/Advanced Class — the system expects
+   * multiclassing, so any number of those may be dropped on (each
+   * leveled independently on the Classes sub-tab — see item-class.mjs).
+   */
+  static SINGLETON_TYPES = ["race", "size", "ethos"];
+
   /** The currently active primary tab. */
   tab = "main";
+
+  /** The Main tab's own sub-tab — "core" (Traits/Attributes/Defences/etc.) or "classes". */
+  mainTab = "core";
 
   /** The Inventory tab's currently active top-level location — "" is Personal, OFF_PERSON_DIVIDER_ID is Off Person. */
   inventoryDivider = "";
@@ -155,6 +170,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.actor = this.actor;
     context.system = system;
     context.tab = this.tab;
+    context.mainTab = this.mainTab;
     context.isGM = game.user.isGM;
 
     // Currency (GM-configurable — see helpers/currencies.mjs and
@@ -211,16 +227,41 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       total: system.weaponSkills[key].total
     }));
 
-    // Class / Race / Size choice lists
-    context.classOptions = Object.entries(LAST_ARC.classes).map(([key, c]) => ({
-      key, label: game.i18n.localize(c.label)
-    }));
-    context.raceOptions = Object.entries(LAST_ARC.races).map(([key, r]) => ({
-      key, label: game.i18n.localize(r.label)
-    }));
-    context.sizeOptions = Object.entries(LAST_ARC.sizes).map(([key, label]) => ({
-      key, label: game.i18n.localize(label)
-    }));
+    // Race / Size / Ethos — singleton dropped Items rather than dropdowns
+    // (see item-race.mjs/item-size.mjs/item-ethos.mjs and
+    // #dropSingletonItem below). At most one of each ever lives on this
+    // actor, so these are null or a single Item, not arrays.
+    // Language/Sense/Immunity/Resistance/Weakness are the shared "trait"
+    // type instead, filtered by system.category — any number of each can
+    // be dropped on.
+    context.raceItem = this.actor.items.find(i => i.type === "race") ?? null;
+    context.sizeItem = this.actor.items.find(i => i.type === "size") ?? null;
+    context.ethosItem = this.actor.items.find(i => i.type === "ethos") ?? null;
+
+    const traitsByCategory = category => this.actor.items.filter(i => i.type === "trait" && i.system.category === category);
+    context.languageTraits = traitsByCategory("language");
+    context.senseTraits = traitsByCategory("sense");
+    context.immunityTraits = traitsByCategory("immunity");
+    context.resistanceTraits = traitsByCategory("resistance");
+    context.weaknessTraits = traitsByCategory("weakness");
+
+    // Classes sub-tab: Class and Advanced Class are NOT singletons — the
+    // system expects multiclassing, so this actor may carry any number
+    // of each, one entry per class taken (each leveled independently via
+    // its own system.level — see item-class.mjs and LastArcActor#
+    // _prepareCharacterData, which sums these into total character level).
+    context.classItems = this.actor.items.filter(i => i.type === "class" || i.type === "advancedClass");
+    context.itemTypeLabels = {
+      class: game.i18n.localize("TYPES.Item.class"),
+      advancedClass: game.i18n.localize("TYPES.Item.advancedClass")
+    };
+
+    // Talents (Chapter 3/12) — picked from any class's Talent Trees,
+    // dropped directly onto the character same as a Technick; not tied
+    // to a specific Class item, so just a flat list here (see
+    // item-talent.mjs and the Classes sub-tab's own Talents section).
+    context.talentItems = this.actor.items.filter(i => i.type === "talent");
+
     context.highArcanaOptions = Object.entries(LAST_ARC.highArcana).map(([key, h]) => ({
       key, abbr: h.abbr, label: game.i18n.localize(h.label)
     }));
@@ -367,6 +408,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    *   any Bag, for the blank option) — Chapter 10's container system,
    *   via LastArcItem#setContainer, which also enforces the bag's own
    *   Bulk capacity.
+   * - .class-level-input: persists a class-type item's own `level` field
+   *   from the Classes sub-tab's row (not part of the actor-level form —
+   *   it belongs to the embedded Class/Advanced Class item, same reason
+   *   as the two selects above).
    *
    * (Moving an item to Personal/Off Person/a sub-grouping used to have
    * its own .divider-select dropdown here too, alongside drag-and-drop —
@@ -392,6 +437,14 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       select.addEventListener("change", () => {
         const itemId = select.dataset.itemId;
         this.actor.items.get(itemId)?.setContainer(select.value || null);
+      });
+    }
+
+    for (const input of this.element.querySelectorAll(".class-level-input")) {
+      input.addEventListener("change", () => {
+        const itemId = input.dataset.itemId;
+        const level = Math.max(1, Math.round(Number(input.value)) || 1);
+        this.actor.items.get(itemId)?.update({ "system.level": level });
       });
     }
 
@@ -442,6 +495,15 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    * @override
    */
   async _onDropItem(event, item) {
+    // Race/Class/Advanced Class/Size/Ethos are singletons — at most one of
+    // each may ever sit on an actor at a time (Language/Sense/Immunity/
+    // Resistance/Weakness are the "trait" type instead, and stack freely,
+    // so they're excluded here and just fall through to the default
+    // create/reorder/trade handling below like any other Item).
+    if (LastArcCharacterSheet.SINGLETON_TYPES.includes(item.type)) {
+      return this.#dropSingletonItem(item);
+    }
+
     const wasAlreadyOurs = item.actor?.id === this.actor.id;
     const onInventoryTab = this.tab === "inventory";
 
@@ -518,6 +580,37 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   }
 
   /**
+   * Drop-replace handling for the singleton item types (Race/Class/
+   * Advanced Class/Size/Ethos — see SINGLETON_TYPES): deletes whichever
+   * item of that same type is already on this actor (if any, and if it
+   * isn't the dropped item itself), then either leaves the dropped item
+   * in place (already this actor's own, nothing to replace) or creates a
+   * fresh embedded copy (dropped from elsewhere — a compendium, another
+   * actor, the Items sidebar). Cross-actor drops are NOT offered the
+   * trade-confirmation dialog #receiveItem gives ordinary items — a
+   * Race/Class/etc. item is just flavour/config data, not a possession
+   * worth guarding against an accidental drag.
+   * @param {Item} item  The dropped Item document.
+   * @returns {Promise<Item|null>}
+   */
+  async #dropSingletonItem(item) {
+    const type = item.type;
+    const wasAlreadyOurs = item.actor?.id === this.actor.id;
+
+    const existing = this.actor.items.filter(i => i.type === type && i.id !== item.id);
+    if (existing.length) {
+      await this.actor.deleteEmbeddedDocuments("Item", existing.map(i => i.id));
+    }
+
+    if (wasAlreadyOurs) return item;
+
+    const itemData = item.toObject();
+    delete itemData._id;
+    const [created] = await this.actor.createEmbeddedDocuments("Item", [itemData]);
+    return created ?? null;
+  }
+
+  /**
    * WORKAROUND: this Foundry build was observed to pass a stale,
    * already-detached `form` reference into `_processSubmitData` after a
    * submitOnChange-triggered re-render, causing edits to silently fail to
@@ -544,6 +637,11 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   static #onChangeTab(event, target) {
     this.tab = target.dataset.tab;
+    this.render();
+  }
+
+  static #onChangeMainTab(event, target) {
+    this.mainTab = target.dataset.mainTab;
     this.render();
   }
 

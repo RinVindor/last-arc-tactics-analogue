@@ -3,6 +3,21 @@ import { rollLastArcCheck } from "../dice.mjs";
 import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "./item.mjs";
 import { CURRENCY_PERSONAL_KEY, getCoinBulkRate } from "../helpers/currencies.mjs";
 
+// Fallback used by LastArcActor#_prepareCharacterData when no "class"/
+// "advancedClass" Item is embedded on the actor yet — the old Warrior
+// entry from LAST_ARC.classes (config.mjs no longer feeds this at
+// runtime; that table is now only seed data for a "create the standard
+// classes" macro). Treated as a single implicit level-1 class so HP/MP
+// don't collapse to (near) zero on a freshly created sheet or one not
+// yet migrated.
+const DEFAULT_CLASS = {
+  level: 1,
+  hitDie: { start: 30, perLevel: 6 },
+  manaDie: { start: 6, perLevel: 2 },
+  initiativeDie: "d10",
+  defenceBonus: { reflex: 0, fortitude: 2, will: 1 }
+};
+
 /**
  * Extend the base Actor document to implement Last Arc: Tactics Analogue
  * derived-data calculations and dice-rolling behaviour.
@@ -24,14 +39,86 @@ export default class LastArcActor extends Actor {
 
   _prepareCharacterData() {
     const system = this.system;
-    const classKey = system.details.class;
-    const classData = LAST_ARC.classes[classKey] ?? LAST_ARC.classes.warrior;
-    const level = system.details.level;
 
-    // ----- Attribute modifiers: floor((score - 10) / 2) -----
+    // ----- Race/Size/Ethos: each a singleton Item (see item-race.mjs/
+    // item-size.mjs/item-ethos.mjs and LastArcCharacterSheet#_onDropItem),
+    // rather than a fixed LAST_ARC.races/sizes dropdown. system.details.
+    // race/size/ethos are overwritten here from whichever item is
+    // currently embedded — see the comment on actor-character.mjs's own
+    // schema.details for why those fields still exist at all.
+    //
+    // Class/Advanced Class are NOT singletons — multiclassing means any
+    // number of each can be embedded, each leveled independently via its
+    // own `level` field (see item-class.mjs and the Classes tab). Total
+    // character level is the sum of every class-type item's own level;
+    // system.details.class is a display-only "Warrior 3 / Sorcerer 2"
+    // join of all of them. DEFAULT_CLASS is a single implicit level-1
+    // class, used only when nothing's been dropped yet.
+    const raceItem = this.items.find(i => i.type === "race") ?? null;
+    const classItems = this.items.filter(i => i.type === "class" || i.type === "advancedClass");
+    const sizeItem = this.items.find(i => i.type === "size") ?? null;
+    const ethosItem = this.items.find(i => i.type === "ethos") ?? null;
+
+    system.details.race = raceItem?.name ?? "";
+    system.details.ethos = ethosItem?.name ?? "";
+    if (sizeItem) system.details.size = sizeItem.system.sizeKey;
+
+    // Each class-type item's own referenced Class Features (item-class-
+    // feature.mjs) already resolved as a live array on i.system.features
+    // (see LastArcItem#prepareDerivedData) — fold in the bonus fields of
+    // whichever ones this item's OWN level has reached, so "levels
+    // bestow certain things" actually applies automatically for features
+    // that grant a flat numeric benefit. A feature above the class's
+    // current level, or one that only grants a choice (bonus fields left
+    // at 0), simply contributes nothing yet.
+    const classEntries = classItems.length
+      ? classItems.map(i => {
+        const unlocked = (i.system.features ?? []).filter(f => (f.system.level ?? 1) <= (i.system.level ?? 1));
+        const featureDefenceBonus = {};
+        for (const key of Object.keys(LAST_ARC.defences)) {
+          featureDefenceBonus[key] = unlocked.reduce((sum, f) => sum + (f.system.defenceBonus?.[key] ?? 0), 0);
+        }
+        return {
+          name: i.name,
+          ...i.system,
+          featureHpBonus: unlocked.reduce((sum, f) => sum + (f.system.hpBonus ?? 0), 0),
+          featureMpBonus: unlocked.reduce((sum, f) => sum + (f.system.mpBonus ?? 0), 0),
+          featureTrainedSkillsBonus: unlocked.reduce((sum, f) => sum + (f.system.trainedSkillsBonus ?? 0), 0),
+          featureDefenceBonus
+        };
+      })
+      : [DEFAULT_CLASS];
+
+    system.details.class = classItems.length
+      ? classItems.map(i => `${i.name} ${i.system.level}`).join(" / ")
+      : "";
+
+    const level = classEntries.reduce((sum, c) => sum + (c.level ?? 1), 0) || 1;
+    // Initiative die comes from whichever class-type item is currently
+    // the character's highest-level one (first found wins a tie) — the
+    // class they've most invested in is the one shaping their reflexes.
+    const primaryClass = classEntries.reduce((best, c) => (c.level ?? 1) > (best.level ?? 1) ? c : best, classEntries[0]);
+    system.details.level = level;
+
+    // ----- Attributes: `.value` is the player-entered BASE score;
+    // `.racial` is this actor's single Race item's contribution (its
+    // fixed adjustments, plus its freeAdjustment if this is the
+    // attribute that free point was assigned to); `.total` is the sum,
+    // clamped to the Race item's cap for that attribute if it set one;
+    // `.mod` — used by every Defence/skill/HP/MP calc below — is floor
+    // ((total - 10) / 2), i.e. computed from the RACIAL-ADJUSTED score,
+    // not the raw base value. -----
     for (const key of Object.keys(LAST_ARC.attributes)) {
       const attr = system.attributes[key];
-      attr.mod = Math.floor((attr.value - 10) / 2);
+      const raceSystem = raceItem?.system;
+      let racial = raceSystem?.adjustments?.[key] ?? 0;
+      if (raceSystem?.freeAdjustmentAttribute === key) racial += raceSystem.freeAdjustment ?? 0;
+      let total = attr.value + racial;
+      const cap = raceSystem?.caps?.[key];
+      if (typeof cap === "number") total = Math.min(total, cap);
+      attr.racial = racial;
+      attr.total = total;
+      attr.mod = Math.floor((total - 10) / 2);
     }
 
     // ----- Class Defence bonus (half-level rounded down, per Chapter 3) -----
@@ -63,7 +150,11 @@ export default class LastArcActor extends Actor {
       const target = system.defences[key];
       let attrMod = system.attributes[def.attribute].mod;
       if (key === "reflex" && maxAgiBonusCap !== null) attrMod = Math.min(attrMod, maxAgiBonusCap);
-      const classBonus = classData.defenceBonus?.[key] ?? 0;
+      // Every class-type item's own Defence bonus stacks flatly — a
+      // multiclassed character adds each class's (and each Advanced
+      // Class's) bonus together, same as HP/MP below. Any unlocked Class
+      // Feature's own defenceBonus (see above) stacks in the same way.
+      const classBonus = classEntries.reduce((sum, c) => sum + (c.defenceBonus?.[key] ?? 0) + (c.featureDefenceBonus?.[key] ?? 0), 0);
       target.attribute = def.attribute;
       target.classBonus = classBonus;
       target.total = 10 + level + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty;
@@ -79,17 +170,24 @@ export default class LastArcActor extends Actor {
     }
     system.damageReduction.total = Math.max(0, armorDR + (system.damageReduction.misc ?? 0));
 
-    // ----- Hit Points -----
+    // ----- Hit Points: each class-type item contributes its own hit
+    // die's start value once, plus its per-level increment for every
+    // level beyond its own first, same as a standard d20 multiclass
+    // table — summed across every class the character has taken. -----
     const vitMod = system.attributes.vit.mod;
-    const hpMax = classData.hitDie.start + vitMod + (classData.hitDie.perLevel + vitMod) * (level - 1)
-      + (system.resources.hp.miscMax ?? 0);
+    const hpMax = classEntries.reduce((sum, c) => {
+      const lvl = c.level ?? 1;
+      return sum + c.hitDie.start + vitMod + (c.hitDie.perLevel + vitMod) * (lvl - 1) + (c.featureHpBonus ?? 0);
+    }, 0) + (system.resources.hp.miscMax ?? 0);
     system.resources.hp.max = Math.max(1, hpMax);
     system.resources.hp.value = Math.clamp(system.resources.hp.value, 0, system.resources.hp.max);
 
-    // ----- Mana Points -----
+    // ----- Mana Points (same per-class-item summation as HP above) -----
     const mndMod = system.attributes.mnd.mod;
-    const mpMax = classData.manaDie.start + mndMod + (classData.manaDie.perLevel + mndMod) * (level - 1)
-      + (system.resources.mp.miscMax ?? 0);
+    const mpMax = classEntries.reduce((sum, c) => {
+      const lvl = c.level ?? 1;
+      return sum + c.manaDie.start + mndMod + (c.manaDie.perLevel + mndMod) * (lvl - 1) + (c.featureMpBonus ?? 0);
+    }, 0) + (system.resources.mp.miscMax ?? 0);
     system.resources.mp.max = Math.max(0, mpMax);
     system.resources.mp.value = Math.clamp(system.resources.mp.value, 0, system.resources.mp.max);
 
@@ -146,7 +244,7 @@ export default class LastArcActor extends Actor {
     const { coinsPerBulk, bulkPerCoins } = getCoinBulkRate();
     totalBulk += (coinCount / coinsPerBulk) * bulkPerCoins;
 
-    const strScore = system.attributes.str.value;
+    const strScore = system.attributes.str.total;
     system.bulkCarried = {
       total: Math.round(totalBulk * 100) / 100,
       max: 5 + strScore,
@@ -176,7 +274,7 @@ export default class LastArcActor extends Actor {
     }
 
     // ----- Initiative & damage bonus -----
-    system.initiative.die = classData.initiativeDie;
+    system.initiative.die = primaryClass.initiativeDie;
     system.initiative.total = (system.initiative.misc ?? 0);
     system.damageBonus = system.levelBonus + (system.damageBonusMisc ?? 0);
 
@@ -650,30 +748,5 @@ export default class LastArcActor extends Actor {
     }
     const dividers = this.system.dividers.filter(d => d.id !== id);
     await this.update({ "system.dividers": dividers });
-  }
-
-  /* -------------------------------------------- */
-  /*  NPC Loot / Steal tables (Chapter 15)         */
-  /* -------------------------------------------- */
-
-  /**
-   * Add a blank reward-table row (Loot or Steal, the two %-chance
-   * post-defeat tables in an NPC's Items block).
-   * @param {"loot"|"steal"} kind
-   */
-  async addRewardEntry(kind) {
-    const list = (this.system[kind] ?? []).map(e => ({ ...e }));
-    list.push({ label: "", chance: kind === "steal" ? 50 : 100 });
-    await this.update({ [`system.${kind}`]: list });
-  }
-
-  /**
-   * Remove a reward-table row by index.
-   * @param {"loot"|"steal"} kind
-   * @param {number} index
-   */
-  async deleteRewardEntry(kind, index) {
-    const list = (this.system[kind] ?? []).filter((_, i) => i !== index);
-    await this.update({ [`system.${kind}`]: list });
   }
 }

@@ -8,18 +8,18 @@ import LastArcCharacterSheet from "./actor-sheet.mjs";
  *
  * This subclasses LastArcCharacterSheet rather than duplicating it:
  * every action handler (rollAttribute, rollSkill, itemRollAttack, drag-
- * drop, the Divider system, Second Wind, the Break Gauge track, etc.) is
- * a plain function reference on LastArcCharacterSheet's own
+ * drop, the Divider system, Second Wind, the Break Gauge track, the
+ * Race/Class/Advanced Class/Size/Ethos/Trait singleton-drop handling,
+ * etc.) is a plain function reference on LastArcCharacterSheet's own
  * DEFAULT_OPTIONS.actions object — none of it depends on being called
  * through that exact class, since every handler body only ever touches
  * `this.actor`/`this.element`/`this.tab`, all of which resolve the same
- * way on an NPC-sheet instance. Only three things actually need to
- * differ for the NPC statblock format: the template (a different header
- * — Ethos/CR/XP Reward/Languages/Senses/Immunities/Resistances/
- * Weaknesses instead of a levelling PC's Race/Class/Level/XP — plus a
- * new Loot/Steal tab), the CSS class used to find the live `<form>` in
- * _processSubmitData's workaround (see that method's own comment on the
- * parent class), and the two new Loot/Steal row actions below.
+ * way on an NPC-sheet instance. Only two things actually need to differ
+ * for the NPC statblock format: the template (a different header — CR/XP
+ * Reward/Class Levels flavour text instead of a levelling PC's XP total,
+ * plus no Loot/Steal tab — Inventory already covers that) and the CSS
+ * class used to find the live `<form>` in _processSubmitData's
+ * workaround (see that method's own comment on the parent class).
  */
 export default class LastArcNpcSheet extends LastArcCharacterSheet {
 
@@ -27,11 +27,7 @@ export default class LastArcNpcSheet extends LastArcCharacterSheet {
   static DEFAULT_OPTIONS = foundry.utils.mergeObject(
     LastArcCharacterSheet.DEFAULT_OPTIONS,
     {
-      classes: ["last-arc", "sheet", "actor", "npc"],
-      actions: {
-        addRewardEntry: LastArcNpcSheet.#onAddRewardEntry,
-        deleteRewardEntry: LastArcNpcSheet.#onDeleteRewardEntry
-      }
+      classes: ["last-arc", "sheet", "actor", "npc"]
     },
     { inplace: false }
   );
@@ -62,17 +58,5 @@ export default class LastArcNpcSheet extends LastArcCharacterSheet {
       ui.notifications?.error(`Last Arc: failed to save NPC changes — ${err.message}`);
       throw err;
     }
-  }
-
-  /* -------------------------------------------- */
-  /*  Actions                                      */
-  /* -------------------------------------------- */
-
-  static #onAddRewardEntry(event, target) {
-    this.actor.addRewardEntry(target.dataset.kind);
-  }
-
-  static #onDeleteRewardEntry(event, target) {
-    this.actor.deleteRewardEntry(target.dataset.kind, Number(target.dataset.index));
   }
 }

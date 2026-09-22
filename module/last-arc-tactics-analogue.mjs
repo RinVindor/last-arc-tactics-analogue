@@ -15,6 +15,13 @@ import LastArcAccessoryData from "./data/item-accessory.mjs";
 import LastArcProstheticData from "./data/item-prosthetic.mjs";
 import LastArcAmmunitionData from "./data/item-ammunition.mjs";
 import LastArcBagData from "./data/item-bag.mjs";
+import LastArcRaceData from "./data/item-race.mjs";
+import LastArcClassData from "./data/item-class.mjs";
+import LastArcClassFeatureData from "./data/item-class-feature.mjs";
+import LastArcTalentData from "./data/item-talent.mjs";
+import LastArcSizeData from "./data/item-size.mjs";
+import LastArcEthosData from "./data/item-ethos.mjs";
+import LastArcTraitData from "./data/item-trait.mjs";
 
 import LastArcActor from "./documents/actor.mjs";
 import LastArcItem from "./documents/item.mjs";
@@ -113,7 +120,8 @@ Hooks.once("init", async () => {
   await foundry.applications.handlebars.loadTemplates({
     lastArcContainerSelect: "systems/last-arc-tactics-analogue/templates/partials/item-container-select.hbs",
     lastArcBagRow: "systems/last-arc-tactics-analogue/templates/partials/item-bag-row.hbs",
-    lastArcCurrencyRow: "systems/last-arc-tactics-analogue/templates/partials/currency-row.hbs"
+    lastArcCurrencyRow: "systems/last-arc-tactics-analogue/templates/partials/currency-row.hbs",
+    lastArcTraitsPanel: "systems/last-arc-tactics-analogue/templates/partials/traits-panel.hbs"
   });
 
   game.lastArc = { config: LAST_ARC };
@@ -139,6 +147,15 @@ Hooks.once("init", async () => {
   CONFIG.Item.dataModels.prosthetic = LastArcProstheticData;
   CONFIG.Item.dataModels.ammunition = LastArcAmmunitionData;
   CONFIG.Item.dataModels.bag = LastArcBagData;
+  CONFIG.Item.dataModels.race = LastArcRaceData;
+  // "class" and "advancedClass" share one data model — see item-class.mjs.
+  CONFIG.Item.dataModels.class = LastArcClassData;
+  CONFIG.Item.dataModels.advancedClass = LastArcClassData;
+  CONFIG.Item.dataModels.classFeature = LastArcClassFeatureData;
+  CONFIG.Item.dataModels.talent = LastArcTalentData;
+  CONFIG.Item.dataModels.size = LastArcSizeData;
+  CONFIG.Item.dataModels.ethos = LastArcEthosData;
+  CONFIG.Item.dataModels.trait = LastArcTraitData;
 
   // ----- Sheets -----
   const DocumentSheetConfig = foundry.applications.apps.DocumentSheetConfig;
@@ -157,7 +174,7 @@ Hooks.once("init", async () => {
 
   DocumentSheetConfig.unregisterSheet(foundry.documents.Item, "core", foundry.appv1.sheets.ItemSheet);
   DocumentSheetConfig.registerSheet(foundry.documents.Item, game.system.id, LastArcItemSheet, {
-    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag"],
+    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait"],
     makeDefault: true,
     label: "LASTARC.ItemSheet"
   });
@@ -165,6 +182,7 @@ Hooks.once("init", async () => {
   // ----- Handlebars helpers -----
   Handlebars.registerHelper("eq", (a, b) => a === b);
   Handlebars.registerHelper("gt", (a, b) => Number(a) > Number(b));
+  Handlebars.registerHelper("or", (a, b) => !!(a || b));
   Handlebars.registerHelper("signed", value => {
     const num = Number(value) || 0;
     return num >= 0 ? `+${num}` : `${num}`;

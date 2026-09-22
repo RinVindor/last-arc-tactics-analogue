@@ -121,8 +121,7 @@ LAST_ARC.classes = {
     manaDie: { start: 6, perLevel: 2 },
     initiativeDie: "d6",
     defenceBonus: { reflex: 2, fortitude: 0, will: 1 },
-    trainedSkills: 6,
-    favoured: ["chr", "int"]
+    trainedSkills: 6
   },
   initiate: {
     label: "LASTARC.ClassInitiate",
@@ -130,8 +129,7 @@ LAST_ARC.classes = {
     manaDie: { start: 12, perLevel: 3 },
     initiativeDie: "d12",
     defenceBonus: { reflex: 0, fortitude: 1, will: 2 },
-    trainedSkills: 4,
-    favoured: ["mnd", "int"]
+    trainedSkills: 4
   },
   mage: {
     label: "LASTARC.ClassMage",
@@ -139,8 +137,7 @@ LAST_ARC.classes = {
     manaDie: { start: 12, perLevel: 3 },
     initiativeDie: "d12",
     defenceBonus: { reflex: 1, fortitude: 0, will: 2 },
-    trainedSkills: 4,
-    favoured: ["mnd", "int"]
+    trainedSkills: 4
   },
   ranger: {
     label: "LASTARC.ClassRanger",
@@ -148,8 +145,7 @@ LAST_ARC.classes = {
     manaDie: { start: 6, perLevel: 2 },
     initiativeDie: "d8",
     defenceBonus: { reflex: 1, fortitude: 2, will: 0 },
-    trainedSkills: 6,
-    favoured: ["agi", "str"]
+    trainedSkills: 6
   },
   rogue: {
     label: "LASTARC.ClassRogue",
@@ -157,8 +153,7 @@ LAST_ARC.classes = {
     manaDie: { start: 6, perLevel: 2 },
     initiativeDie: "d4",
     defenceBonus: { reflex: 2, fortitude: 1, will: 0 },
-    trainedSkills: 8,
-    favoured: ["agi", "chr"]
+    trainedSkills: 8
   },
   warrior: {
     label: "LASTARC.ClassWarrior",
@@ -166,8 +161,7 @@ LAST_ARC.classes = {
     manaDie: { start: 6, perLevel: 2 },
     initiativeDie: "d10",
     defenceBonus: { reflex: 0, fortitude: 2, will: 1 },
-    trainedSkills: 6,
-    favoured: ["str", "vit"]
+    trainedSkills: 6
   }
 };
 

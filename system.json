@@ -44,7 +44,15 @@
       "accessory": {},
       "prosthetic": {},
       "ammunition": {},
-      "bag": {}
+      "bag": {},
+      "race": {},
+      "class": {},
+      "advancedClass": {},
+      "classFeature": {},
+      "talent": {},
+      "size": {},
+      "ethos": {},
+      "trait": {}
     }
   },
   "grid": {

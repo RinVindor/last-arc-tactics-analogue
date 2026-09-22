@@ -62,6 +62,47 @@ export default class LastArcItem extends Item {
       this.system.remainingCapacity = Math.max(0, (this.system.capacity ?? 0) - this.system.usedCapacity);
     }
 
+    // ----- Class Features (Chapter 3/12) — resolve every "classFeature"
+    // Item this Class/Advanced Class item references (system.featureUuids)
+    // into a live array, same "always current, not copied" technique as
+    // the Material socket below: editing a Class Feature once updates
+    // every Class item (and every character) referencing it immediately.
+    // A reference that no longer resolves (its source item was deleted)
+    // is silently dropped rather than erroring. See item-class.mjs,
+    // item-class-feature.mjs, and #addFeature/#removeFeature below. -----
+    if (this.type === "class" || this.type === "advancedClass") {
+      const uuids = Array.isArray(this.system.featureUuids) ? this.system.featureUuids : [];
+      const resolved = [];
+      for (const uuid of uuids) {
+        try {
+          const feature = fromUuidSync(uuid);
+          if (feature?.type === "classFeature") resolved.push(feature);
+        } catch (err) {
+          // stale/unresolvable reference — drop it
+        }
+      }
+      resolved.sort((a, b) => (a.system.level - b.system.level) || a.name.localeCompare(b.name));
+      this.system.features = resolved;
+    }
+
+    // ----- Class Feature's own "Grants" (a fixed, no-choice bundle of
+    // other Items, e.g. a Warrior's Starting Technicks) — resolved live
+    // the same way, for display on this Class Feature's own sheet and
+    // for #grantFeatureItems (below) to actually import when clicked. -----
+    if (this.type === "classFeature") {
+      const grantUuids = Array.isArray(this.system.grantItemUuids) ? this.system.grantItemUuids : [];
+      const resolvedGrants = [];
+      for (const uuid of grantUuids) {
+        try {
+          const granted = fromUuidSync(uuid);
+          if (granted) resolvedGrants.push(granted);
+        } catch (err) {
+          // stale/unresolvable reference — drop it
+        }
+      }
+      this.system.grantItems = resolvedGrants;
+    }
+
     if (!EQUIPMENT_TYPES.includes(this.type)) return;
 
     const system = this.system;
@@ -226,6 +267,109 @@ export default class LastArcItem extends Item {
   async setMaterial(uuid) {
     if (!EQUIPMENT_TYPES.includes(this.type)) return;
     await this.update({ "system.materialUuid": uuid ?? "" });
+  }
+
+  /**
+   * Reference a "classFeature" Item on this Class/Advanced Class item —
+   * dropped from its own General tab's Features zone (item-sheet.mjs's
+   * #onDropFeature). Stores a live UUID reference; a feature already
+   * referenced isn't added twice.
+   * @param {string} uuid
+   */
+  async addFeature(uuid) {
+    if (!["class", "advancedClass"].includes(this.type)) return;
+    const list = Array.isArray(this.system.featureUuids) ? [...this.system.featureUuids] : [];
+    if (uuid && !list.includes(uuid)) list.push(uuid);
+    await this.update({ "system.featureUuids": list });
+  }
+
+  /**
+   * Remove a previously referenced Class Feature (see #addFeature).
+   * Only clears the reference on this Class item — never deletes the
+   * Class Feature Item itself, since it may be shared by other classes.
+   * @param {string} uuid
+   */
+  async removeFeature(uuid) {
+    if (!["class", "advancedClass"].includes(this.type)) return;
+    const list = (this.system.featureUuids ?? []).filter(u => u !== uuid);
+    await this.update({ "system.featureUuids": list });
+  }
+
+  /**
+   * Reference another Item on this Class Feature's own "Grants" list —
+   * dropped from its own sheet (item-sheet.mjs's #onDropGrantItem). See
+   * item-class-feature.mjs's header comment: this is for a fixed,
+   * no-choice grant (e.g. a Warrior's Starting Technicks), never for a
+   * choice-driven one (a Talent pick, a Bonus Technick pick).
+   * @param {string} uuid
+   */
+  async addGrantItem(uuid) {
+    if (this.type !== "classFeature") return;
+    const list = Array.isArray(this.system.grantItemUuids) ? [...this.system.grantItemUuids] : [];
+    if (uuid && !list.includes(uuid)) list.push(uuid);
+    await this.update({ "system.grantItemUuids": list });
+  }
+
+  /**
+   * Remove a previously referenced Grant (see #addGrantItem). Only
+   * clears the reference — never deletes the granted Item itself.
+   * @param {string} uuid
+   */
+  async removeGrantItem(uuid) {
+    if (this.type !== "classFeature") return;
+    const list = (this.system.grantItemUuids ?? []).filter(u => u !== uuid);
+    await this.update({ "system.grantItemUuids": list });
+  }
+
+  /**
+   * Actually grant a referenced Class Feature's fixed items to this
+   * Class/Advanced Class item's own actor — an explicit, player-clicked
+   * action (see item-class-feature.mjs's header comment for why this
+   * isn't automatic), skipping anything the actor already has a
+   * same-type, same-name copy of, so clicking again after picking up
+   * new levels (or just by mistake) can't duplicate what's already
+   * there. `this` is the CLASS item; `featureUuid` is one of its own
+   * referenced Class Features (system.features).
+   * @param {string} featureUuid
+   * @returns {Promise<{granted: number, skipped: number}|null>}
+   */
+  async grantFeatureItems(featureUuid) {
+    if (!["class", "advancedClass"].includes(this.type)) return null;
+    if (!this.actor) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.FeatureGrantNeedsActor"));
+      return null;
+    }
+
+    const feature = fromUuidSync(featureUuid);
+    if (!feature || feature.type !== "classFeature") return null;
+
+    const uuids = feature.system.grantItemUuids ?? [];
+    const toCreate = [];
+    let skipped = 0;
+    for (const uuid of uuids) {
+      let source;
+      try {
+        source = fromUuidSync(uuid);
+      } catch (err) {
+        source = null;
+      }
+      if (!source) continue;
+
+      const alreadyHave = this.actor.items.some(i => i.type === source.type && i.name === source.name);
+      if (alreadyHave) {
+        skipped++;
+        continue;
+      }
+      toCreate.push(source.toObject());
+    }
+
+    if (toCreate.length) await this.actor.createEmbeddedDocuments("Item", toCreate);
+
+    ui.notifications?.info(game.i18n.format("LASTARC.FeatureGranted", {
+      feature: feature.name, granted: toCreate.length, skipped
+    }));
+
+    return { granted: toCreate.length, skipped };
   }
 
   /**

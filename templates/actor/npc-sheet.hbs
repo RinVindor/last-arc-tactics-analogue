@@ -7,22 +7,6 @@
       <input class="charname" type="text" name="name" value="{{actor.name}}" placeholder="{{localize 'LASTARC.NpcName'}}">
 
       <div class="header-row">
-        <label>{{localize "LASTARC.Ethos"}}
-          <input type="text" name="system.npc.ethos" value="{{system.npc.ethos}}" placeholder="Pure Neutral">
-        </label>
-
-        <label>{{localize "LASTARC.Size"}}
-          <select name="system.details.size">
-            {{#each sizeOptions as |s|}}
-              <option value="{{s.key}}" {{#if (eq s.key ../system.details.size)}}selected{{/if}}>{{s.label}}</option>
-            {{/each}}
-          </select>
-        </label>
-
-        <label class="wide">{{localize "LASTARC.Race"}}
-          <input type="text" name="system.details.race" value="{{system.details.race}}" placeholder="Half-Elf">
-        </label>
-
         <label class="narrow">{{localize "LASTARC.ChallengeRating"}}
           <input type="text" name="system.npc.cr" value="{{system.npc.cr}}">
         </label>
@@ -30,49 +14,13 @@
         <label class="narrow">{{localize "LASTARC.XpReward"}}
           <input type="number" name="system.npc.xpReward" value="{{system.npc.xpReward}}" min="0">
         </label>
-      </div>
 
-      <div class="header-row">
         <label class="wide">{{localize "LASTARC.ClassLevels"}}
           <input type="text" name="system.npc.classLevels" value="{{system.npc.classLevels}}" placeholder="Nonheroic 2 / Initiate 4" title="{{localize 'LASTARC.ClassLevelsHint'}}">
         </label>
 
-        <label>{{localize "LASTARC.Class"}}
-          <select name="system.details.class" title="{{localize 'LASTARC.ClassLevelsHint'}}">
-            {{#each classOptions as |c|}}
-              <option value="{{c.key}}" {{#if (eq c.key ../system.details.class)}}selected{{/if}}>{{c.label}}</option>
-            {{/each}}
-          </select>
-        </label>
-
-        <label class="narrow">{{localize "LASTARC.Level"}}
-          <input type="number" name="system.details.level" value="{{system.details.level}}" min="1" max="20" title="{{localize 'LASTARC.ClassLevelsHint'}}">
-        </label>
-
-        <label class="wide">{{localize "LASTARC.Languages"}}
-          <input type="text" name="system.npc.languages" value="{{system.npc.languages}}" placeholder="Common, Elven, Sylvan">
-        </label>
-      </div>
-
-      <div class="header-row">
-        <label class="wide">{{localize "LASTARC.Senses"}}
-          <input type="text" name="system.npc.senses" value="{{system.npc.senses}}" placeholder="Low-light Vision">
-        </label>
-
         <label class="narrow">{{localize "LASTARC.PassivePerception"}}
           <input type="number" name="system.npc.passivePerception" value="{{system.npc.passivePerception}}">
-        </label>
-      </div>
-
-      <div class="header-row">
-        <label class="wide">{{localize "LASTARC.Immunities"}}
-          <input type="text" name="system.npc.immunities" value="{{system.npc.immunities}}">
-        </label>
-        <label class="wide">{{localize "LASTARC.Resistances"}}
-          <input type="text" name="system.npc.resistances" value="{{system.npc.resistances}}">
-        </label>
-        <label class="wide">{{localize "LASTARC.Weaknesses"}}
-          <input type="text" name="system.npc.weaknesses" value="{{system.npc.weaknesses}}">
         </label>
       </div>
 
@@ -117,7 +65,6 @@
     <a class="tab-link {{#if (eq tab "magick")}}active{{/if}}" data-action="changeTab" data-tab="magick">{{localize "LASTARC.TabMagick"}}</a>
     <a class="tab-link {{#if (eq tab "performances")}}active{{/if}}" data-action="changeTab" data-tab="performances">{{localize "LASTARC.TabPerformances"}}</a>
     <a class="tab-link {{#if (eq tab "technicks")}}active{{/if}}" data-action="changeTab" data-tab="technicks">{{localize "LASTARC.TabTechnicks"}}</a>
-    <a class="tab-link {{#if (eq tab "loot")}}active{{/if}}" data-action="changeTab" data-tab="loot">{{localize "LASTARC.TabLoot"}}</a>
     <a class="tab-link {{#if (eq tab "biography")}}active{{/if}}" data-action="changeTab" data-tab="biography">{{localize "LASTARC.TabBiography"}}</a>
   </nav>
 
@@ -125,6 +72,18 @@
 
     {{#if (eq tab "main")}}
     <div class="tab-panel">
+      <div class="divider-tabs">
+        <div class="divider-tab-wrap {{#if (eq mainTab "core")}}active{{/if}}" data-action="changeMainTab" data-main-tab="core">
+          <span class="divider-tab-label">{{localize "LASTARC.TabCore"}}</span>
+        </div>
+        <div class="divider-tab-wrap {{#if (eq mainTab "classes")}}active{{/if}}" data-action="changeMainTab" data-main-tab="classes">
+          <span class="divider-tab-label">{{localize "LASTARC.TabClasses"}}</span>
+        </div>
+      </div>
+
+      {{#if (eq mainTab "core")}}
+      {{> lastArcTraitsPanel raceItem=raceItem sizeItem=sizeItem ethosItem=ethosItem languageTraits=languageTraits senseTraits=senseTraits immunityTraits=immunityTraits resistanceTraits=resistanceTraits weaknessTraits=weaknessTraits}}
+
       <h3>{{localize "LASTARC.Attributes"}}</h3>
       <div class="attribute-grid">
         {{#each attributes as |a|}}
@@ -187,6 +146,52 @@
           {{/if}}
         </div>
       </div>
+      {{/if}}
+
+      {{#if (eq mainTab "classes")}}
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Classes"}}</h3>
+          <a data-action="itemCreate" data-type="class"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddClass"}}</a>
+          <a data-action="itemCreate" data-type="advancedClass"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddAdvancedClass"}}</a>
+        </div>
+        <p class="action-hint">{{localize "LASTARC.TotalLevel"}}: {{system.details.level}}</p>
+        <ol class="item-list">
+          {{#each classItems as |item|}}
+          <li class="item" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">{{lookup ../itemTypeLabels item.type}}</span>
+            <label class="class-level-field">{{localize "LASTARC.Level"}}
+              <input type="number" class="class-level-input narrow-input" data-item-id="{{item.id}}" value="{{item.system.level}}" min="1">
+            </label>
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{else}}
+          <p class="action-hint">{{localize "LASTARC.NoClassesYet"}}</p>
+          {{/each}}
+        </ol>
+      </div>
+
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.Talents"}}</h3>
+        </div>
+        <p class="action-hint">{{localize "LASTARC.TalentsHint"}}</p>
+        <ol class="item-list">
+          {{#each talentItems as |item|}}
+          <li class="item" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            <span class="item-detail">{{item.system.talentTree}}</span>
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{else}}
+          <p class="action-hint">{{localize "LASTARC.NoTalentsYet"}}</p>
+          {{/each}}
+        </ol>
+      </div>
+      {{/if}}
     </div>
     {{/if}}
 
@@ -734,50 +739,6 @@
             <a data-action="itemRollPerform" title="{{localize 'LASTARC.Perform'}}"><i class="fa-solid fa-music"></i></a>
             <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
           </li>
-          {{/each}}
-        </ol>
-      </div>
-    </div>
-    {{/if}}
-
-    {{#if (eq tab "loot")}}
-    <div class="tab-panel">
-      <p class="action-hint">{{localize "LASTARC.LootHint"}}</p>
-
-      <div class="item-section">
-        <div class="item-section-header">
-          <h3>{{localize "LASTARC.LootTable"}}</h3>
-          <a data-action="addRewardEntry" data-kind="loot"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddRewardEntry"}}</a>
-        </div>
-        <ol class="item-list reward-table">
-          {{#each system.loot as |entry index|}}
-          <li class="item reward-row">
-            <input type="text" name="system.loot.{{index}}.label" value="{{entry.label}}" placeholder="{{localize 'LASTARC.RewardLabelPlaceholder'}}">
-            <input type="number" class="narrow-input" name="system.loot.{{index}}.chance" value="{{entry.chance}}" min="0" max="100">
-            <span class="reward-chance-sign">%</span>
-            <a data-action="deleteRewardEntry" data-kind="loot" data-index="{{index}}" title="Delete"><i class="fa-solid fa-trash"></i></a>
-          </li>
-          {{else}}
-          <p class="action-hint">{{localize "LASTARC.RewardTableEmpty"}}</p>
-          {{/each}}
-        </ol>
-      </div>
-
-      <div class="item-section">
-        <div class="item-section-header">
-          <h3>{{localize "LASTARC.StealTable"}}</h3>
-          <a data-action="addRewardEntry" data-kind="steal"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddRewardEntry"}}</a>
-        </div>
-        <ol class="item-list reward-table">
-          {{#each system.steal as |entry index|}}
-          <li class="item reward-row">
-            <input type="text" name="system.steal.{{index}}.label" value="{{entry.label}}" placeholder="{{localize 'LASTARC.RewardLabelPlaceholder'}}">
-            <input type="number" class="narrow-input" name="system.steal.{{index}}.chance" value="{{entry.chance}}" min="0" max="100">
-            <span class="reward-chance-sign">%</span>
-            <a data-action="deleteRewardEntry" data-kind="steal" data-index="{{index}}" title="Delete"><i class="fa-solid fa-trash"></i></a>
-          </li>
-          {{else}}
-          <p class="action-hint">{{localize "LASTARC.RewardTableEmpty"}}</p>
           {{/each}}
         </ol>
       </div>

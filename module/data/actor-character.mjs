@@ -44,10 +44,28 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
     );
 
     // ----- Details -----
+    // race/class/size/ethos are no longer dropdowns backed by a fixed
+    // LAST_ARC table — they're now set by dropping a "race"/"class"/
+    // "size"/"ethos" Item onto the sheet (see item-race.mjs, item-
+    // class.mjs, item-size.mjs, item-ethos.mjs, and
+    // LastArcCharacterSheet#_onDropItem's singleton-replace handling).
+    // These four fields still exist here purely as the plain-text/enum
+    // record of whichever item is currently dropped — LastArcActor#
+    // _prepareCharacterData overwrites all four from the embedded
+    // singleton race/class/size/ethos item every time derived data is
+    // prepared, so whatever's stored here between sessions is never
+    // authoritative and no template edits them directly any more.
+    // race/class/ethos are free text since an Advanced Class or
+    // homebrew race/ethos name won't fit a fixed choices list;
+    // size stays a real LAST_ARC.sizes key because dice.mjs's grapple
+    // check and this actor's own Break Threshold math both still read
+    // system.details.size directly, and every value that can ever land
+    // there (LastArcSizeData#sizeKey) already comes from that same list.
     schema.details = new SchemaField({
       race: new StringField({ required: true, initial: "" }),
-      class: new StringField({ required: true, initial: "warrior", choices: Object.keys(LAST_ARC.classes) }),
+      class: new StringField({ required: true, initial: "" }),
       size: new StringField({ required: true, initial: "medium", choices: Object.keys(LAST_ARC.sizes) }),
+      ethos: new StringField({ required: true, initial: "" }),
       level: new NumberField({ required: true, integer: true, initial: 1, min: 1, max: 20 }),
       xp: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
       biography: new HTMLField({ required: false, initial: "" })

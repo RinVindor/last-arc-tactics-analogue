@@ -643,16 +643,6 @@
   cursor: pointer;
 }
 
-/* NPC sheet's Loot/Steal reward-table rows (label + %-chance) */
-.item-list.reward-table .reward-row input[type="text"] {
-  flex: 1;
-}
-
-.item-list.reward-table .reward-chance-sign {
-  font-size: 0.75rem;
-  color: #6b5c4a;
-}
-
 .ammo-widget {
   display: flex;
   align-items: center;
@@ -1151,4 +1141,186 @@
   font-size: 0.8rem;
   font-style: italic;
   color: #6b5c4a;
+}
+
+/* -------------------------------------------- */
+/*  Traits panel (Race/Class/Advanced Class/     */
+/*  Size/Ethos singleton slots + Language/Sense/ */
+/*  Immunity/Resistance/Weakness trait lists)    */
+/* -------------------------------------------- */
+
+.traits-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px;
+  background: var(--la-panel);
+  border: 1px solid var(--la-border);
+  border-radius: 4px;
+}
+
+.trait-slots,
+.trait-lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.trait-slot,
+.trait-list-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 140px;
+}
+
+.trait-slot-label {
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: var(--la-accent);
+  white-space: nowrap;
+}
+
+.trait-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.trait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  background: var(--la-panel-alt);
+  border: 1px solid var(--la-border);
+  border-radius: 12px;
+  font-size: 0.8rem;
+}
+
+.trait-chip-name {
+  cursor: pointer;
+}
+
+.trait-chip a {
+  color: var(--la-text-muted);
+  cursor: pointer;
+}
+
+.trait-chip a:hover {
+  color: var(--la-accent);
+}
+
+.trait-slot-hint {
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--la-text-muted);
+}
+
+/* Classes sub-tab row's inline Level field (Main > Classes) */
+.class-level-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: var(--la-text-muted);
+  white-space: nowrap;
+}
+
+.class-level-field .class-level-input {
+  width: 44px;
+}
+
+/* Class/Advanced Class item sheet's Features drop zone + referenced
+   Class Feature chip list (General tab) */
+.feature-slot {
+  border: 2px dashed var(--la-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.feature-slot-hint {
+  color: var(--la-text-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.feature-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.feature-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  background: var(--la-panel-alt);
+  border: 1px solid var(--la-border);
+  border-radius: 12px;
+  font-size: 0.8rem;
+}
+
+.feature-chip-icon {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 3px;
+}
+
+.feature-chip-level {
+  font-size: 0.7rem;
+  font-weight: bold;
+  color: var(--la-text-muted);
+  white-space: nowrap;
+}
+
+.feature-chip-name {
+  cursor: pointer;
+  font-weight: bold;
+  color: var(--la-accent);
+}
+
+.feature-chip a {
+  color: var(--la-text-muted);
+  cursor: pointer;
+}
+
+.feature-chip a:hover {
+  color: var(--la-accent);
+}
+
+/* A referenced Class Feature whose Level the Class item hasn't reached
+   yet — dimmed, and its Grant icon (if it has one) shown static/muted
+   rather than as a clickable button (see item-sheet.hbs). */
+.feature-chip-locked {
+  opacity: 0.55;
+}
+
+.feature-chip-grant-locked {
+  color: var(--la-text-muted);
+}
+
+/* Class Feature item sheet's own Grants drop zone (a fixed, no-choice
+   bundle of other items it hands over once unlocked) — same visual
+   language as the Features zone above. */
+.grant-slot {
+  border: 2px dashed var(--la-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
 }

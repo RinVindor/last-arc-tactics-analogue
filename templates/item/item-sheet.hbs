@@ -7,7 +7,7 @@
 
   <section class="sheet-body">
 
-    {{#unless (eq item.type "action")}}
+    {{#unless isConceptualItem}}
     <div class="field-row">
       <label>Quantity</label>
       <input type="number" name="system.quantity" value="{{system.quantity}}" min="0">
@@ -689,10 +689,204 @@
     {{/if}}
     {{/if}}
 
+    {{#if (eq item.type "race")}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Attribute Adjustments — dropping this Race sets the character's racial-adjusted attribute total (base + these), capped below if set</label>
+    </div>
+    <div class="field-row">
+      {{#each attributeOptions as |a|}}
+      <label>{{a.label}}</label>
+      <input type="number" class="narrow-input" name="system.adjustments.{{a.key}}" value="{{lookup ../system.adjustments a.key}}">
+      {{/each}}
+    </div>
+    <div class="field-row">
+      <label>Free Adjustment</label>
+      <input type="number" name="system.freeAdjustment" value="{{system.freeAdjustment}}" title="A bonus the player assigns to one attribute of their choice, e.g. Human's +2 to any one attribute.">
+      <label>To Attribute</label>
+      <select name="system.freeAdjustmentAttribute">
+        <option value="" {{#if (eq system.freeAdjustmentAttribute "")}}selected{{/if}}>(none)</option>
+        {{#each attributeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.freeAdjustmentAttribute)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Caps (blank = uncapped)</label>
+    </div>
+    <div class="field-row">
+      {{#each attributeOptions as |a|}}
+      <label>{{a.label}}</label>
+      <input type="number" class="narrow-input" name="system.caps.{{a.key}}" value="{{lookup ../system.caps a.key}}" placeholder="—">
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if (or (eq item.type "class") (eq item.type "advancedClass"))}}
+    <div class="divider-tabs">
+      <div class="divider-tab-wrap {{#if (eq itemTab "general")}}active{{/if}}" data-action="changeItemTab" data-item-tab="general">
+        <span class="divider-tab-label">General</span>
+      </div>
+      <div class="divider-tab-wrap {{#if (eq itemTab "numbers")}}active{{/if}}" data-action="changeItemTab" data-item-tab="numbers">
+        <span class="divider-tab-label">Numbers</span>
+      </div>
+    </div>
+
+    {{#if (eq itemTab "general")}}
     <div class="field-row description">
       <label>Description</label>
       <textarea name="system.description">{{{system.description}}}</textarea>
     </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Features — drag a Class Feature item here (create one from the Items sidebar, type "Class Feature") to grant it at its own set Level. A feature with numeric bonuses (HP/MP/Defence/Trained Skills) is applied automatically once this class's Level reaches it; a feature that only grants a choice (a Talent pick, say) just carries its description as a reminder.</label>
+    </div>
+    <div class="feature-slot">
+      <div class="feature-slot-hint"><i class="fa-solid fa-star"></i> Drop a Class Feature item here</div>
+    </div>
+    <ol class="item-list feature-chip-list">
+      {{#each classFeatures as |feature|}}
+      <li class="item feature-chip {{#unless feature.unlocked}}feature-chip-locked{{/unless}}" data-item-id="{{feature.id}}">
+        <img src="{{feature.img}}" class="feature-chip-icon">
+        <span class="feature-chip-level" title="{{#if feature.unlocked}}Unlocked{{else}}Not yet reached{{/if}}">Lv.{{feature.level}}</span>
+        <span class="feature-chip-name" data-action="editFeature" data-uuid="{{feature.uuid}}">{{feature.name}}</span>
+        {{#if feature.hasGrants}}
+        {{#if feature.unlocked}}
+        <a data-action="grantFeature" data-uuid="{{feature.uuid}}" title="Grant the item(s) this feature provides"><i class="fa-solid fa-gift"></i></a>
+        {{else}}
+        <i class="fa-solid fa-gift feature-chip-grant-locked" title="Grants items once unlocked"></i>
+        {{/if}}
+        {{/if}}
+        <a data-action="removeFeature" data-uuid="{{feature.uuid}}" title="Remove"><i class="fa-solid fa-xmark"></i></a>
+      </li>
+      {{else}}
+      <p class="action-hint">No Class Features referenced yet.</p>
+      {{/each}}
+    </ol>
+    {{/if}}
+
+    {{#if (eq itemTab "numbers")}}
+    <div class="field-row description">
+      <label>Multiclassing is expected — a character can carry any number of Class/Advanced Class items, each leveled independently. This item's own Level, Hit Die, and Mana Die are summed with every other class-type item's on the character (same as a standard multiclass table); Defence Bonus is summed the same way. Initiative Die is read from whichever class-type item currently has the highest Level.</label>
+    </div>
+    <div class="field-row">
+      <label>Level</label>
+      <input type="number" name="system.level" value="{{system.level}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>Hit Die (start)</label>
+      <input type="number" name="system.hitDie.start" value="{{system.hitDie.start}}" min="0">
+      <label>Hit Die (per level)</label>
+      <input type="number" name="system.hitDie.perLevel" value="{{system.hitDie.perLevel}}" min="0">
+    </div>
+    <div class="field-row">
+      <label>Mana Die (start)</label>
+      <input type="number" name="system.manaDie.start" value="{{system.manaDie.start}}" min="0">
+      <label>Mana Die (per level)</label>
+      <input type="number" name="system.manaDie.perLevel" value="{{system.manaDie.perLevel}}" min="0">
+    </div>
+    <div class="field-row">
+      <label>Initiative Die</label>
+      <input type="text" name="system.initiativeDie" value="{{system.initiativeDie}}" placeholder="e.g. d10">
+      <label>Trained Skills</label>
+      <input type="number" name="system.trainedSkills" value="{{system.trainedSkills}}" min="0">
+    </div>
+    <div class="field-row">
+      <label>Defence Bonus</label>
+      {{#each defenceOptions as |d|}}
+      <label>{{d.label}}</label>
+      <input type="number" class="narrow-input" name="system.defenceBonus.{{d.key}}" value="{{lookup ../system.defenceBonus d.key}}">
+      {{/each}}
+    </div>
+    {{/if}}
+    {{/if}}
+
+    {{#if (eq item.type "size")}}
+    <div class="field-row">
+      <label>Size</label>
+      <select name="system.sizeKey">
+        {{#each sizeOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.sizeKey)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "trait")}}
+    <div class="field-row">
+      <label>Category</label>
+      <select name="system.category">
+        {{#each traitCategoryOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq c.key ../system.category)}}selected{{/if}}>{{c.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "classFeature")}}
+    <div class="field-row description">
+      <label>Drag this onto a Class or Advanced Class item's General tab to reference it there. Level is the CLASS's own Level (not character level) a character needs before this feature is granted; the bonus fields below apply automatically once it is. Leave the bonuses at 0 for a feature that only grants a choice (a Talent pick, a Bonus Technick, etc.) and use Description to record what to apply by hand.</label>
+    </div>
+    <div class="field-row">
+      <label>Level</label>
+      <input type="number" name="system.level" value="{{system.level}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>HP Bonus</label>
+      <input type="number" class="narrow-input" name="system.hpBonus" value="{{system.hpBonus}}">
+      <label>MP Bonus</label>
+      <input type="number" class="narrow-input" name="system.mpBonus" value="{{system.mpBonus}}">
+      <label>Trained Skills Bonus</label>
+      <input type="number" class="narrow-input" name="system.trainedSkillsBonus" value="{{system.trainedSkillsBonus}}">
+    </div>
+    <div class="field-row">
+      <label>Defence Bonus</label>
+      {{#each defenceOptions as |d|}}
+      <label>{{d.label}}</label>
+      <input type="number" class="narrow-input" name="system.defenceBonus.{{d.key}}" value="{{lookup ../system.defenceBonus d.key}}">
+      {{/each}}
+    </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Grants — a FIXED, no-choice bundle of other items this feature hands over once unlocked (e.g. a set of starting Technicks). Drag them here. Leave empty for a feature that only grants a CHOICE (a Talent pick, a Bonus Technick pick) — there's no "pick one of these" automation, so those stay reference-only.</label>
+    </div>
+    <div class="grant-slot">
+      <div class="feature-slot-hint"><i class="fa-solid fa-gift"></i> Drop item(s) to grant here</div>
+    </div>
+    <ol class="item-list feature-chip-list">
+      {{#each grantItems as |granted|}}
+      <li class="item feature-chip" data-item-id="{{granted.id}}">
+        <img src="{{granted.img}}" class="feature-chip-icon">
+        <span class="feature-chip-name">{{granted.name}}</span>
+        <a data-action="removeGrantItem" data-uuid="{{granted.uuid}}" title="Remove"><i class="fa-solid fa-xmark"></i></a>
+      </li>
+      {{else}}
+      <p class="action-hint">Nothing granted yet.</p>
+      {{/each}}
+    </ol>
+    {{/if}}
+
+    {{#if (eq item.type "talent")}}
+    <div class="field-row description">
+      <label>Drag this onto a character sheet (Main &gt; Classes &gt; Talents) to record that they picked it. Its mechanical effect isn't automated — apply it by hand, same as this system's Technicks.</label>
+    </div>
+    <div class="field-row">
+      <label>Talent Tree</label>
+      <input type="text" name="system.talentTree" value="{{system.talentTree}}" placeholder="e.g. Barbarian">
+      <label>Source Class</label>
+      <input type="text" name="system.sourceClass" value="{{system.sourceClass}}" placeholder="e.g. Warrior">
+    </div>
+    <div class="field-row">
+      <label>Prerequisites</label>
+      <input type="text" name="system.prerequisites" value="{{system.prerequisites}}" placeholder="e.g. Rage">
+    </div>
+    {{/if}}
+
+    {{#unless (or (eq item.type "class") (eq item.type "advancedClass"))}}
+    <div class="field-row description">
+      <label>Description</label>
+      <textarea name="system.description">{{{system.description}}}</textarea>
+    </div>
+    {{/unless}}
 
   </section>
 </form>

@@ -4,6 +4,16 @@ import { EQUIPMENT_TYPES } from "../documents/item.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
 
+/**
+ * Item types with no Quantity/Bulk/Price of their own — either a Combat
+ * Action (pre-existing) or one of the new Race/Class/Advanced Class/
+ * Class Feature/Size/Ethos/Trait types dropped onto an actor (or, for
+ * Class Feature, onto a Class item) rather than carried as a
+ * possession. The shared top field-row in item-sheet.hbs is hidden for
+ * all of these via context.isConceptualItem below.
+ */
+const CONCEPTUAL_TYPES = ["action", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait"];
+
 export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
   /** @override */
@@ -21,13 +31,29 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     // on a Bag's own sheet, its contents drop zone (Chapter 10).
     dragDrop: [
       { dragSelector: null, dropSelector: ".material-slot" },
-      { dragSelector: null, dropSelector: ".bag-slot" }
+      { dragSelector: null, dropSelector: ".bag-slot" },
+      { dragSelector: null, dropSelector: ".feature-slot" },
+      { dragSelector: null, dropSelector: ".grant-slot" }
     ],
     actions: {
       clearMaterial: LastArcItemSheet.#onClearMaterial,
-      takeOutOfBag: LastArcItemSheet.#onTakeOutOfBag
+      takeOutOfBag: LastArcItemSheet.#onTakeOutOfBag,
+      changeItemTab: LastArcItemSheet.#onChangeItemTab,
+      removeFeature: LastArcItemSheet.#onRemoveFeature,
+      editFeature: LastArcItemSheet.#onEditFeature,
+      grantFeature: LastArcItemSheet.#onGrantFeature,
+      removeGrantItem: LastArcItemSheet.#onRemoveGrantItem
     }
   };
+
+  /**
+   * Which of a Class/Advanced Class item's own two tabs is showing —
+   * "general" (description + level-gated Features) or "numbers"
+   * (level/hit die/mana die/initiative die/Defence bonus/trained
+   * skills). Every other item type is a single flat page and ignores
+   * this entirely.
+   */
+  itemTab = "general";
 
   #dragDrop;
 
@@ -44,7 +70,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   #createDragDropHandlers() {
     const dropHandlers = {
       ".material-slot": this.#onDropMaterial.bind(this),
-      ".bag-slot": this.#onDropIntoBag.bind(this)
+      ".bag-slot": this.#onDropIntoBag.bind(this),
+      ".feature-slot": this.#onDropFeature.bind(this),
+      ".grant-slot": this.#onDropGrantItem.bind(this)
     };
     return (this.options.dragDrop ?? []).map(cfg => {
       const config = {
@@ -158,11 +186,121 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     this.item.actor?.items.get(itemId)?.setContainer(null);
   }
 
+  static #onChangeItemTab(event, target) {
+    this.itemTab = target.dataset.itemTab;
+    this.render();
+  }
+
+  /**
+   * Handle a document dropped onto a Class/Advanced Class item's
+   * Features zone: only accepts "classFeature"-type Items, adding a
+   * live UUID reference (see LastArcItem#addFeature). Compendium-only
+   * drops are imported first — same reasoning as the Material socket's
+   * #onDropMaterial: prepareDerivedData resolves featureUuids via
+   * fromUuidSync, which only sees documents already loaded in memory.
+   */
+  async #onDropFeature(event) {
+    event.preventDefault();
+    if (!["class", "advancedClass"].includes(this.item.type)) return;
+
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if (data?.type !== "Item") return;
+
+    let dropped = await Item.implementation.fromDropData(data);
+    if (!dropped) return;
+
+    if (dropped.type !== "classFeature") {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.FeatureSlotWrongType"));
+      return;
+    }
+
+    if (dropped.pack) {
+      const featureData = dropped.toObject();
+      if (this.item.actor) {
+        const [created] = await this.item.actor.createEmbeddedDocuments("Item", [featureData]);
+        dropped = created;
+      } else {
+        dropped = await Item.create(featureData);
+      }
+      ui.notifications?.info(game.i18n.format("LASTARC.FeatureImported", { name: dropped.name }));
+    }
+
+    await this.item.addFeature(dropped.uuid);
+  }
+
+  static async #onRemoveFeature(event, target) {
+    await this.item.removeFeature(target.dataset.uuid);
+  }
+
+  /**
+   * Open a referenced Class Feature's own sheet (it isn't embedded on
+   * this item, so there's no actor.items.get(id) shortcut — resolve it
+   * by UUID instead).
+   */
+  static #onEditFeature(event, target) {
+    fromUuidSync(target.dataset.uuid)?.sheet?.render(true);
+  }
+
+  /**
+   * Actually grant a Class Feature's referenced items to this Class/
+   * Advanced Class item's own actor (see LastArcItem#grantFeatureItems)
+   * — the explicit, player-clicked action a feature with any Grants
+   * needs, since nothing here happens automatically just from reaching
+   * the feature's level.
+   */
+  static async #onGrantFeature(event, target) {
+    await this.item.grantFeatureItems(target.dataset.uuid);
+  }
+
+  /**
+   * Handle a document dropped onto a Class Feature's own Grants zone:
+   * accepts any Item EXCEPT another Class/Advanced Class/Class Feature
+   * (granting one of those doesn't make sense here), storing a live
+   * UUID reference (see LastArcItem#addGrantItem). A Class Feature is
+   * usually a standalone world Item with no actor of its own, so a
+   * Compendium-only drop is imported straight into the world (there's
+   * no actor to embed it on) rather than left unresolvable — same
+   * reasoning as the Material socket's #onDropMaterial.
+   */
+  async #onDropGrantItem(event) {
+    event.preventDefault();
+    if (this.item.type !== "classFeature") return;
+
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if (data?.type !== "Item") return;
+
+    let dropped = await Item.implementation.fromDropData(data);
+    if (!dropped) return;
+
+    if (["class", "advancedClass", "classFeature"].includes(dropped.type)) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.GrantSlotWrongType"));
+      return;
+    }
+
+    if (dropped.pack) {
+      const itemData = dropped.toObject();
+      if (this.item.actor) {
+        const [created] = await this.item.actor.createEmbeddedDocuments("Item", [itemData]);
+        dropped = created;
+      } else {
+        dropped = await Item.create(itemData);
+      }
+      ui.notifications?.info(game.i18n.format("LASTARC.GrantItemImported", { name: dropped.name }));
+    }
+
+    await this.item.addGrantItem(dropped.uuid);
+  }
+
+  static async #onRemoveGrantItem(event, target) {
+    await this.item.removeGrantItem(target.dataset.uuid);
+  }
+
   /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     context.item = this.item;
     context.system = this.item.system;
+    context.itemTab = this.itemTab;
     context.skillOptions = Object.entries(LAST_ARC.skills).map(([key, s]) => ({
       key, label: game.i18n.localize(s.label)
     }));
@@ -171,6 +309,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     }));
     context.attributeOptions = Object.entries(LAST_ARC.attributes).map(([key, l]) => ({
       key, label: game.i18n.localize(l)
+    }));
+    context.defenceOptions = Object.entries(LAST_ARC.defences).map(([key, d]) => ({
+      key, label: game.i18n.localize(d.label)
     }));
     context.damageTypeOptions = Object.entries(LAST_ARC.damageTypes).map(([key, l]) => ({
       key, label: game.i18n.localize(l)
@@ -194,6 +335,35 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       key, label: game.i18n.localize(label)
     }));
     context.isEquipment = EQUIPMENT_TYPES.includes(this.item.type);
+    context.isConceptualItem = CONCEPTUAL_TYPES.includes(this.item.type);
+    context.traitCategoryOptions = ["language", "sense", "immunity", "resistance", "weakness"].map(key => ({
+      key, label: game.i18n.localize(`LASTARC.TraitCategory${key.charAt(0).toUpperCase()}${key.slice(1)}`)
+    }));
+
+    // Class/Advanced Class's own referenced Class Features (already
+    // resolved live as system.features — see item.mjs), annotated with
+    // whether this item's own current Level has reached each one yet,
+    // and whether it has any fixed Grants worth showing a Grant button
+    // for — kept out of the template so it doesn't need a Handlebars
+    // "and"/"lte" helper for something this simple.
+    if (["class", "advancedClass"].includes(this.item.type)) {
+      context.classFeatures = (this.item.system.features ?? []).map(f => ({
+        id: f.id,
+        uuid: f.uuid,
+        name: f.name,
+        img: f.img,
+        level: f.system.level,
+        unlocked: (f.system.level ?? 1) <= (this.item.system.level ?? 1),
+        hasGrants: (f.system.grantItemUuids ?? []).length > 0
+      }));
+    }
+
+    // Class Feature's own "Grants" list (already resolved live as
+    // system.grantItems — see item.mjs), for its Grants drop zone.
+    if (this.item.type === "classFeature") {
+      context.grantItems = this.item.system.grantItems ?? [];
+    }
+
     return context;
   }
 

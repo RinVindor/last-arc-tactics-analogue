@@ -1,0 +1,106 @@
+<div class="traits-panel">
+  <div class="trait-slots">
+    <div class="trait-slot">
+      <span class="trait-slot-label">{{localize "LASTARC.Race"}}</span>
+      {{#if raceItem}}
+      <span class="trait-chip" data-item-id="{{raceItem.id}}">
+        <span class="trait-chip-name" data-action="itemEdit">{{raceItem.name}}</span>
+        <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+      </span>
+      {{else}}
+      <span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>
+      {{/if}}
+    </div>
+
+    <div class="trait-slot">
+      <span class="trait-slot-label">{{localize "LASTARC.Size"}}</span>
+      {{#if sizeItem}}
+      <span class="trait-chip" data-item-id="{{sizeItem.id}}">
+        <span class="trait-chip-name" data-action="itemEdit">{{sizeItem.name}}</span>
+        <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+      </span>
+      {{else}}
+      <span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>
+      {{/if}}
+    </div>
+
+    <div class="trait-slot">
+      <span class="trait-slot-label">{{localize "LASTARC.Ethos"}}</span>
+      {{#if ethosItem}}
+      <span class="trait-chip" data-item-id="{{ethosItem.id}}">
+        <span class="trait-chip-name" data-action="itemEdit">{{ethosItem.name}}</span>
+        <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+      </span>
+      {{else}}
+      <span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>
+      {{/if}}
+    </div>
+  </div>
+
+  <div class="trait-lists">
+    <div class="trait-list-group">
+      <span class="trait-slot-label">{{localize "LASTARC.Languages"}}</span>
+      <div class="trait-chip-list">
+        {{#each languageTraits as |t|}}
+        <span class="trait-chip" data-item-id="{{t.id}}">
+          <span class="trait-chip-name" data-action="itemEdit">{{t.name}}</span>
+          <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+        </span>
+        {{/each}}
+        {{#unless languageTraits.length}}<span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>{{/unless}}
+      </div>
+    </div>
+
+    <div class="trait-list-group">
+      <span class="trait-slot-label">{{localize "LASTARC.Senses"}}</span>
+      <div class="trait-chip-list">
+        {{#each senseTraits as |t|}}
+        <span class="trait-chip" data-item-id="{{t.id}}">
+          <span class="trait-chip-name" data-action="itemEdit">{{t.name}}</span>
+          <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+        </span>
+        {{/each}}
+        {{#unless senseTraits.length}}<span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>{{/unless}}
+      </div>
+    </div>
+
+    <div class="trait-list-group">
+      <span class="trait-slot-label">{{localize "LASTARC.Immunities"}}</span>
+      <div class="trait-chip-list">
+        {{#each immunityTraits as |t|}}
+        <span class="trait-chip" data-item-id="{{t.id}}">
+          <span class="trait-chip-name" data-action="itemEdit">{{t.name}}</span>
+          <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+        </span>
+        {{/each}}
+        {{#unless immunityTraits.length}}<span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>{{/unless}}
+      </div>
+    </div>
+
+    <div class="trait-list-group">
+      <span class="trait-slot-label">{{localize "LASTARC.Resistances"}}</span>
+      <div class="trait-chip-list">
+        {{#each resistanceTraits as |t|}}
+        <span class="trait-chip" data-item-id="{{t.id}}">
+          <span class="trait-chip-name" data-action="itemEdit">{{t.name}}</span>
+          <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+        </span>
+        {{/each}}
+        {{#unless resistanceTraits.length}}<span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>{{/unless}}
+      </div>
+    </div>
+
+    <div class="trait-list-group">
+      <span class="trait-slot-label">{{localize "LASTARC.Weaknesses"}}</span>
+      <div class="trait-chip-list">
+        {{#each weaknessTraits as |t|}}
+        <span class="trait-chip" data-item-id="{{t.id}}">
+          <span class="trait-chip-name" data-action="itemEdit">{{t.name}}</span>
+          <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+        </span>
+        {{/each}}
+        {{#unless weaknessTraits.length}}<span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>{{/unless}}
+      </div>
+    </div>
+  </div>
+</div>
