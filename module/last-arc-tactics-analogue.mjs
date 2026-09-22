@@ -194,8 +194,8 @@ Hooks.once("init", async () => {
   // effect on *incoming* attacks (melee +5 to hit, ranged -5 to hit),
   // which depends on the *attacker's* weapon type, not the prone actor's
   // own data — that's handled directly in dice.mjs's resolveAttackRoll.
-  const ADD = CONST.ACTIVE_EFFECT_MODES.ADD;
-  const OVERRIDE = CONST.ACTIVE_EFFECT_MODES.OVERRIDE;
+  const ADD = CONST.ACTIVE_EFFECT_CHANGE_TYPES.ADD;
+  const OVERRIDE = CONST.ACTIVE_EFFECT_CHANGE_TYPES.OVERRIDE;
 
   function registerStatusEffect(config) {
     if (Array.isArray(CONFIG.statusEffects)) {
