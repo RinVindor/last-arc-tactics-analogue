@@ -4,7 +4,9 @@ import {
   rollSpellCast,
   rollPerformanceUse,
   rollTechnickUse,
-  useCombatAction
+  useCombatAction,
+  applyPoisonToTarget,
+  rollNaturalAttack
 } from "../dice.mjs";
 import { placeAreaTemplate } from "../helpers/area-template.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
@@ -186,6 +188,7 @@ export default class LastArcItem extends Item {
    *   this shot (bows only — capacity weapons use their loaded ammo).
    */
   async rollAttack(ammoUuid = null) {
+    if (this.type === "naturalAttack") return rollNaturalAttack(this);
     if (this.type !== "weapon") return;
     if (!this.actor) return;
     return rollWeaponAttack(this, { ammoUuid });
@@ -228,10 +231,118 @@ export default class LastArcItem extends Item {
    * active scene (Chapter 8/9), for the player to drag into position and
    * confirm. Doesn't require this item to be embedded on an actor, so
    * it also works from an item's own sheet.
+   *
+   * Also covers an Inhaled poison (Chapter 7) — same area-template
+   * placement code (system.area is the same shape on both), since a gas/
+   * vapour poison is targeted the same way a burst spell is.
    */
   async placeTemplate() {
-    if (!["spell", "performance"].includes(this.type)) return;
+    const isInhaledPoison = this.type === "gear" && this.system.category === "poison" && this.system.poison?.types?.inhaled;
+    if (!["spell", "performance"].includes(this.type) && !isInhaledPoison) return;
     return placeAreaTemplate(this);
+  }
+
+  /**
+   * Administer this poison directly to the user's current target
+   * (Contact/Ingested/Inhaled's own "Apply Poison" button — Injury
+   * poisons go through applyToWeapon/promptApplyToWeapon instead, since
+   * they need a weapon to land a hit with first). Applies a persistent
+   * recurring effect rather than rolling an immediate attack — see
+   * module/dice.mjs's applyPoisonToTarget for why.
+   */
+  async applyPoison() {
+    if (this.type !== "gear" || this.system.category !== "poison") return;
+    return applyPoisonToTarget(this);
+  }
+
+  /**
+   * Apply this Injury poison to a weapon on the same actor (Chapter 7:
+   * "A poison may be applied to a single weapon... Applying a new poison
+   * removes the previous poison"). Copies a snapshot of this poison's
+   * mechanics onto the weapon (see item-weapon.mjs's `appliedPoison` for
+   * why a snapshot rather than a live reference) and spends one unit of
+   * this poison Item's own quantity — matching how Ammunition is
+   * consumed elsewhere in this system, this never auto-deletes at 0, it
+   * just sits at 0 until restocked.
+   * @param {string} weaponId  Id of a "weapon" Item on this poison's own actor.
+   * @returns {Promise<boolean>}  Whether the poison was actually applied.
+   */
+  async applyToWeapon(weaponId) {
+    if (this.type !== "gear" || this.system.category !== "poison") return false;
+    if (!this.actor) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.PoisonNeedsActor"));
+      return false;
+    }
+    if (!this.system.poison?.types?.injury) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.PoisonNotInjury", { name: this.name }));
+      return false;
+    }
+    if ((this.system.quantity ?? 0) <= 0) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.PoisonNoneLeft", { name: this.name }));
+      return false;
+    }
+
+    const weapon = this.actor.items.get(weaponId);
+    if (!weapon || weapon.type !== "weapon") return false;
+
+    await weapon.update({
+      "system.appliedPoison": {
+        active: true,
+        uuid: this.uuid,
+        name: this.name,
+        attackFormula: this.system.poison.attackFormula,
+        effectFormula: this.system.poison.effectFormula,
+        effectResource: this.system.poison.effectResource,
+        effectText: this.system.description,
+        removalDC: this.system.poison.removalDC
+      }
+    });
+    await this.update({ "system.quantity": Math.max(0, this.system.quantity - 1) });
+
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      content: `<div class="last-arc-attack">${game.i18n.format("LASTARC.PoisonApplied", { poison: this.name, weapon: weapon.name })}</div>`
+    });
+
+    return true;
+  }
+
+  /**
+   * Prompt for which weapon on this poison's own actor to apply it to
+   * (a small DialogV2 select), then delegate to #applyToWeapon. Split
+   * out from that method so a sheet's click handler can call this one
+   * directly without building the dialog itself.
+   */
+  async promptApplyToWeapon() {
+    if (this.type !== "gear" || this.system.category !== "poison") return;
+    if (!this.actor) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.PoisonNeedsActor"));
+      return;
+    }
+    const weapons = this.actor.items.filter(i => i.type === "weapon");
+    if (!weapons.length) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.NoWeaponsAvailable"));
+      return;
+    }
+
+    const options = weapons.map(w => `<option value="${w.id}">${w.name}</option>`).join("");
+    let weaponId;
+    try {
+      weaponId = await foundry.applications.api.DialogV2.prompt({
+        window: { title: game.i18n.format("LASTARC.ApplyPoisonTitle", { name: this.name }) },
+        content: `<div class="form-group"><label>${game.i18n.localize("LASTARC.SelectWeapon")}</label><select name="weaponId">${options}</select></div>`,
+        ok: {
+          label: game.i18n.localize("LASTARC.Confirm"),
+          callback: (evt, button) => button.form.elements.weaponId.value
+        }
+      });
+    } catch (err) {
+      // Dialog dismissed/cancelled.
+      return;
+    }
+    if (!weaponId) return;
+
+    await this.applyToWeapon(weaponId);
   }
 
   /**
@@ -456,6 +567,19 @@ export default class LastArcItem extends Item {
   }
 
   /**
+   * Which action category Load/Unload Ammo spend — "secondary" (Chapter
+   * 10's base rule) unless the owning actor has taken the Quick Reload
+   * technick ("You can reload a ranged weapon, with capacity, as a
+   * minor action"), matched by exact name like every other Tier 1/2
+   * Technick automation (see LastArcActor#_prepareCharacterData).
+   * @type {string}
+   */
+  get reloadActionCategory() {
+    const hasQuickReload = this.actor?.items.some(i => i.type === "technick" && i.name === "Quick Reload");
+    return hasQuickReload ? "minor" : "secondary";
+  }
+
+  /**
    * Load this weapon's magazine (capacity > 0 only — crossbows,
    * firearms) with a specific Ammunition item, per Chapter 10. Draws up
    * to the weapon's capacity from that ammo's on-hand quantity (loading
@@ -463,11 +587,12 @@ export default class LastArcItem extends Item {
    * if the weapon is already loaded — Unload first to switch types.
    *
    * Spends a Secondary action from the actor's turn first (Chapter 10:
-   * "Reloading a crossbow is a secondary action" — no Quick Reload
-   * talent, which would reduce this to a Minor action, exists in this
-   * system yet), refusing if none is available this turn. An
-   * actor-less weapon (no owning Actor) skips the action-economy check
-   * entirely, since there's no turn to spend it from.
+   * "Reloading a crossbow is a secondary action"), or a Minor action if
+   * the actor owns the Quick Reload technick ("You can reload a ranged
+   * weapon, with capacity, as a minor action" — see
+   * LastArcItem#reloadActionCategory), refusing if none is available
+   * this turn. An actor-less weapon (no owning Actor) skips the
+   * action-economy check entirely, since there's no turn to spend it from.
    * @param {string} ammoUuid  UUID of an "ammunition" Item, normally on this actor.
    */
   async loadAmmo(ammoUuid) {
@@ -487,11 +612,11 @@ export default class LastArcItem extends Item {
     }
 
     if (this.actor) {
-      const spent = await this.actor.spendAction("secondary");
+      const spent = await this.actor.spendAction(this.reloadActionCategory);
       if (!spent) {
         ui.notifications?.warn(game.i18n.format("LASTARC.NoActionAvailable", {
           name: this.name,
-          category: game.i18n.localize(LAST_ARC.actionCategories.secondary)
+          category: game.i18n.localize(LAST_ARC.actionCategories[this.reloadActionCategory])
         }));
         return;
       }
@@ -507,20 +632,20 @@ export default class LastArcItem extends Item {
    * to that Ammunition item's on-hand quantity, if it still exists, and
    * clears the magazine so a different ammo type can be loaded.
    *
-   * Also spends a Secondary action, same as Load — the book doesn't
-   * give this its own distinct cost, so it's treated as the same kind
-   * of reload-family process.
+   * Also spends this.reloadActionCategory, same as Load — the book
+   * doesn't give this its own distinct cost, so it's treated as the
+   * same kind of reload-family process.
    */
   async unloadAmmo() {
     if (this.type !== "weapon" || this.system.capacity <= 0) return;
     if (this.system.loadedCount <= 0) return;
 
     if (this.actor) {
-      const spent = await this.actor.spendAction("secondary");
+      const spent = await this.actor.spendAction(this.reloadActionCategory);
       if (!spent) {
         ui.notifications?.warn(game.i18n.format("LASTARC.NoActionAvailable", {
           name: this.name,
-          category: game.i18n.localize(LAST_ARC.actionCategories.secondary)
+          category: game.i18n.localize(LAST_ARC.actionCategories[this.reloadActionCategory])
         }));
         return;
       }

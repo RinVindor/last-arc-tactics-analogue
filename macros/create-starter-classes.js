@@ -24,12 +24,15 @@
  * Defence/Trained Skills) is then applied automatically once a
  * character's level in that class reaches it.
  *
+ * Safe to re-run: every class is matched by name first and reused rather
+ * than duplicated, and the folder is reused if it already exists.
+ *
  * HOW TO USE:
  *  1. In Foundry, open the Macros directory (bottom of the sidebar).
  *  2. Create a new Macro, type "Script", and paste this entire file in.
- *  3. Click the macro to run it. It creates 6 world Items; check the
- *     Items sidebar afterward. Running it again will create duplicates,
- *     so delete the old set first if you want to re-run it.
+ *  3. Click the macro to run it. It creates 6 world Items, filed into a
+ *     "Classes" folder in the Items sidebar, and reports how many were
+ *     created/skipped in a chat message and the console (F12).
  *  4. Drag any of them onto a character or NPC sheet to add that class.
  */
 
@@ -85,20 +88,57 @@ const CLASSES = [
 ];
 
 (async () => {
-  const items = CLASSES.map(c => ({
-    name: c.name,
-    type: "class",
-    system: {
-      description: "",
-      level: 1,
-      hitDie: c.hitDie,
-      manaDie: c.manaDie,
-      initiativeDie: c.initiativeDie,
-      defenceBonus: c.defenceBonus,
-      trainedSkills: c.trainedSkills
-    }
-  }));
+  const SYSTEM_ID = "last-arc-tactics-analogue";
+  if (game.system.id !== SYSTEM_ID) {
+    ui.notifications.error("This macro is for the Last Arc: Tactics Analogue system.");
+    return;
+  }
 
-  const created = await Item.createDocuments(items);
-  ui.notifications.info(`Last Arc: created ${created.length} starter Class items in the Items sidebar.`);
+  // ----- Folder: file every starter class under "Classes" -----
+  async function getOrCreateFolder(name, parentId = null) {
+    let folder = game.folders.find(f => f.type === "Item" && f.name === name && (f.folder?.id ?? null) === parentId);
+    if (folder) return folder;
+    return Folder.create({ name, type: "Item", folder: parentId, sorting: "a" });
+  }
+
+  const classesFolder = await getOrCreateFolder("Classes");
+
+  const existingNames = new Set(game.items.filter(i => i.type === "class").map(i => i.name));
+  const toCreate = [];
+  const skipped = [];
+
+  for (const c of CLASSES) {
+    if (existingNames.has(c.name)) {
+      skipped.push(c.name);
+      continue;
+    }
+    toCreate.push({
+      name: c.name,
+      type: "class",
+      folder: classesFolder.id,
+      system: {
+        description: "",
+        level: 1,
+        hitDie: c.hitDie,
+        manaDie: c.manaDie,
+        initiativeDie: c.initiativeDie,
+        defenceBonus: c.defenceBonus,
+        trainedSkills: c.trainedSkills
+      }
+    });
+  }
+
+  let created = [];
+  if (toCreate.length) {
+    created = await Item.createDocuments(toCreate);
+  }
+
+  const message = `<div class="last-arc-attack"><strong>Create Starter Classes</strong>`
+    + `<div class="attack-note">Created ${created.length} class${created.length === 1 ? "" : "es"}${skipped.length ? `, skipped ${skipped.length} already present` : ""}.</div>`
+    + `<div class="attack-note">Filed into the Classes folder in the Items sidebar — drag any onto a character or NPC sheet to add that class.</div></div>`;
+
+  ui.notifications.info(`Last Arc: created ${created.length} starter Class item(s)${skipped.length ? `, skipped ${skipped.length} existing` : ""}.`);
+  ChatMessage.create({ content: message, whisper: ChatMessage.getWhisperRecipients("GM") });
+
+  console.log("Last Arc | Create Starter Classes:", { created: created.map(i => i.name), skipped });
 })();

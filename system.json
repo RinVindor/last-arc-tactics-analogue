@@ -29,7 +29,8 @@
   "documentTypes": {
     "Actor": {
       "character": {},
-      "npc": {}
+      "npc": {},
+      "beast": {}
     },
     "Item": {
       "weapon": {},
@@ -52,7 +53,12 @@
       "talent": {},
       "size": {},
       "ethos": {},
-      "trait": {}
+      "trait": {},
+      "naturalAttack": {},
+      "naturalArmor": {},
+      "temperament": {},
+      "additionalTrait": {},
+      "creatureCategory": {}
     }
   },
   "grid": {

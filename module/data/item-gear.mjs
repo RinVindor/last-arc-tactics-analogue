@@ -1,12 +1,83 @@
 import LastArcItemBaseData from "./item-base.mjs";
+import { LAST_ARC } from "../helpers/config.mjs";
+import { craftingSchema } from "./shared-fields.mjs";
 
-const { StringField } = foundry.data.fields;
+const { SchemaField, NumberField, StringField, BooleanField } = foundry.data.fields;
 
+/**
+ * Catch-all for physical items that aren't one of the dedicated
+ * equipment types (weapon/armor/instrument/accessory/prosthetic/
+ * ammunition/bag) — General Equipment (kits, tools), Potions, Poisons,
+ * Spell Scrolls, and Orchestral Scores all live here, distinguished by
+ * `category`. Unlike those dedicated types, Gear doesn't track Object
+ * Statistics (Chapter 10's size-based Durability/Break DC) or take a
+ * socketed Material — most of these aren't meaningfully "attacked as an
+ * object" the way a weapon or suit of armour is — but per Chapter 7 it
+ * still has an Availability rating and (for anything alchemical) its own
+ * Crafting recipe, same shape as item-equipment-base.mjs's.
+ */
 export default class LastArcGearData extends LastArcItemBaseData {
 
   static defineSchema() {
     const schema = super.defineSchema();
     schema.category = new StringField({ required: false, initial: "general" });
+
+    schema.availability = new StringField({
+      required: true,
+      initial: "common",
+      choices: Object.keys(LAST_ARC.availability)
+    });
+
+    schema.crafting = craftingSchema();
+
+    // Area of Effect template (only meaningful for an Inhaled poison —
+    // same shape/units as item-spell.mjs's own `area` field, and reuses
+    // its placement code (helpers/area-template.mjs) as-is. "none"/0 on
+    // every other Gear item, same as a spell with no AoE.
+    schema.area = new SchemaField({
+      shape: new StringField({ required: true, initial: "none", choices: ["none", "circle", "cone", "ray"] }),
+      size: new NumberField({ required: true, integer: true, initial: 0, min: 0 })
+    });
+
+    // ----- Poisons (Chapter 7) -----
+    // "A poison may be applied to a single weapon, item, or 10 pieces of
+    // ammunition... Poisons are either ingested, inhaled, or contracted
+    // via damage or contact and attack the infected target's Fort
+    // Defence... until removed." Only meaningful for category "poison",
+    // but harmless/blank on every other Gear item (same pattern as
+    // `crafting` above). All 4 delivery methods are always present —
+    // several book poisons carry more than one (e.g. Hag's Grasp is
+    // Ingested/Injury) — so this is a set of independent toggles, not a
+    // single choice, and a GM can flip on a method the book didn't print
+    // for a homebrew poison.
+    schema.poison = new SchemaField({
+      types: new SchemaField({
+        injury: new BooleanField({ required: true, initial: false }),
+        contact: new BooleanField({ required: true, initial: false }),
+        ingested: new BooleanField({ required: true, initial: false }),
+        inhaled: new BooleanField({ required: true, initial: false })
+      }),
+      // The poison's own attack roll (Chapter 7's "d20+##" column) — a
+      // fixed formula representing the poison's own potency, NOT a
+      // character skill check, so it never explodes/crits/fumbles the
+      // way a weapon attack does; just rolled and compared to the
+      // target's Fortitude Defence.
+      attackFormula: new StringField({ required: false, initial: "1d20" }),
+      // Optional damage/MP-loss dice from the poison's own effect text
+      // (e.g. Black Adder Venom's "2d6", Hag's Grasp's "4d6 MP") — blank
+      // for a poison whose effect is Break-Gauge/status only (e.g.
+      // Basilisk Venom), which is rolled as a pure attack with no
+      // separate effect roll. NOTE 7 (Exploding Dice) applies here too,
+      // same as every other damage roll in this system.
+      effectFormula: new StringField({ required: false, initial: "", blank: true }),
+      effectResource: new StringField({ required: true, initial: "hp", choices: ["hp", "mp"] }),
+      // Medicine DC to remove the poison once it's taken hold (Chapter
+      // 7's own "Requires a DC ## Medicine check to remove" line) — not
+      // automated (no Medicine-check button here), just surfaced on the
+      // effect chat card as a GM/player reminder.
+      removalDC: new NumberField({ required: false, integer: true, nullable: true, initial: null, min: 0 })
+    });
+
     return schema;
   }
 }

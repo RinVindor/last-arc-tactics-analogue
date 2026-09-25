@@ -2,6 +2,9 @@ import { LAST_ARC } from "../helpers/config.mjs";
 import { rollLastArcCheck } from "../dice.mjs";
 import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "./item.mjs";
 import { CURRENCY_PERSONAL_KEY, getCoinBulkRate } from "../helpers/currencies.mjs";
+import { getActiveRecurringEffects } from "../helpers/recurring-effects.mjs";
+import { isImmuneToStatus } from "../helpers/status-immunity.mjs";
+import { hasAdditionalTrait } from "../helpers/additional-traits.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -28,11 +31,32 @@ export default class LastArcActor extends Actor {
   prepareDerivedData() {
     super.prepareDerivedData();
 
-    // "npc" is built on the "character" data model (see data/actor-npc.mjs)
-    // and uses exactly the same attributes/Defences/HP-MP/skills/Break
-    // Gauge math — a GM statblock is just a character presented compactly,
-    // not a different engine — so both types share this one method.
-    if (this.type === "character" || this.type === "npc") this._prepareCharacterData();
+    // "npc" and "beast" are both built on the "character" data model
+    // (see data/actor-npc.mjs, data/actor-beast.mjs) and use exactly the
+    // same attributes/Defences/HP-MP/skills/Break Gauge math — a GM
+    // statblock is just a character presented compactly, not a
+    // different engine — so all three types share this one method.
+    if (this.type === "character" || this.type === "npc" || this.type === "beast") this._prepareCharacterData();
+  }
+
+  /**
+   * Status Immunities (Chapter 16) gate: refuses to activate a status
+   * this actor is immune to (see helpers/status-immunity.mjs), posting a
+   * quiet chat note instead of silently no-opping so a GM/player isn't
+   * left wondering why a toggle didn't take. Deactivating a status (or
+   * one already active) always goes through untouched.
+   * @override
+   */
+  async toggleStatusEffect(statusId, options = {}) {
+    if (options.active !== false && isImmuneToStatus(this, statusId)) {
+      const label = game.i18n.localize(CONFIG.statusEffects.find(e => e.id === statusId)?.name ?? statusId);
+      ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor: this }),
+        content: `<div class="last-arc-attack"><div class="attack-note">${game.i18n.format("LASTARC.StatusImmuneNote", { name: this.name, status: label })}</div></div>`
+      });
+      return undefined;
+    }
+    return super.toggleStatusEffect(statusId, options);
   }
 
   /* -------------------------------------------- */
@@ -100,6 +124,128 @@ export default class LastArcActor extends Actor {
     const primaryClass = classEntries.reduce((best, c) => (c.level ?? 1) > (best.level ?? 1) ? c : best, classEntries[0]);
     system.details.level = level;
 
+    // ----- Technicks (Chapter 6) — Tier 1 & 2 automation: technicks
+    // that are flat, always-on bonuses (Tier 1) or that hook into a
+    // mechanic this pass adds (Tier 2), matched by exact name since
+    // Technick items carry no bonus fields of their own (see the
+    // "Automation Feasibility — Technicks & Talents" doc for the full
+    // breakdown of what is/isn't worth automating). Every other
+    // technick remains purely descriptive text applied by hand at the
+    // table. "Extra Second Wind" and "Improved Initiative" both call out
+    // their own repeatability in the rulebook, so those count every
+    // owned copy; the rest only ever matter as owned-or-not.
+    const technickItems = this.items.filter(i => i.type === "technick");
+    const countTechnick = (name) => technickItems.filter(t => t.name === name).length;
+    const hasTechnick = (name) => countTechnick(name) > 0;
+
+    // ----- Talents Tier 2 automation: same exact-name-match approach as
+    // Technicks, for the 4 Talents whose mechanic already exists in this
+    // codebase (see the "Automation Feasibility" doc) — Shield Expert
+    // (Block's cumulative penalty step), Armour Training/Advanced Armour
+    // Training (maxAgiBonusCap/Ref/DR, below), and Grit
+    // (LastArcActor#takeSecondWind's heal amount).
+    const talentItems = this.items.filter(i => i.type === "talent");
+    const countTalent = (name) => talentItems.filter(t => t.name === name).length;
+    const hasTalent = (name) => countTalent(name) > 0;
+
+    // Shield Proficiency (Chapter 6): "You now ignore the -5 penalty
+    // when using shields. Additionally, reduce the cumulative block
+    // penalties to -5" — i.e. the BASE (non-proficient) cumulative Block
+    // penalty step is -10, Shield Proficiency brings it down to -5, and
+    // Shield Expert (Chapter 3 talent) brings it down further to -2.
+    // shieldSkillCheckPenalty is the flat -5 Shield Proficiency ignores,
+    // applied to shield-based rolls (Block, Shield Bash) below.
+    const hasShieldProficiency = hasTechnick("Shield Proficiency");
+    system.shieldProficient = hasShieldProficiency;
+    system.shieldSkillCheckPenalty = hasShieldProficiency ? 0 : -5;
+    system.blockPenaltyStep = hasTalent("Shield Expert") ? -2 : (hasShieldProficiency ? -5 : -10);
+
+    // Grit: "may be taken multiple times, granting an additional use
+    // per day" — each copy is one more daily double-heal use.
+    system.gritMaxPerDay = countTalent("Grit");
+
+    const technickDefenceUpBonus = countTechnick("Defence Up");
+    const technickHpBonus = hasTechnick("HP Up") ? 5 + level : 0;
+    const technickMpBonus = hasTechnick("MP Up") ? 5 + level : 0;
+    const technickBreakThresholdBonus = hasTechnick("Threshold Up") ? 5 : 0;
+    const technickSecondWindMaxBonus = countTechnick("Extra Second Wind");
+    const technickHasHaleAndHearty = hasTechnick("Hale and Hearty");
+    const technickInitiativeStepDown = countTechnick("Improved Initiative");
+    const technickHeroPointBonus = hasTechnick("Heroic") ? 1 : 0;
+
+    // Two-Weapon Fighting penalty (Chapter 6): -10 base, reduced by
+    // Dual Wield I/II/III (mutually-exclusive prerequisite chain in the
+    // book, so the highest owned wins rather than stacking).
+    let dualWieldPenalty = -10;
+    if (hasTechnick("Dual Wield III")) dualWieldPenalty = 0;
+    else if (hasTechnick("Dual Wield II")) dualWieldPenalty = -2;
+    else if (hasTechnick("Dual Wield I")) dualWieldPenalty = -5;
+    system.dualWieldPenalty = dualWieldPenalty;
+
+    // Casting/Performing in a threatened area (Chapter 8, p.140) — see
+    // actor-character.mjs's threateningEnemies/actingDefensively for why
+    // the enemy count and the defensively-or-not choice stay manual.
+    // Disruptive doubles both base penalties; Combat Casting caps
+    // casting's total at one instance rather than one per creature (the
+    // book states this as a flat -5, which is Disruptive's own -10 case
+    // undercutting it — RAW as written, Combat Casting's cap always
+    // wins over stacking regardless of Disruptive).
+    const technickHasDisruptive = hasTechnick("Disruptive");
+    const technickHasCombatCasting = hasTechnick("Combat Casting");
+    const threatCount = system.threateningEnemies ?? 0;
+    const castingPenaltyPerCreature = technickHasDisruptive ? -10 : -5;
+    const performPenaltyPerCreature = technickHasDisruptive ? -5 : -2;
+    system.castingDefensivePenalty = threatCount <= 0
+      ? 0
+      : (technickHasCombatCasting ? castingPenaltyPerCreature : castingPenaltyPerCreature * threatCount);
+    system.performDefensivePenalty = threatCount <= 0 ? 0 : performPenaltyPerCreature * threatCount;
+
+    // Ranged attack into melee (Chapter 10) — removed by Precise Shot.
+    system.rangedIntoMeleePenalty = hasTechnick("Precise Shot") ? 0 : -5;
+
+    // Mounted Archery (Chapter 6) — see actor-character.mjs's mounted/
+    // mountFlying for why the mounted/flying state stays manual.
+    const technickHasMountedArchery = hasTechnick("Mounted Archery");
+    system.mountedRangedPenalty = system.mountFlying
+      ? (technickHasMountedArchery ? -5 : -10)
+      : (technickHasMountedArchery ? -2 : -5);
+
+    // ----- Hero Points (Chapter 10, p.171): 1/day base, +1 at level 6,
+    // 11, and 16 (capped at 4 from level alone), plus the Heroic
+    // technick's +1 and the manual misc field. -----
+    const heroPointLevelBonus = [6, 11, 16].filter(threshold => level >= threshold).length;
+    system.heroPoints.maxPerDay = 1 + heroPointLevelBonus + technickHeroPointBonus + (system.heroPoints.misc ?? 0);
+    system.heroPoints.remaining = Math.max(0, system.heroPoints.maxPerDay - system.heroPoints.usedToday);
+
+    // Weapon Category proficiency (Chapter 7) — granted by either the
+    // fixed "Weapon Proficiency (<category>)" technick, or by a copy of
+    // the generic, repeatable "Weapon Proficiency" technick with that
+    // category picked on its own weaponCategory field (see
+    // item-technick.mjs). Folded into a derived effectiveProficient
+    // alongside the manual schema field, same split as Second Wind
+    // above — never overwriting the manual booleans directly.
+    const technickWeaponCategories = new Set(
+      technickItems
+        .map(t => {
+          const generic = t.name === "Weapon Proficiency" ? t.system.weaponCategory : "";
+          const named = Object.keys(LAST_ARC.weaponCategories).find(key => t.name === `Weapon Proficiency (${key})`);
+          return generic || named || null;
+        })
+        .filter(Boolean)
+    );
+    for (const key of Object.keys(LAST_ARC.weaponCategories)) {
+      const target = system.weaponCategoryProficiencies[key];
+      target.effectiveProficient = !!target.proficient || technickWeaponCategories.has(key);
+    }
+
+    // Armour Category proficiency (Chapter 7) — granted by "Armour
+    // Proficiency (<category>)"; light/heavy/mystic only (shields use
+    // their own separate, un-automated Shield Proficiency technick).
+    for (const key of ["light", "heavy", "mystic"]) {
+      const target = system.armorProficiencies[key];
+      target.effectiveProficient = !!target.proficient || hasTechnick(`Armour Proficiency (${key})`);
+    }
+
     // ----- Attributes: `.value` is the player-entered BASE score;
     // `.racial` is this actor's single Race item's contribution (its
     // fixed adjustments, plus its freeAdjustment if this is the
@@ -108,11 +254,44 @@ export default class LastArcActor extends Actor {
     // `.mod` — used by every Defence/skill/HP/MP calc below — is floor
     // ((total - 10) / 2), i.e. computed from the RACIAL-ADJUSTED score,
     // not the raw base value. -----
+    // Beast Size Modifiers (Chapter 16): "A beast's size affects its
+    // Str, Vit, and Agi scores" — Beast-only, added on top of any
+    // racial adjustment before the Race cap (if any) is applied. Read
+    // straight off the dropped Size item's own fields now (see
+    // item-size.mjs) rather than a config table keyed by sizeKey.
+    const beastSizeMods = (this.type === "beast" && sizeItem) ? {
+      str: sizeItem.system.attributeAdjustments.str,
+      agi: sizeItem.system.attributeAdjustments.agi,
+      vit: sizeItem.system.attributeAdjustments.vit,
+      ref: sizeItem.system.reflexDefenceModifier,
+      stealth: sizeItem.system.stealthModifier
+    } : {};
+
+    // Swarms, Packs, and Hordes (Chapter 16): "make the following
+    // adjustments: ...double the base creature's HP... Skill checks
+    // gain a +5 bonus... You may double these adjustments to create a
+    // horde." A Swarm and a Pack use the exact same numbers, so
+    // swarmTier just collapses to 0 (neither)/1 (Swarm or Pack)/2
+    // (Horde, which doubles the Swarm/Pack adjustments again — HP x2
+    // becomes x4, the flat Skill bonus +5 becomes +10). Everything this
+    // system can't mechanically enforce (CR, footprint size, melee
+    // hitting every square in reach, ranged becoming an area attack)
+    // stays a GM/table-level reminder — see the Bestiary tab's own
+    // hint text. system.swarmAreaDamageDiceBonus is read by dice.mjs's
+    // rollSpellCast/rollPerformanceUse ("+2 dice of damage from area
+    // attacks", doubled to +4 for a Horde).
+    const swarmTier = (this.type === "beast")
+      ? (system.beast.horde ? 2 : (system.beast.swarmOrPack ? 1 : 0))
+      : 0;
+    system.swarmTier = swarmTier;
+    system.swarmAreaDamageDiceBonus = swarmTier === 2 ? 4 : (swarmTier === 1 ? 2 : 0);
+
     for (const key of Object.keys(LAST_ARC.attributes)) {
       const attr = system.attributes[key];
       const raceSystem = raceItem?.system;
       let racial = raceSystem?.adjustments?.[key] ?? 0;
       if (raceSystem?.freeAdjustmentAttribute === key) racial += raceSystem.freeAdjustment ?? 0;
+      racial += beastSizeMods[key] ?? 0;
       let total = attr.value + racial;
       const cap = raceSystem?.caps?.[key];
       if (typeof cap === "number") total = Math.min(total, cap);
@@ -135,21 +314,64 @@ export default class LastArcActor extends Actor {
     // cap among all equipped pieces (Chapter 10), factoring in each
     // piece's own socketed Material adjustment. null = uncapped. -----
     const equippedArmor = this.items.filter(i => i.type === "armor" && i.system.equipped);
+
+    // ----- Equipped Shield: which Weapon Skill resolves Block/Shield
+    // Bash rolls (Chapter 7's Shield Sizes) — taken from the equipped
+    // shield's own size-derived `skill` field (item-armor.mjs), with the
+    // Heavy Shield's "Creatures with 15 Str may instead use the
+    // 1-handed weapon skill" override applied here since that depends
+    // on the WEARER's Str, not the shield. null if no shield is
+    // equipped — see dice.mjs's "block" rollType for the fallback.
+    const equippedShield = equippedArmor.find(piece => piece.system.category === "shield");
+    let equippedShieldSkill = equippedShield?.system.skill || null;
+    if (equippedShieldSkill === "twoHanded" && system.attributes.str.total >= 15) equippedShieldSkill = "oneHanded";
+    system.equippedShieldSkill = equippedShieldSkill;
+
+    // Armour Training ("treat the max Agi bonus of light armour as 1
+    // higher... If you are not proficient in the armour you are
+    // wearing, this talent has no effect") — needs this piece's own
+    // category proficiency, computed just above.
+    const technickHasArmourTraining = hasTalent("Armour Training");
     let maxAgiBonusCap = null;
     for (const piece of equippedArmor) {
       const pieceCap = piece.system.maxAgiBonus;
       if (pieceCap === null || pieceCap === undefined) continue;
-      const adjustedCap = pieceCap + (piece.system.materialMaxAgiBonusChange ?? 0);
+      let adjustedCap = pieceCap + (piece.system.materialMaxAgiBonusChange ?? 0);
+      const pieceProficient = system.armorProficiencies[piece.system.category]?.effectiveProficient;
+      if (piece.system.category === "light" && pieceProficient && technickHasArmourTraining) adjustedCap += 1;
       maxAgiBonusCap = (maxAgiBonusCap === null) ? adjustedCap : Math.min(maxAgiBonusCap, adjustedCap);
     }
 
+    // ----- Armour Check Penalty (Chapter 5/7): summed across every
+    // equipped body-armour piece (light/heavy/mystic — shields aren't
+    // included, see LAST_ARC.armorCheckPenalty's own comment) whose
+    // category this actor isn't proficient with. Applied below to every
+    // Weapon Skill and the Chapter 5 skill-table subset in
+    // LAST_ARC.armorCheckPenaltySkills.
+    const armorCheckPenalty = equippedArmor.reduce((sum, piece) => {
+      const category = piece.system.category;
+      if (!(category in LAST_ARC.armorCheckPenalty)) return sum; // shields
+      const proficient = system.armorProficiencies[category]?.effectiveProficient;
+      return proficient ? sum : sum + LAST_ARC.armorCheckPenalty[category];
+    }, 0);
+
     // ----- Defences: 10 + level + attribute mod + class bonus + misc + Break Gauge -----
     // Reflex Defence's Agi contribution is capped by equipped armour's
-    // Max Agility Bonus, if any (Chapter 10).
+    // Max Agility Bonus, if any (Chapter 10), and separately suppressed
+    // entirely (but never turned into a bonus) while Flat-Footed
+    // (Chapter 11's own definition) — including while Petrified or
+    // Asleep, which are always Flat-Footed per their own Chapter 13
+    // entries. "Prevents [a creature] from gaining their Agi Bonus (but
+    // not penalty)" is conditional math (cap a positive value at 0,
+    // leave a negative one alone) an ActiveEffect change can't express,
+    // so it's handled here directly — same reasoning as Prone's
+    // incoming-attack modifier in dice.mjs.
+    const isFlatFooted = this.statuses?.has("flatFooted") || this.statuses?.has("petrified") || this.statuses?.has("asleep");
     for (const [key, def] of Object.entries(LAST_ARC.defences)) {
       const target = system.defences[key];
       let attrMod = system.attributes[def.attribute].mod;
       if (key === "reflex" && maxAgiBonusCap !== null) attrMod = Math.min(attrMod, maxAgiBonusCap);
+      if (key === "reflex" && isFlatFooted) attrMod = Math.min(attrMod, 0);
       // Every class-type item's own Defence bonus stacks flatly — a
       // multiclassed character adds each class's (and each Advanced
       // Class's) bonus together, same as HP/MP below. Any unlocked Class
@@ -157,43 +379,114 @@ export default class LastArcActor extends Actor {
       const classBonus = classEntries.reduce((sum, c) => sum + (c.defenceBonus?.[key] ?? 0) + (c.featureDefenceBonus?.[key] ?? 0), 0);
       target.attribute = def.attribute;
       target.classBonus = classBonus;
-      target.total = 10 + level + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty;
+      // Beast Size Modifiers (Chapter 16): "All beasts apply a size
+      // modifier to their Ref Defence."
+      const beastRefMod = (key === "reflex") ? (beastSizeMods.ref ?? 0) : 0;
+      target.total = 10 + level + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty + technickDefenceUpBonus + beastRefMod;
     }
 
     // ----- Apply equipped armour bonuses to Defences (including each
-    // piece's socketed Material), and sum Damage Reduction -----
+    // piece's socketed Material), and sum Damage Reduction. Advanced
+    // Armour Training ("When wearing light or heavy armour, you gain an
+    // additional +1 to your Ref Defence and an additional +2 DR... If
+    // you are not proficient in the armour you are wearing, this talent
+    // has no effect") stacks per proficient light/heavy piece worn. -----
+    const technickHasAdvancedArmourTraining = hasTalent("Advanced Armour Training");
     let armorDR = 0;
     for (const piece of equippedArmor) {
-      system.defences.reflex.total += (piece.system.defenceBonus.reflex ?? 0) + (piece.system.materialArmorRefBonus ?? 0);
+      const pieceProficient = system.armorProficiencies[piece.system.category]?.effectiveProficient;
+      const grantsAdvancedTraining = technickHasAdvancedArmourTraining && pieceProficient
+        && ["light", "heavy"].includes(piece.system.category);
+      system.defences.reflex.total += (piece.system.defenceBonus.reflex ?? 0) + (piece.system.materialArmorRefBonus ?? 0)
+        + (grantsAdvancedTraining ? 1 : 0);
       system.defences.fortitude.total += piece.system.defenceBonus.fortitude ?? 0;
-      armorDR += (piece.system.damageReduction ?? 0) + (piece.system.materialDrBonus ?? 0);
+      armorDR += (piece.system.damageReduction ?? 0) + (piece.system.materialDrBonus ?? 0) + (grantsAdvancedTraining ? 2 : 0);
     }
-    system.damageReduction.total = Math.max(0, armorDR + (system.damageReduction.misc ?? 0));
+    // Natural Armour (Chapter 16): "Beasts gain DR 5 at 4th level...
+    // does not stack with DR granted by armour" — the higher of the
+    // two applies, not both summed. Beast-only; naturalArmorDR is 0 for
+    // every other actor type.
+    let naturalArmorDR = 0;
+    if (this.type === "beast") {
+      const naturalArmorItem = this.items.find(i => i.type === "naturalArmor");
+      if (naturalArmorItem) {
+        naturalArmorDR = naturalArmorItem.system.dr ?? 0;
+      } else {
+        const tier = LAST_ARC.beastNaturalArmorByLevel.find(t => level >= t.level);
+        naturalArmorDR = tier?.dr ?? 0;
+      }
+    }
+    system.damageReduction.total = Math.max(0, Math.max(armorDR, naturalArmorDR) + (system.damageReduction.misc ?? 0));
 
     // ----- Hit Points: each class-type item contributes its own hit
     // die's start value once, plus its per-level increment for every
     // level beyond its own first, same as a standard d20 multiclass
     // table — summed across every class the character has taken. -----
     const vitMod = system.attributes.vit.mod;
-    const hpMax = classEntries.reduce((sum, c) => {
+    let hpMax = classEntries.reduce((sum, c) => {
       const lvl = c.level ?? 1;
       return sum + c.hitDie.start + vitMod + (c.hitDie.perLevel + vitMod) * (lvl - 1) + (c.featureHpBonus ?? 0);
-    }, 0) + (system.resources.hp.miscMax ?? 0);
+    }, 0) + (system.resources.hp.miscMax ?? 0) + technickHpBonus;
+    // Swarm/Pack "double the base creature's HP" / Horde "double these
+    // adjustments" (x4 total) — applied after every other HP bonus.
+    if (swarmTier === 1) hpMax *= 2;
+    else if (swarmTier === 2) hpMax *= 4;
     system.resources.hp.max = Math.max(1, hpMax);
+
+    // Curse: Withering (Chapter 13): "may never have more than 1/2 its
+    // max HP. This is not affected by temporary HP or effects such as
+    // disease." — a cap on the derived max itself, not a flat modifier,
+    // so it can't be expressed as an ActiveEffect change (see the
+    // status's own registerStatusEffect comment in
+    // last-arc-tactics-analogue.mjs) and is applied here instead, after
+    // the normal max is computed but before clamping current HP to it.
+    if (this.statuses?.has("cursedWithering")) {
+      system.resources.hp.max = Math.max(1, Math.floor(system.resources.hp.max / 2));
+    }
     system.resources.hp.value = Math.clamp(system.resources.hp.value, 0, system.resources.hp.max);
+    // Fill percentages for the header's HP bar (see the sheet-tabs/
+    // resource-bar CSS in last-arc.css) — purely cosmetic, not read
+    // anywhere else. Both segments (real HP and the Temporary HP overlay
+    // — see .resource-bar-hp::after) are scaled against the SAME total,
+    // which is hp.max widened to fit hp.value + hp.temp whenever temp HP
+    // pushes past max — not hp.max alone. Scaling both against hp.max
+    // directly would leave zero room for the temp segment to ever show
+    // at full HP (pct already at 100%, nothing left to give it), which
+    // is exactly the bug this fixes: 60 temp HP on an already-full bar
+    // was rendering as a 0%-wide segment. Using the widened total keeps
+    // both segments proportionally visible and never over 100% combined.
+    const hpBarTotal = Math.max(system.resources.hp.max, system.resources.hp.value + system.resources.hp.temp);
+    system.resources.hp.pct = hpBarTotal > 0
+      ? Math.round((system.resources.hp.value / hpBarTotal) * 100)
+      : 0;
+    system.resources.hp.tempPct = hpBarTotal > 0
+      ? Math.round((system.resources.hp.temp / hpBarTotal) * 100)
+      : 0;
 
     // ----- Mana Points (same per-class-item summation as HP above) -----
     const mndMod = system.attributes.mnd.mod;
     const mpMax = classEntries.reduce((sum, c) => {
       const lvl = c.level ?? 1;
       return sum + c.manaDie.start + mndMod + (c.manaDie.perLevel + mndMod) * (lvl - 1) + (c.featureMpBonus ?? 0);
-    }, 0) + (system.resources.mp.miscMax ?? 0);
+    }, 0) + (system.resources.mp.miscMax ?? 0) + technickMpBonus;
     system.resources.mp.max = Math.max(0, mpMax);
-    system.resources.mp.value = Math.clamp(system.resources.mp.value, 0, system.resources.mp.max);
 
-    // ----- Break Threshold: Fortitude Defence + size bonus + misc (Chapter 10) -----
-    const sizeBonus = LAST_ARC.breakThresholdSizeBonus[system.details.size] ?? 0;
-    system.breakThreshold.total = system.defences.fortitude.total + sizeBonus + (system.breakThreshold.misc ?? 0);
+    // Curse: Dim (Chapter 13): "may never have more than 1/2 its max
+    // MP" — same reasoning as Withering above.
+    if (this.statuses?.has("cursedDim")) {
+      system.resources.mp.max = Math.floor(system.resources.mp.max / 2);
+    }
+    system.resources.mp.value = Math.clamp(system.resources.mp.value, 0, system.resources.mp.max);
+    // Fill percentage for the header's MP bar — same as hp.pct above.
+    system.resources.mp.pct = system.resources.mp.max > 0
+      ? Math.round((system.resources.mp.value / system.resources.mp.max) * 100)
+      : 0;
+
+    // ----- Break Threshold: Fortitude Defence + size bonus + misc
+    // (Chapter 10) — read straight off the dropped Size item now (see
+    // item-size.mjs) rather than a config table keyed by sizeKey. -----
+    const sizeBonus = sizeItem?.system.breakThresholdBonus ?? 0;
+    system.breakThreshold.total = system.defences.fortitude.total + sizeBonus + (system.breakThreshold.misc ?? 0) + technickBreakThresholdBonus;
 
     // ----- Bulk & Encumbrance (Chapter 10): max carried Bulk is 5 + Str
     // score, Overencumbered above 10 + Str score. An item counts toward
@@ -254,29 +547,56 @@ export default class LastArcActor extends Actor {
       ? "overencumbered"
       : (system.bulkCarried.total > system.bulkCarried.max ? "encumbered" : "normal");
 
-    // ----- Skills (including Break Gauge penalty) -----
+    // ----- Skills (including Break Gauge penalty, and Armour Check
+    // Penalty for the subset of skills Chapter 5's table flags). -----
     for (const [key, skill] of Object.entries(LAST_ARC.skills)) {
       const target = system.skills[key];
       const attrMod = system.attributes[skill.attribute].mod;
       const trainedBonus = target.trained ? LAST_ARC.trainedSkillBonus : 0;
+      const armourPenalty = LAST_ARC.armorCheckPenaltySkills.includes(key) ? armorCheckPenalty : 0;
+      // Beast Size Modifiers (Chapter 16): "All beasts apply a size
+      // modifier to their... Stealth checks."
+      const beastStealthMod = (key === "stealth") ? (beastSizeMods.stealth ?? 0) : 0;
+      // Swarm/Pack "Skill checks gain a +5 bonus" / Horde +10.
+      const swarmSkillBonus = swarmTier === 2 ? 10 : (swarmTier === 1 ? 5 : 0);
       target.attribute = skill.attribute;
-      target.total = attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty;
+      target.total = attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty + armourPenalty + beastStealthMod + swarmSkillBonus;
     }
 
     // ----- Weapon Skills (Chapter 5): non-proficient use applies a flat
-    // penalty rather than a Trained bonus; also affected by Break Gauge. -----
+    // penalty rather than a Trained bonus; also affected by Break Gauge
+    // and Armour Check Penalty (every Weapon Skill is on that list). -----
     for (const [key, weaponSkill] of Object.entries(LAST_ARC.weaponSkills)) {
       const target = system.weaponSkills[key];
       const attrMod = system.attributes[weaponSkill.attribute].mod;
       const proficiencyPenalty = target.proficient ? 0 : LAST_ARC.nonProficientWeaponPenalty;
       target.attribute = weaponSkill.attribute;
-      target.total = attrMod + proficiencyPenalty + (target.misc ?? 0) + system.breakGauge.penalty;
+      target.total = attrMod + proficiencyPenalty + (target.misc ?? 0) + system.breakGauge.penalty + armorCheckPenalty;
     }
 
     // ----- Initiative & damage bonus -----
-    system.initiative.die = primaryClass.initiativeDie;
+    // Improved Initiative (Chapter 6) steps the die down one notch per
+    // owned copy (d12 -> d10 -> d8 -> d6 -> d4 -> d3), never past d3.
+    const INITIATIVE_DIE_STEPS = ["d12", "d10", "d8", "d6", "d4", "d3"];
+    let initiativeDieIndex = INITIATIVE_DIE_STEPS.indexOf(primaryClass.initiativeDie);
+    if (initiativeDieIndex === -1) initiativeDieIndex = INITIATIVE_DIE_STEPS.indexOf("d10");
+    initiativeDieIndex = Math.min(INITIATIVE_DIE_STEPS.length - 1, initiativeDieIndex + technickInitiativeStepDown);
+    system.initiative.die = INITIATIVE_DIE_STEPS[initiativeDieIndex];
     system.initiative.total = (system.initiative.misc ?? 0);
     system.damageBonus = system.levelBonus + (system.damageBonusMisc ?? 0);
+
+    // ----- Second Wind (Chapter 10) automated Technick contributions —
+    // added as separate derived properties (never overwriting the
+    // player-editable schema fields directly, same as Defences' misc-vs-
+    // total split above) so re-saving the sheet can never bake the
+    // Technick bonus permanently into the stored base value:
+    //  - maxPerDayTotal: the schema's own maxPerDay (misc/manual — use it
+    //    for anything this system doesn't auto-detect, e.g. homebrew or
+    //    racial bonuses) plus 1 per owned "Extra Second Wind" technick.
+    //  - effectiveUnlimitedPerEncounter: true once "Hale and Hearty" is
+    //    owned, OR the manual unlimitedPerEncounter toggle is on.
+    system.secondWind.maxPerDayTotal = (system.secondWind.maxPerDay ?? 1) + technickSecondWindMaxBonus;
+    system.secondWind.effectiveUnlimitedPerEncounter = !!system.secondWind.unlimitedPerEncounter || technickHasHaleAndHearty;
 
     // ----- Action Economy availability (Chapter 10) -----
     // A slot is "available" as a given category if either its own named
@@ -287,6 +607,21 @@ export default class LastArcActor extends Actor {
     econ.secondaryAvailable = !econ.secondaryUsed || !econ.primaryUsed;
     econ.minorAvailable = !econ.minorUsed || !econ.secondaryUsed || !econ.primaryUsed;
     econ.allOutAvailable = !econ.primaryUsed && !econ.secondaryUsed && !econ.minorUsed;
+
+    // ----- Slow (Chapter 13) — "movement is reduced by 1/2..., to a
+    // minimum of 1 square." Applied last, directly to system.speed
+    // (the same raw field Grabbed's own ActiveEffect OVERRIDE already
+    // targets — see that status's own registerStatusEffect comment),
+    // since a proportional floor-of-1 halving isn't expressible as an
+    // ActiveEffect change. Grabbed's speed-0 override, if also active,
+    // has already been applied to system.speed by Foundry before this
+    // runs, so a Grabbed-and-Slowed character correctly stays at 0
+    // rather than being pushed back up to the floor. -10 to Acrobatics/
+    // Athletics is a flat modifier and is handled by real changes on
+    // the status itself.
+    if (this.statuses?.has("slowed") && system.speed > 0) {
+      system.speed = Math.max(1, Math.floor(system.speed / 2));
+    }
   }
 
   /* -------------------------------------------- */
@@ -319,7 +654,12 @@ export default class LastArcActor extends Actor {
       actor: this,
       parts: ["@total"],
       data: { total: skill.total },
-      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label })
+      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }),
+      // Curse: Misfortune (Chapter 13) automatically forces a reroll-
+      // keep-lower on "attack rolls and skill checks" — this is a real
+      // named Skill check, so it's in scope (rollAttribute/
+      // rollWeaponSkill/rollDefence below deliberately are not).
+      misfortuneApplies: true
     });
   }
 
@@ -427,24 +767,90 @@ export default class LastArcActor extends Actor {
    * caller can surface it as a manual prompt instead of the system
    * silently killing a character.
    *
-   * @param {number} rawAmount           The rolled damage total, before Damage Reduction.
+   * Also wakes a Sleeping creature (Chapter 13: "Any damage wakes the
+   * creature, unless the damage is from a poison or effect that was
+   * applied to the target beforehand") — pass `wakesSleeper: false` for
+   * that specific case (see dice.mjs's rollPoisonEffect, which always
+   * does). Every other damage source wakes them by default.
+   *
+   * Damage Modifiers (Chapter 11): a `damageType` (one of LAST_ARC.
+   * damageTypes) is checked against this actor's system.damageAffinities
+   * *before* Damage Reduction. Immunity ("suffer no damage or effects
+   * from sources to which they are immune") short-circuits entirely —
+   * no HP change, no Break Gauge shift, nothing — since this system
+   * doesn't separately track "secondary effects" of a hit to suppress.
+   * Resistance halves the raw amount; Weakness multiplies it by 1.5;
+   * "if a creature is both resistant and weak... apply weakness first"
+   * nets an effective x0.75 when both apply. No `damageType` (the
+   * default) skips this entirely, e.g. for poison/generic damage that
+   * isn't one of the book's elemental/physical types.
+   *
+   * @param {number} rawAmount           The rolled damage total, before affinities/Damage Reduction.
    * @param {object} [options]
    * @param {boolean} [options.ignoreDR] Skip the Damage Reduction subtraction entirely.
-   * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean}>}
+   * @param {boolean} [options.wakesSleeper] Whether this damage wakes a Sleeping target if it deals any (default true).
+   * @param {string|null} [options.damageType] A LAST_ARC.damageTypes key to check against system.damageAffinities.
+   * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, tempBefore:number, tempAfter:number, absorbedByTemp:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean, affinity:string, immune:boolean}>}
    */
-  async applyDamage(rawAmount, { ignoreDR = false } = {}) {
+  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null } = {}) {
+    const affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
+
+    if (affinity === "immune") {
+      const hp = this.system.resources.hp;
+      return {
+        rawAmount,
+        damageReduction: 0,
+        damageDealt: 0,
+        hpBefore: hp.value,
+        hpAfter: hp.value,
+        tempBefore: hp.temp ?? 0,
+        tempAfter: hp.temp ?? 0,
+        absorbedByTemp: 0,
+        beatsThreshold: false,
+        gaugeShifted: false,
+        lethalRisk: false,
+        affinity,
+        immune: true
+      };
+    }
+
+    let adjustedAmount = rawAmount;
+    if (affinity === "weak") adjustedAmount *= 1.5;
+    if (affinity === "resistant") adjustedAmount *= 0.5;
+
+    // Incorporeal (Chapter 16 Additional Trait): "takes 1/2 damage from
+    // physical damage" — applied after Weakness/Resistance, before DR,
+    // same ordering as everything else here.
+    const PHYSICAL_DAMAGE_TYPES = ["slashing", "piercing", "bludgeoning"];
+    if (hasAdditionalTrait(this, "incorporeal") && PHYSICAL_DAMAGE_TYPES.includes(damageType)) {
+      adjustedAmount *= 0.5;
+    }
+
     const dr = ignoreDR ? 0 : (this.system.damageReduction?.total ?? 0);
-    const damageDealt = Math.max(0, Math.round(rawAmount) - dr);
+    const damageDealt = Math.max(0, Math.round(adjustedAmount) - dr);
 
     const hp = this.system.resources.hp;
     const hpMax = hp.max ?? hp.value;
     const hpBefore = hp.value;
-    const hpAfter = Math.max(0, Math.min(hpMax, hpBefore - damageDealt));
+
+    // Temporary HP (5E-style) absorbs damage first, before real HP is
+    // touched — same convention D&D 5E uses, and the only way this
+    // system's own "not affected by temporary HP" Curse comment (see
+    // _prepareCharacterData) makes sense as a carve-out. Whatever's left
+    // over after temp HP is exhausted comes off hp.value as normal.
+    const tempBefore = hp.temp ?? 0;
+    const absorbedByTemp = Math.min(tempBefore, damageDealt);
+    const tempAfter = tempBefore - absorbedByTemp;
+    const remainingDamage = damageDealt - absorbedByTemp;
+    const hpAfter = Math.max(0, Math.min(hpMax, hpBefore - remainingDamage));
 
     const threshold = this.system.breakThreshold?.total ?? Infinity;
     const beatsThreshold = damageDealt > 0 && damageDealt >= threshold;
 
-    const updateData = { "system.resources.hp.value": hpAfter };
+    const updateData = {
+      "system.resources.hp.value": hpAfter,
+      "system.resources.hp.temp": tempAfter
+    };
 
     let gaugeShifted = false;
     if (beatsThreshold) {
@@ -458,15 +864,24 @@ export default class LastArcActor extends Actor {
 
     await this.update(updateData);
 
+    if (damageDealt > 0 && wakesSleeper && this.statuses?.has("asleep")) {
+      await this.toggleStatusEffect("asleep", { active: false });
+    }
+
     return {
       rawAmount,
       damageReduction: dr,
       damageDealt,
       hpBefore,
       hpAfter,
+      tempBefore,
+      tempAfter,
+      absorbedByTemp,
       beatsThreshold,
       gaugeShifted,
-      lethalRisk: beatsThreshold && (hpBefore <= 0 || hpAfter <= 0)
+      lethalRisk: beatsThreshold && (hpBefore <= 0 || hpAfter <= 0),
+      affinity,
+      immune: false
     };
   }
 
@@ -492,13 +907,34 @@ export default class LastArcActor extends Actor {
    * applyDamage, but with no Damage Reduction or Break Gauge
    * interaction — healing isn't damage, and the book never describes
    * either applying to it.
+   *
+   * Two Chapter 13 statuses hijack this entirely:
+   *  - Zombify: "Whenever a zombified creature would be healed, they
+   *    instead take an equal amount of unaspected damage." — redirected
+   *    into applyDamage (ignoring Damage Reduction — this is a magical
+   *    reversal, not a physical hit) rather than healing at all.
+   *  - Disease: "always treats its current HP as its max HP" — read as
+   *    healing simply never taking hold while diseased, so this is a
+   *    no-op (and Zombify is checked first, since the book gives it the
+   *    more drastic behavior if a creature were somehow both).
    * @param {number} rawAmount  The amount of HP to restore.
    * @returns {Promise<{rawAmount:number, hpBefore:number, hpAfter:number, hpHealed:number}>}
    */
   async applyHealing(rawAmount) {
     const hp = this.system.resources.hp;
     const hpBefore = hp.value;
-    const hpAfter = Math.min(hp.max, hpBefore + Math.max(0, Math.round(rawAmount)));
+    const amount = Math.max(0, Math.round(rawAmount));
+
+    if (this.statuses?.has("zombified")) {
+      const result = await this.applyDamage(amount, { ignoreDR: true });
+      return { rawAmount, hpBefore: result.hpBefore, hpAfter: result.hpAfter, hpHealed: result.hpAfter - result.hpBefore };
+    }
+
+    if (this.statuses?.has("diseased")) {
+      return { rawAmount, hpBefore, hpAfter: hpBefore, hpHealed: 0 };
+    }
+
+    const hpAfter = Math.min(hp.max, hpBefore + amount);
     await this.update({ "system.resources.hp.value": hpAfter });
     return { rawAmount, hpBefore, hpAfter, hpHealed: hpAfter - hpBefore };
   }
@@ -524,9 +960,12 @@ export default class LastArcActor extends Actor {
    * that field's own comment in actor-character.mjs for how to reflect
    * talents/racial traits this system doesn't automatically detect).
    * Refuses (with a notification, taking no action and healing
-   * nothing) if the actor is above half HP, has no daily uses left, or
-   * — while secondWind.unlimitedPerEncounter is off and a combat is
-   * active — has already used one this encounter.
+   * nothing) if the actor is above half HP, has no daily uses left
+   * (secondWind.maxPerDayTotal — the manual maxPerDay field plus 1 per
+   * owned "Extra Second Wind" technick, see _prepareCharacterData), or
+   * — while secondWind.effectiveUnlimitedPerEncounter is off (the manual
+   * toggle, automatically true once "Hale and Hearty" is owned) and a
+   * combat is active — has already used one this encounter.
    * @returns {Promise<{hpBefore:number, hpAfter:number, hpHealed:number}|null>}
    */
   async takeSecondWind() {
@@ -538,11 +977,11 @@ export default class LastArcActor extends Actor {
       ui.notifications?.warn(game.i18n.format("LASTARC.SecondWindTooHealthy", { name: this.name }));
       return null;
     }
-    if (sw.usedToday >= sw.maxPerDay) {
+    if (sw.usedToday >= sw.maxPerDayTotal) {
       ui.notifications?.warn(game.i18n.format("LASTARC.SecondWindNoneLeftToday", { name: this.name }));
       return null;
     }
-    if (game.combat && !sw.unlimitedPerEncounter && sw.usedThisEncounter >= 1) {
+    if (game.combat && !sw.effectiveUnlimitedPerEncounter && sw.usedThisEncounter >= 1) {
       ui.notifications?.warn(game.i18n.format("LASTARC.SecondWindNoneLeftEncounter", { name: this.name }));
       return null;
     }
@@ -558,13 +997,22 @@ export default class LastArcActor extends Actor {
 
     const vitScore = system.attributes.vit.value;
     const quarterMax = Math.floor(hp.max / 4);
-    const healAmount = Math.max(vitScore, quarterMax) + (sw.bonusHp ?? 0);
+    let healAmount = Math.max(vitScore, quarterMax) + (sw.bonusHp ?? 0);
+
+    // Grit ("you may choose to heal twice the amount of HP... may be
+    // taken multiple times, granting an additional use per day") —
+    // consumed automatically whenever a daily use remains (see
+    // system.gritMaxPerDay, derived from owned copies of the talent).
+    const gritAvailable = (sw.gritUsedToday ?? 0) < (system.gritMaxPerDay ?? 0);
+    if (gritAvailable) healAmount *= 2;
 
     const result = await this.applyHealing(healAmount);
-    await this.update({
+    const updateData = {
       "system.secondWind.usedToday": sw.usedToday + 1,
       "system.secondWind.usedThisEncounter": sw.usedThisEncounter + 1
-    });
+    };
+    if (gritAvailable) updateData["system.secondWind.gritUsedToday"] = sw.gritUsedToday + 1;
+    await this.update(updateData);
 
     const content = `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.SecondWind")}</strong>`
       + `<div class="attack-note">${game.i18n.format("LASTARC.SecondWindHealed", {
@@ -573,6 +1021,38 @@ export default class LastArcActor extends Actor {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content });
 
     return result;
+  }
+
+  /**
+   * Spend a Hero Point (Chapter 10, p.171): a free action to reroll a
+   * d20, add 1d6 to a d20 result or a defence, or (see p.165) prevent
+   * death by falling unconscious instead and rolling on the Injury and
+   * Dismemberment table. This system doesn't automate any of those
+   * effects (which one applies is picked in the moment) — it only
+   * tracks the daily count against system.heroPoints.maxPerDay (the
+   * level-based total, the Heroic technick, and the manual misc field —
+   * see LastArcActor#_prepareCharacterData) and posts a chat reminder.
+   * Refuses (with a notification, spending nothing) if none are left
+   * today.
+   * @returns {Promise<{remaining:number}|null>}
+   */
+  async spendHeroPoint() {
+    const hp = this.system.heroPoints;
+    if (hp.remaining <= 0) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.HeroPointsNoneLeft", { name: this.name }));
+      return null;
+    }
+
+    await this.update({ "system.heroPoints.usedToday": hp.usedToday + 1 });
+    const remaining = Math.max(0, hp.maxPerDay - (hp.usedToday + 1));
+
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: this }),
+      content: `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.HeroPoints")}</strong>`
+        + `<div class="attack-note">${game.i18n.format("LASTARC.HeroPointSpent", { name: this.name, remaining })}</div></div>`
+    });
+
+    return { remaining };
   }
 
   /**
@@ -603,7 +1083,19 @@ export default class LastArcActor extends Actor {
     const hpAmount = Math.max(0, (vitMod + level) * cappedHours);
     const mpAmount = Math.max(0, (mndMod + level) * cappedHours);
 
-    const hpResult = hpAmount > 0
+    // "Characters suffering from persistent conditions or status effects
+    // that directly impact their HP or MP, such as disease, zombify,
+    // poison, etc. gain no HP from resting" (Chapter 10) — MP recovery
+    // isn't mentioned, so only the HP half is blocked here. Poison is
+    // detected via any active recurring effect (see
+    // helpers/recurring-effects.mjs) rather than a status id, since
+    // that's what poison (and, later, Disease-as-a-recurring-effect/
+    // spell-DoTs) actually is in this system.
+    const hasPersistentHpCondition = this.statuses?.has("diseased")
+      || this.statuses?.has("zombified")
+      || getActiveRecurringEffects(this).length > 0;
+
+    const hpResult = (hpAmount > 0 && !hasPersistentHpCondition)
       ? await this.applyHealing(hpAmount)
       : { hpHealed: 0, hpAfter: system.resources.hp.value };
     const mpResult = mpAmount > 0
@@ -611,8 +1103,11 @@ export default class LastArcActor extends Actor {
       : { mpRecovered: 0, mpAfter: system.resources.mp.value };
 
     const fullDay = cappedHours >= 8;
-    if (fullDay && system.secondWind.usedToday > 0) {
-      await this.update({ "system.secondWind.usedToday": 0 });
+    if (fullDay && (system.secondWind.usedToday > 0 || system.secondWind.gritUsedToday > 0)) {
+      await this.update({ "system.secondWind.usedToday": 0, "system.secondWind.gritUsedToday": 0 });
+    }
+    if (fullDay && system.heroPoints.usedToday > 0) {
+      await this.update({ "system.heroPoints.usedToday": 0 });
     }
 
     const content = `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.RestAndRecovery")}</strong>`

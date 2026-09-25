@@ -7,8 +7,49 @@
   --la-border: #c9b79a;
   --la-text: #2b2320;
   --la-text-muted: #6b5c4a;
+  --la-input-bg: #fff;
+  --la-stripe: #efe6d6;
+  --la-stripe-hover: #e5d9c2;
+  --la-on-accent: #fff;
+  --la-remove: #a33;
+  --la-warning: #b5651d;
+  --la-danger: #b3261e;
+  --la-success: #2f7a3a;
+  --la-gauge-fill: #cfa15a;
+  --la-broken-bg: #f7e6e6;
+  --la-drop-shadow: rgba(0, 0, 0, 0.15);
   font-family: "Signika", sans-serif;
   color: var(--la-text);
+}
+
+/* Foundry v14's own client "Interface > Color Scheme" setting adds a
+   theme-light/theme-dark class to every ApplicationV2 window, including
+   this system's actor/item sheets and the currency-settings app (both
+   carry the "last-arc" class in DEFAULT_OPTIONS). Re-pointing the same
+   --la-* custom properties here — rather than adding a separate in-system
+   toggle — means every rule below that already reads var(--la-*) picks
+   up dark mode automatically the moment the player (or their OS, under
+   "Browser Default") switches Foundry to dark. */
+.last-arc.theme-dark {
+  --la-accent: #d9636f;
+  --la-accent-light: #e88b95;
+  --la-bg: #1f1a17;
+  --la-panel: #2a2420;
+  --la-panel-alt: #332c26;
+  --la-border: #4a4038;
+  --la-text: #e8ddd0;
+  --la-text-muted: #ab9c8a;
+  --la-input-bg: #241f1b;
+  --la-stripe: #332c26;
+  --la-stripe-hover: #3d342c;
+  --la-on-accent: #fff;
+  --la-remove: #e0685f;
+  --la-warning: #d98a3d;
+  --la-danger: #e5675e;
+  --la-success: #4caf60;
+  --la-gauge-fill: #d9b36a;
+  --la-broken-bg: #3a2624;
+  --la-drop-shadow: rgba(0, 0, 0, 0.5);
 }
 
 /* Baseline reset so Foundry's own (typically dark) default theme for
@@ -34,7 +75,7 @@
 .last-arc.sheet input:not([type="checkbox"]),
 .last-arc.sheet select,
 .last-arc.sheet textarea {
-  background: #fff;
+  background: var(--la-input-bg);
   border: 1px solid var(--la-border);
   border-radius: 3px;
   padding: 2px 6px;
@@ -70,7 +111,6 @@
   padding: 0;
 }
 
-.last-arc-character,
 .last-arc-item {
   display: flex;
   flex-direction: column;
@@ -78,14 +118,31 @@
   min-height: 0;
 }
 
+/* Character/NPC/Beast sheets use a 2x2 grid rather than a simple flex
+   column, specifically to support the overhanging vertical tab rail
+   below: header spans the full width on row 1, then row 2 splits into
+   the tab rail (a fixed-width left column) and the scrollable body. */
+.last-arc-character {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "header header"
+    "tabs   body";
+  height: 100%;
+  min-height: 0;
+}
+
 /* ---------- Header ---------- */
 
 .last-arc-character .sheet-header {
+  grid-area: header;
   display: flex;
   gap: 10px;
   padding: 8px;
   border-bottom: 2px solid var(--la-accent);
   flex: 0 0 auto;
+  position: relative;
 }
 
 .last-arc-character .portrait {
@@ -94,6 +151,32 @@
   object-fit: cover;
   border: 2px solid var(--la-accent);
   border-radius: 4px;
+}
+
+/* Beast sheet only, for now (see beast-sheet.hbs) — wraps the portrait so
+   Damage Bonus can be nested directly underneath it rather than sitting
+   out in the resources row with everything else. */
+.last-arc-character .portrait-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.last-arc-character .portrait-damage-bonus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--la-text-muted);
+}
+
+.last-arc-character .portrait-damage-bonus .static-value {
+  font-size: 0.95rem;
+  font-weight: bold;
+  color: var(--la-text);
 }
 
 .last-arc-character .header-fields {
@@ -187,7 +270,7 @@
 .last-arc-character .currency-abbr {
   font-size: 0.7rem;
   text-transform: none;
-  color: #6b5c4a;
+  color: var(--la-text-muted);
 }
 
 /* Currency row within the Inventory tab (Personal, Off Person's general
@@ -202,7 +285,7 @@
   gap: 10px;
   padding: 6px 10px;
   margin-bottom: 8px;
-  background: #efe6d6;
+  background: var(--la-stripe);
   border-radius: 4px;
 }
 
@@ -210,7 +293,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
-  color: #6b5c4a;
+  color: var(--la-text-muted);
 }
 
 /* ---------- Currency settings app (apps/currency-settings.mjs) ---------- */
@@ -224,7 +307,7 @@
 
 .currency-settings .hint {
   font-size: 0.8rem;
-  color: #6b5c4a;
+  color: var(--la-text-muted);
   margin: 0;
 }
 
@@ -239,7 +322,7 @@
   gap: 6px;
   font-size: 0.7rem;
   text-transform: uppercase;
-  color: #6b5c4a;
+  color: var(--la-text-muted);
 }
 
 .currency-settings .currency-rows {
@@ -262,7 +345,7 @@
 .currency-settings .currency-row a {
   cursor: pointer;
   text-align: center;
-  color: #a33;
+  color: var(--la-remove);
 }
 
 .currency-settings .currency-add-row a {
@@ -281,34 +364,208 @@
   font-size: 1.1rem;
 }
 
-/* ---------- Tabs ---------- */
+/* ---------- Tabs: overhanging vertical rail, dnd5e-style folder tabs
+   down the left edge. Each .tab-link is a rotated-text chip that reads
+   top-to-bottom; the active one shares the body's own background color
+   and pushes 3px further right so it visually "fuses" into the content
+   pane, reading as though it pokes out past the rail. ---------- */
 
 .last-arc-character .sheet-tabs {
+  grid-area: tabs;
   display: flex;
-  border-bottom: 1px solid var(--la-border);
-  background: var(--la-panel);
-  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0;
+  background: var(--la-accent);
+  border-right: 2px solid var(--la-border);
+  /* Each tab gets a comfortable fixed min-height (below) rather than
+     being force-stretched to divide the rail evenly — a sheet with
+     more tabs (Beast has 10 vs Character's 9) just scrolls its own
+     rail independently instead of squeezing/clipping rotated labels.
+     overflow-x stays visible so the active tab's -3px overhang (see
+     .tab-link.active) still visibly pokes past the rail's own edge. */
+  overflow-x: visible;
+  overflow-y: auto;
 }
 
 .last-arc-character .tab-link {
-  padding: 12px 20px;
+  flex: 0 0 auto;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: 8px 4px;
+  margin-right: -2px;
   cursor: pointer;
   font-weight: 600;
-  font-size: 0.95rem;
-  color: #6b5c4a;
-  border-bottom: 3px solid transparent;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--la-on-accent);
+  background: var(--la-accent-light);
+  border-radius: 6px 0 0 6px;
+  box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.25);
+  transition: background 0.1s ease, color 0.1s ease, margin-right 0.1s ease;
+}
+
+.last-arc-character .tab-link:hover {
+  background: var(--la-accent);
 }
 
 .last-arc-character .tab-link.active {
   color: var(--la-accent);
-  border-bottom-color: var(--la-accent);
+  background: var(--la-panel);
+  margin-right: -3px;
+  box-shadow: none;
 }
 
 .last-arc-character .sheet-body {
+  grid-area: body;
+  background: var(--la-panel);
   padding: 10px;
-  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* ---------- Resource bars (HP/MP): a colored fill drawn behind the
+   number, sized by --fill (a 0-100% custom property set inline per
+   sheet from system.resources.{hp,mp}.pct). The input/span sit on a
+   transparent background above the fill via z-index so the numbers
+   stay legible at any fill level. ---------- */
+
+.last-arc-character .resource-bar {
+  position: relative;
+  border: 1px solid var(--la-border);
+  border-radius: 4px;
+  overflow: hidden;
+  /* Deliberately a fixed dark tone (not var(--la-input-bg)) regardless
+     of light/dark theme, so the white fill-bar text stays legible over
+     both the filled and unfilled portion of the bar. */
+  background: rgba(20, 14, 10, 0.85);
+}
+
+/* Beast sheet's HP/MP bars, made noticeably bigger than the standard
+   .resource-value sizing (see the Character/NPC sheets) — taller bar,
+   bigger numbers, wider value/temp inputs so they don't look cramped at
+   the larger size. */
+.last-arc-character .resource-bar-large {
+  min-width: 90px;
+  min-height: 26px;
+  font-size: 1rem;
+}
+
+.last-arc-character .resource-bar-large input {
+  width: 34px;
+  font-size: 1rem;
+}
+
+/* Both .resource-bar-hp and .resource-bar-large sit on the same element
+   here (see beast-sheet.hbs), so combining them into one compound class
+   pushes this above the plain ".resource-bar-hp .temp-hp-input" rule's
+   own specificity regardless of source order, no !important needed. */
+.last-arc.sheet .last-arc-character .resource-bar-hp.resource-bar-large .temp-hp-input {
+  width: 30px;
+}
+
+.last-arc-character .resource-bar-large span {
+  font-size: 0.95rem;
+}
+
+/* The HP bar's own "empty capacity" texture — a diagonal cross-hatch
+   sitting on the dark base, always present past wherever the red fill
+   (and, once applied, the Temp HP segment — see ::after below) ends.
+   Both ::before and ::after paint a fully opaque background over
+   whatever they cover, so this hatch only shows through the bar's truly
+   unfilled remainder — it isn't its own element, just the container's
+   own background peeking out. */
+.last-arc-character .resource-bar-hp {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.12) 0px, rgba(255, 255, 255, 0.12) 4px,
+    rgba(255, 255, 255, 0.03) 4px, rgba(255, 255, 255, 0.03) 8px
+  ), rgba(20, 14, 10, 0.85);
+}
+
+.last-arc-character .resource-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: var(--fill, 0%);
+  transition: width 0.2s ease;
+}
+
+.last-arc-character .resource-bar-hp::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.18)), var(--la-danger);
+}
+
+.last-arc-character .resource-bar-mp::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.18)), #3a6ea5;
+}
+
+/* Temporary HP (5E-style): a second segment drawn right after the normal
+   HP fill (positioned at --fill, sized by --temp-fill — both set inline
+   from system.resources.hp.{pct,tempPct}), left blank/invisible at 0 so
+   the bar's cross-hatch "empty" texture (above) shows all the way from
+   the end of the red fill out to 100% until temp HP is actually applied.
+   Once applied, this paints over that stretch of hatch with a brighter,
+   more saturated red than the base HP fill — filter: brightness/
+   saturate on the same --la-danger red rather than a second hardcoded
+   color, so it tracks the theme (light/dark) the base fill already
+   tracks instead of drifting out of sync with it. Painted via ::after so
+   it layers on top of both the ::before fill and the hatch automatically
+   (same element, later pseudo-element paints on top) without needing an
+   explicit z-index. */
+.last-arc-character .resource-bar-hp::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--fill, 0%);
+  width: var(--temp-fill, 0%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(0, 0, 0, 0.12)), var(--la-danger);
+  filter: brightness(1.45) saturate(1.25);
+  border-left: 1px solid rgba(255, 255, 255, 0.6);
+  transition: left 0.2s ease, width 0.2s ease;
+}
+
+/* Extra .last-arc.sheet qualifier bumps specificity above the generic
+   ".last-arc.sheet input:not([type=checkbox])" reset near the top of
+   this file, which would otherwise win and paint these inputs with
+   their normal opaque background/border. */
+.last-arc.sheet .last-arc-character .resource-bar input,
+.last-arc.sheet .last-arc-character .resource-bar span {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: none;
+}
+
+.last-arc.sheet .last-arc-character .resource-bar input {
+  font-weight: bold;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+  color: #fff;
+}
+
+.last-arc-character .resource-bar span {
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+}
+
+/* Temp HP lives inline in the bar itself now (see the markup right after
+   the "/ max" span) rather than as a separate boxed field below it —
+   just a small "+" and a number, both inheriting the borderless/
+   transparent .resource-bar input treatment above. */
+.last-arc.sheet .last-arc-character .resource-bar-hp .temp-hp-input {
+  width: 28px;
+  color: #ffe9b0;
+}
+
+.last-arc-character .temp-hp-plus {
+  color: #ffe9b0;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+  font-weight: bold;
 }
 
 /* ---------- Attributes / Defences ---------- */
@@ -389,7 +646,7 @@
 
 .break-gauge-panel.broken {
   border-color: var(--la-accent);
-  background: #f7e6e6;
+  background: var(--la-broken-bg);
 }
 
 .gauge-btn {
@@ -411,8 +668,8 @@
 }
 
 .gauge-step.filled {
-  background: #cfa15a;
-  border-color: #cfa15a;
+  background: var(--la-gauge-fill);
+  border-color: var(--la-gauge-fill);
 }
 
 .gauge-step.active {
@@ -454,7 +711,7 @@
 .secondary-stats .stat-box label {
   font-size: 0.7rem;
   text-transform: uppercase;
-  color: #6b5c4a;
+  color: var(--la-text-muted);
 }
 
 .secondary-stats .stat-box .static-value {
@@ -466,7 +723,7 @@
 
 .roll-button {
   background: var(--la-accent);
-  color: #fff;
+  color: var(--la-on-accent);
   border: none;
   border-radius: 4px;
   padding: 3px 10px;
@@ -490,7 +747,7 @@
 .skills-table thead th {
   text-align: left;
   background: var(--la-accent);
-  color: #fff;
+  color: var(--la-on-accent);
   padding: 6px 8px;
   font-size: 0.72rem;
   text-transform: uppercase;
@@ -571,6 +828,38 @@
   color: var(--la-accent);
 }
 
+.poison-type-row {
+  gap: 12px;
+}
+
+.poison-type-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.effect-disabled {
+  opacity: 0.5;
+}
+
+.effect-suppressed {
+  font-style: italic;
+  color: var(--la-accent);
+}
+
+.effect-kind-badge {
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  font-weight: bold;
+  letter-spacing: 0.03em;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--la-accent);
+  color: #fff;
+}
+
 /* ---------- Inventory ---------- */
 
 .item-section {
@@ -605,7 +894,7 @@
   align-items: center;
   gap: 8px;
   padding: 3px 0;
-  border-bottom: 1px solid #efe6d6;
+  border-bottom: 1px solid var(--la-stripe);
 }
 
 .item-list .item[draggable="true"] {
@@ -635,7 +924,7 @@
 
 .item-list .item-detail {
   font-size: 0.75rem;
-  color: #6b5c4a;
+  color: var(--la-text-muted);
 }
 
 .item-list a {
@@ -685,7 +974,7 @@
   gap: 4px;
   padding: 12px 22px;
   border-radius: 4px;
-  background: #efe6d6;
+  background: var(--la-stripe);
   cursor: pointer;
   font-size: 0.95rem;
   font-weight: 600;
@@ -694,14 +983,14 @@
 
 .divider-tab-wrap.active {
   background: var(--la-accent);
-  color: #fff;
+  color: var(--la-on-accent);
 }
 
 /* A same-actor item drag lined up over this pill — see _onDropItem's
    tab-pill drop-target handling in actor-sheet.mjs. */
 .divider-tab-wrap.drop-hover {
   border-color: var(--la-accent);
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 0 0 2px var(--la-drop-shadow);
 }
 
 .divider-tab-label {
@@ -794,7 +1083,7 @@
 .item-list.bag-contents {
   margin: 4px 0 4px 36px;
   padding-left: 8px;
-  border-left: 2px solid #efe6d6;
+  border-left: 2px solid var(--la-stripe);
 }
 
 .item-list.bag-contents .item {
@@ -816,11 +1105,11 @@
 }
 
 .secondary-stats .stat-box.bulk-encumbered .static-value {
-  color: #b5651d;
+  color: var(--la-warning);
 }
 
 .secondary-stats .stat-box.bulk-overencumbered .static-value {
-  color: #b3261e;
+  color: var(--la-danger);
 }
 
 .bulk-state-label {
@@ -830,11 +1119,52 @@
 }
 
 .secondary-stats .stat-box.bulk-encumbered .bulk-state-label {
-  color: #b5651d;
+  color: var(--la-warning);
 }
 
 .secondary-stats .stat-box.bulk-overencumbered .bulk-state-label {
-  color: #b3261e;
+  color: var(--la-danger);
+}
+
+/* ---------- Damage Affinities (Chapter 11) ---------- */
+
+.damage-affinities-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.damage-affinity-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--la-panel);
+  border: 1px solid var(--la-border);
+  border-radius: 6px;
+  padding: 6px;
+}
+
+.damage-affinity-box label {
+  font-size: 0.7rem;
+  margin-bottom: 2px;
+}
+
+.damage-affinity-box select {
+  font-size: 0.75rem;
+  width: 100%;
+}
+
+.damage-affinity-box.affinity-resistant select {
+  color: var(--la-accent);
+}
+
+.damage-affinity-box.affinity-weak select {
+  color: var(--la-warning);
+}
+
+.damage-affinity-box.affinity-immune select {
+  color: var(--la-text-muted);
 }
 
 /* ---------- Biography ---------- */
@@ -855,6 +1185,7 @@
   padding: 8px;
   border-bottom: 2px solid var(--la-accent);
   flex: 0 0 auto;
+  position: relative;
 }
 
 .last-arc-item .sheet-body {
@@ -906,18 +1237,18 @@
 }
 
 .condition-toggle {
-  background: #efe6d6;
+  background: var(--la-stripe);
   color: var(--la-text-muted);
   border: 2px solid var(--la-border);
 }
 
 .condition-toggle:hover {
-  background: #e5d9c2;
+  background: var(--la-stripe-hover);
 }
 
 .condition-toggle.active {
   background: var(--la-accent);
-  color: #fff;
+  color: var(--la-on-accent);
   border-color: var(--la-accent);
 }
 
@@ -942,7 +1273,7 @@
   padding: 6px 10px;
   border-radius: 6px;
   border: 2px solid var(--la-border);
-  background: #efe6d6;
+  background: var(--la-stripe);
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -1027,6 +1358,49 @@
   width: 48px;
 }
 
+.proficiency-effective td:first-child {
+  font-weight: 600;
+  color: var(--la-accent, inherit);
+}
+
+/* ---------- Weapon Category / Armour Proficiency grids (Chapter 7) ----------
+   Condensed to 3 fixed columns instead of a single-column table so the
+   8-entry Weapon Categories list and 3-entry Armour Proficiencies list
+   both take up far less vertical space at the top of the Technicks tab. */
+
+.proficiency-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.proficiency-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--la-panel);
+  border: 1px solid var(--la-border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.proficiency-box.proficiency-effective {
+  font-weight: 600;
+  color: var(--la-accent, inherit);
+  border-color: var(--la-accent, var(--la-border));
+}
+
+.recovery-hint {
+  font-size: 0.68rem;
+  font-style: italic;
+  color: var(--la-text-muted);
+  opacity: 0.8;
+  flex-basis: 100%;
+}
+
 /* ---------- Object Stats / Material Socket (item sheet) ---------- */
 
 .static-stats {
@@ -1103,7 +1477,7 @@
 }
 
 .bag-slot .item-list .item {
-  border-bottom: 1px solid #efe6d6;
+  border-bottom: 1px solid var(--la-stripe);
 }
 
 .bag-slot .item-list .item:last-child {
@@ -1143,6 +1517,23 @@
   color: #6b5c4a;
 }
 
+/* Generic manual "Reroll" chat button (Hero Points, the Torban of Truth,
+   Chapter 5's whole "Rerolling Skills" framework) — see the
+   renderChatMessageHTML hook in last-arc-tactics-analogue.mjs. */
+.last-arc-reroll-button {
+  display: block;
+  margin: 6px 0 2px;
+  width: 100%;
+  font-size: 0.8rem;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+.last-arc-reroll-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 /* -------------------------------------------- */
 /*  Traits panel (Race/Class/Advanced Class/     */
 /*  Size/Ethos singleton slots + Language/Sense/ */
@@ -1161,7 +1552,7 @@
 }
 
 .trait-slots,
-.trait-lists {
+.trait-row {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -1323,4 +1714,72 @@
   min-height: 32px;
   display: flex;
   align-items: center;
+}
+
+/* ---------- Sheet lock (dnd5e-style edit-mode toggle) ----------
+   Nested top-left of the header, overlapping the portrait's own corner
+   the same way dnd5e nests its lock icon there. Shared rules for both
+   the actor sheets (.last-arc-character) and the Item sheet
+   (.last-arc-item) since the markup/classes are identical on both. The
+   actual readonly/disabled attributes are applied in JS (see
+   actor-sheet.mjs/item-sheet.mjs _onRender) — these rules only handle
+   the button's own look and the "flattened, no visible box" appearance
+   of a locked field once JS has made it non-interactive. */
+.last-arc-character .sheet-lock-toggle,
+.last-arc-item .sheet-lock-toggle {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--la-border);
+  border-radius: 4px;
+  background: var(--la-panel);
+  color: var(--la-accent);
+  cursor: pointer;
+  font-size: 0.75rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.last-arc-character .sheet-lock-toggle:hover,
+.last-arc-item .sheet-lock-toggle:hover {
+  background: var(--la-accent);
+  color: var(--la-on-accent);
+}
+
+/* .misc-input (Defence/Skill/Weapon Skill misc modifiers, and their item-
+   sheet equivalents) and .always-editable (current HP/MP, Temp HP, etc.)
+   stay live inputs regardless of lock state (see LOCKABLE_SELECTOR in
+   actor-sheet.mjs/item-sheet.mjs) — but they no longer get a visibly
+   boxed look either, lock state notwithstanding: no separate white entry
+   box, just a plain flush number people can click into and type over,
+   the same flattened look a locked build field gets below. */
+.last-arc.sheet .last-arc-character .misc-input,
+.last-arc.sheet .last-arc-character .always-editable,
+.last-arc.sheet .last-arc-item .misc-input,
+.last-arc.sheet .last-arc-item .always-editable {
+  border-color: transparent;
+  background: transparent;
+}
+
+.last-arc.sheet .last-arc-character.sheet-locked input:not([type="checkbox"]):not(.misc-input):not(.always-editable),
+.last-arc.sheet .last-arc-character.sheet-locked textarea:not(.always-editable),
+.last-arc.sheet .last-arc-item.sheet-locked input:not([type="checkbox"]):not(.misc-input):not(.always-editable),
+.last-arc.sheet .last-arc-item.sheet-locked textarea:not(.always-editable) {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+}
+
+.last-arc-character.sheet-locked select:not(.always-editable),
+.last-arc-item.sheet-locked select:not(.always-editable) {
+  border-color: transparent;
+  background: transparent;
+  appearance: none;
+  cursor: default;
 }

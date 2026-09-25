@@ -1,6 +1,8 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "../documents/item.mjs";
 import { getCurrencyDefinitions, CURRENCY_PERSONAL_KEY } from "../helpers/currencies.mjs";
+import { RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
+import { tryRemoveRecurringEffect, triggerRecurringEffect } from "../dice.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -13,7 +15,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   /** @override */
   static DEFAULT_OPTIONS = {
     classes: ["last-arc", "sheet", "actor", "character"],
-    position: { width: 720, height: 780 },
+    // Width bumped from the previous 720 to make room for the vertical
+    // overhanging tab rail (see .last-arc-character .sheet-tabs in
+    // last-arc.css) without cramping the existing body content.
+    position: { width: 760, height: 780 },
     window: { resizable: true },
     form: {
       submitOnChange: true,
@@ -36,6 +41,14 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemRollPerform: LastArcCharacterSheet.#onItemRollPerform,
       itemRollUse: LastArcCharacterSheet.#onItemRollUse,
       itemPlaceTemplate: LastArcCharacterSheet.#onItemPlaceTemplate,
+      itemApplyToWeapon: LastArcCharacterSheet.#onItemApplyToWeapon,
+      itemApplyPoison: LastArcCharacterSheet.#onItemApplyPoison,
+      effectCreate: LastArcCharacterSheet.#onEffectCreate,
+      effectEdit: LastArcCharacterSheet.#onEffectEdit,
+      effectDelete: LastArcCharacterSheet.#onEffectDelete,
+      effectToggleDisabled: LastArcCharacterSheet.#onEffectToggleDisabled,
+      effectTriggerRecurring: LastArcCharacterSheet.#onEffectTriggerRecurring,
+      effectTryRemove: LastArcCharacterSheet.#onEffectTryRemove,
       itemToggleEquip: LastArcCharacterSheet.#onItemToggleEquip,
       itemToggleHighArcana: LastArcCharacterSheet.#onItemToggleHighArcana,
       itemToggleExplodeExtraDice: LastArcCharacterSheet.#onItemToggleExplodeExtraDice,
@@ -47,6 +60,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       secondWind: LastArcCharacterSheet.#onSecondWind,
       resetSecondWindDay: LastArcCharacterSheet.#onResetSecondWindDay,
       resetSecondWindEncounter: LastArcCharacterSheet.#onResetSecondWindEncounter,
+      spendHeroPoint: LastArcCharacterSheet.#onSpendHeroPoint,
+      resetHeroPointsDay: LastArcCharacterSheet.#onResetHeroPointsDay,
       restAndRecover: LastArcCharacterSheet.#onRestAndRecover,
       toggleCondition: LastArcCharacterSheet.#onToggleCondition,
       weaponLoadAmmo: LastArcCharacterSheet.#onWeaponLoadAmmo,
@@ -55,7 +70,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       switchDivider: LastArcCharacterSheet.#onSwitchDivider,
       addDivider: LastArcCharacterSheet.#onAddDivider,
       renameDivider: LastArcCharacterSheet.#onRenameDivider,
-      deleteDivider: LastArcCharacterSheet.#onDeleteDivider
+      deleteDivider: LastArcCharacterSheet.#onDeleteDivider,
+      toggleSheetLock: LastArcCharacterSheet.#onToggleSheetLock
     },
     // Unlike the earlier attempts in this file, this doesn't lean on any
     // assumed "ActorSheetV2 wires drag-drop for me automatically"
@@ -86,7 +102,23 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    * multiclassing, so any number of those may be dropped on (each
    * leveled independently on the Classes sub-tab — see item-class.mjs).
    */
-  static SINGLETON_TYPES = ["race", "size", "ethos"];
+  static SINGLETON_TYPES = ["race", "size", "ethos", "temperament", "naturalArmor", "creatureCategory"];
+
+  /**
+   * dnd5e-style sheet lock: while locked (the default, per-document —
+   * see #onToggleSheetLock/getFlag below), "build/config" fields (Attributes,
+   * item field-rows, etc.) render as plain text instead of live inputs so
+   * the sheet isn't a wall of open text boxes during ordinary play. A field
+   * stays editable regardless of lock state by carrying either class below:
+   * ".misc-input" (the situational roll-modifier fields already tagged that
+   * way throughout the templates — Defence/Skill/Weapon Skill misc), or
+   * ".always-editable" (current HP/MP value, and anything else meant to be
+   * adjusted freely during play rather than at build time). Checkboxes are
+   * excluded outright — a checkbox toggle (equipped, conditions,
+   * proficiency, trained, etc.) isn't an "open text box" and dnd5e itself
+   * leaves those clickable in locked mode too.
+   */
+  static LOCKABLE_SELECTOR = 'input:not([type="checkbox"]):not(.misc-input):not(.always-editable), select:not(.always-editable), textarea:not(.always-editable)';
 
   /** The currently active primary tab. */
   tab = "main";
@@ -173,6 +205,51 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.mainTab = this.mainTab;
     context.isGM = game.user.isGM;
 
+    // Per-document sheet lock (see LOCKABLE_SELECTOR above) — defaults to
+    // locked when the flag has never been set, per the user's chosen
+    // "per-document memory" behaviour (each Actor/Item remembers its own
+    // state, rather than one global client-wide switch).
+    context.locked = this.actor.getFlag(game.system.id, "locked") ?? true;
+
+    // Active Effects tab — real core ActiveEffect documents (Actor#effects),
+    // not this system's own lightweight condition toggles (see
+    // toggleCondition/CONFIG.statusEffects in last-arc-tactics-analogue.mjs).
+    // duration.label is a core getter ("1 Round", "Until removed", etc.);
+    // isSuppressed covers an effect disabled by its own (unmet) prerequisites
+    // (e.g. an unequipped item's transferred effect), shown as its own state
+    // distinct from a manually disabled one.
+    //
+    // A "recurring" effect (poison today; Diseases/spell-DoTs later — see
+    // helpers/recurring-effects.mjs) additionally carries the
+    // RECURRING_FLAG payload, surfaced here so the template can show a
+    // kind badge plus "Trigger Now" (a manual fallback for out-of-combat
+    // use — the normal path is automatic, once per the carrier's own
+    // combat turn) and "Try to Remove (<Skill> DC ##)" buttons.
+    context.effects = this.actor.effects.contents.map(effect => {
+      const recurring = effect.flags?.[game.system.id]?.[RECURRING_FLAG] ?? null;
+      return {
+        id: effect.id,
+        name: effect.name,
+        img: effect.img,
+        disabled: effect.disabled,
+        suppressed: effect.isSuppressed,
+        durationLabel: effect.duration?.label || game.i18n.localize("LASTARC.EffectNoDuration"),
+        sourceName: effect.origin ? (fromUuidSync(effect.origin)?.name ?? "") : "",
+        recurring: recurring ? {
+          kind: recurring.kind,
+          kindLabel: game.i18n.localize(LAST_ARC.recurringEffectKinds?.[recurring.kind] ?? recurring.kind),
+          removalSkillLabel: game.i18n.localize(LAST_ARC.skills[recurring.removalSkill]?.label ?? recurring.removalSkill),
+          removalDC: recurring.removalDC,
+          // Chapter 7's poison-fades-after-2-consecutive-misses rule,
+          // generalized (see helpers/recurring-effects.mjs's
+          // fadeAfterConsecutiveMisses) — only shown when this recurring
+          // effect actually uses that behavior.
+          fadeThreshold: recurring.fadeAfterConsecutiveMisses ?? null,
+          missStreak: recurring.consecutiveMisses ?? 0
+        } : null
+      };
+    });
+
     // Currency (GM-configurable — see helpers/currencies.mjs and
     // apps/currency-settings.mjs) is location-scoped, same as items:
     // Personal has its own stash, Off Person's general bucket has its
@@ -208,12 +285,35 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       misc: system.defences[key].misc
     }));
 
+    // Damage Modifiers (Chapter 11): per-damage-type Immunity/Resistance/
+    // Weakness, read directly off system.damageAffinities (no derived
+    // math) — see LastArcActor#applyDamage's damageType option.
+    context.damageAffinities = Object.entries(LAST_ARC.damageTypes).map(([key, labelKey]) => ({
+      key,
+      label: game.i18n.localize(labelKey),
+      value: system.damageAffinities?.[key] ?? "normal"
+    }));
+
+    // Passive Perception (Chapter 5, p.4527): "Passive Perception is
+    // (10 + Perception skill total)". Shown ahead of the Senses trait
+    // chips on the Main > Core traits panel (see traits-panel.hbs) since
+    // it's referenced constantly (Stealth checks, traps, disguises...).
+    // An NPC statblock lists its own Passive Perception directly rather
+    // than the full skill build behind it (see actor-npc.mjs's own
+    // system.npc.passivePerception, entered by hand on the sheet header)
+    // — so NPCs show that manual value here instead of re-deriving one
+    // that may not match the statblock's printed number.
+    context.passivePerception = (this.actor.type === "npc")
+      ? (system.npc?.passivePerception ?? 10)
+      : (10 + (system.skills.perception?.total ?? 0));
+
     // Skills
     context.skills = Object.entries(LAST_ARC.skills).map(([key, skill]) => ({
       key,
       label: game.i18n.localize(skill.label),
       attrAbbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[skill.attribute]),
       trained: system.skills[key].trained,
+      misc: system.skills[key].misc,
       total: system.skills[key].total
     }));
 
@@ -224,7 +324,27 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       label: game.i18n.localize(weaponSkill.label),
       attrAbbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[weaponSkill.attribute]),
       proficient: system.weaponSkills[key].proficient,
+      misc: system.weaponSkills[key].misc,
       total: system.weaponSkills[key].total
+    }));
+
+    // Weapon Category / Armour Category proficiencies (Chapter 7) —
+    // "manual" reflects only the hand-set override; "effective" (what
+    // actually applies — see LastArcActor#_prepareCharacterData) also
+    // counts any matching Technick automatically. The checkbox stays
+    // bound to the manual field only, same reasoning as Second Wind's
+    // recovery-config inputs above.
+    context.weaponCategoryProficiencies = Object.entries(LAST_ARC.weaponCategories).map(([key, label]) => ({
+      key,
+      label: game.i18n.localize(label),
+      manual: system.weaponCategoryProficiencies[key].proficient,
+      effective: system.weaponCategoryProficiencies[key].effectiveProficient
+    }));
+    context.armorProficiencies = ["light", "heavy", "mystic"].map(key => ({
+      key,
+      label: game.i18n.localize(`LASTARC.ArmourCategory${key.charAt(0).toUpperCase()}${key.slice(1)}`),
+      manual: system.armorProficiencies[key].proficient,
+      effective: system.armorProficiencies[key].effectiveProficient
     }));
 
     // Race / Size / Ethos — singleton dropped Items rather than dropdowns
@@ -362,9 +482,16 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // for the recovery panel UI.
     context.secondWind = {
       ...system.secondWind,
-      dailyRemaining: Math.max(0, system.secondWind.maxPerDay - system.secondWind.usedToday),
+      // maxPerDayTotal already folds in owned "Extra Second Wind"
+      // technicks (see LastArcActor#_prepareCharacterData) on top of the
+      // manual maxPerDay base.
+      dailyRemaining: Math.max(0, system.secondWind.maxPerDayTotal - system.secondWind.usedToday),
       canUse: system.resources.hp.value <= Math.floor(system.resources.hp.max / 2)
     };
+
+    // Hero Points (Chapter 10, p.171) — maxPerDay/remaining are already
+    // fully derived in LastArcActor#_prepareCharacterData.
+    context.heroPoints = { ...system.heroPoints };
 
     // Quick condition toggles (Chapter 10) — a small, extensible row of
     // single-click status switches for common back-and-forth states that
@@ -390,6 +517,48 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       active: index === system.breakGauge.value,
       filled: index <= system.breakGauge.value
     }));
+
+    // Status Immunities (Chapter 16 statblock line, e.g. "Immunity
+    // Paralysis, Poison") — meaningful on all 3 actor types (schema.
+    // statusImmunities lives at the base actor-character.mjs level), so
+    // this is built unconditionally rather than only for "beast", and
+    // rendered on the Effects tab of all 3 sheets, matching where
+    // Damage Affinities already lives.
+    context.statusImmunityList = LAST_ARC.statusImmunityIds.map(id => ({
+      id,
+      label: game.i18n.localize(LAST_ARC.statusImmunityLabels[id] ?? id),
+      active: system.statusImmunities?.[id] ?? false
+    }));
+
+    // Bestiary (Chapter 16) — only meaningful for a "beast" actor, but
+    // built here (base class) rather than overridden on the beast sheet
+    // subclass, matching this system's existing pattern of keeping every
+    // context/derived-data addition centralized rather than duplicated
+    // per sheet subclass. Temperament, Creature Category, Additional
+    // Traits, Natural Attacks, and Natural Armour are all their own
+    // droppable Item types now (see data/item-temperament.mjs etc.) —
+    // this just lists what's actually on the actor for the template to
+    // render, the same way classItems/technicks/spells above do for
+    // their own item types.
+    if (this.actor.type === "beast") {
+      context.temperamentItem = this.actor.items.find(i => i.type === "temperament") ?? null;
+      context.naturalArmorItem = this.actor.items.find(i => i.type === "naturalArmor") ?? null;
+      context.creatureCategoryItem = this.actor.items.find(i => i.type === "creatureCategory") ?? null;
+      context.additionalTraitItems = this.actor.items.filter(i => i.type === "additionalTrait");
+      context.naturalAttackItems = this.actor.items.filter(i => i.type === "naturalAttack");
+      context.temperamentOptions = Object.entries(LAST_ARC.temperaments).map(([key, label]) => ({ key, label }));
+      context.additionalTraitLabelLookup = LAST_ARC.additionalTraits;
+      context.temperamentFallbackOptions = ["aggressive", "territorial", "defensive", "timid"].map(key => ({
+        key, label: LAST_ARC.temperaments[key]
+      }));
+      context.additionalTraitOptions = Object.entries(LAST_ARC.additionalTraits).map(([key, label]) => ({ key, label }));
+      context.naturalAttackTypeOptions = Object.entries(LAST_ARC.naturalAttackTypes).map(([key, label]) => ({ key, label }));
+      context.naturalAttackAttributeOptions = ["str", "agi", "vit", "mnd", "chr"].map(key => ({
+        key,
+        label: game.i18n.localize(LAST_ARC.attributeAbbreviations[key])
+      }));
+      context.swarmTier = system.swarmTier ?? 0;
+    }
 
     return context;
   }
@@ -425,6 +594,25 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     super._onRender(context, options);
 
     this.#dragDrop.forEach(d => d.bind(this.element));
+
+    // Sheet lock (see LOCKABLE_SELECTOR/context.locked above): the template
+    // itself renders every field the same way regardless of lock state —
+    // this is what actually flattens "build/config" fields into read-only
+    // text once rendered, keeping the huge per-tab field list out of the
+    // .hbs files themselves. readOnly still lets a value be selected/
+    // copied but blocks typing; <select> has no readonly equivalent so it
+    // gets disabled instead. The visible "flattened, no border" look is
+    // driven by the .sheet-locked class in last-arc.css.
+    const form = this.element.querySelector("form.last-arc-character");
+    if (form) {
+      form.classList.toggle("sheet-locked", context.locked);
+      if (context.locked) {
+        for (const el of form.querySelectorAll(LastArcCharacterSheet.LOCKABLE_SELECTOR)) {
+          if (el.tagName === "SELECT") el.disabled = true;
+          else el.readOnly = true;
+        }
+      }
+    }
 
     for (const select of this.element.querySelectorAll(".ammo-select")) {
       select.addEventListener("change", () => {
@@ -791,6 +979,75 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     this.actor.items.get(itemId)?.placeTemplate();
   }
 
+  static #onItemApplyToWeapon(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.promptApplyToWeapon();
+  }
+
+  static #onItemApplyPoison(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.applyPoison();
+  }
+
+  /**
+   * Create a new, blank ActiveEffect on this actor (Foundry's real core
+   * document, not this system's own condition toggles — see the Active
+   * Effects tab). Opens straight into the core ActiveEffectConfig sheet
+   * so the GM fills in its name/icon/duration/changes there — same
+   * "create, then open it to fill in" flow as itemCreate/#onItemEdit.
+   */
+  static async #onEffectCreate() {
+    const [effect] = await this.actor.createEmbeddedDocuments("ActiveEffect", [{
+      name: game.i18n.localize("LASTARC.NewEffectName"),
+      img: "icons/svg/aura.svg",
+      disabled: false
+    }]);
+    effect?.sheet.render(true);
+  }
+
+  static #onEffectEdit(event, target) {
+    const effectId = target.closest("[data-effect-id]")?.dataset.effectId;
+    this.actor.effects.get(effectId)?.sheet.render(true);
+  }
+
+  static async #onEffectDelete(event, target) {
+    const effectId = target.closest("[data-effect-id]")?.dataset.effectId;
+    await this.actor.effects.get(effectId)?.delete();
+  }
+
+  static async #onEffectToggleDisabled(event, target) {
+    const effectId = target.closest("[data-effect-id]")?.dataset.effectId;
+    const effect = this.actor.effects.get(effectId);
+    if (!effect) return;
+    await effect.update({ disabled: !effect.disabled });
+  }
+
+  /**
+   * Manually fire a recurring effect's attack roll right now (see
+   * helpers/recurring-effects.mjs and dice.mjs's triggerRecurringEffect)
+   * — a fallback for out-of-combat use; the normal path is automatic,
+   * once per the carrier's own combat turn (see the updateCombat hook
+   * in last-arc-tactics-analogue.mjs).
+   */
+  static async #onEffectTriggerRecurring(event, target) {
+    const effectId = target.closest("[data-effect-id]")?.dataset.effectId;
+    const effect = this.actor.effects.get(effectId);
+    if (!effect) return;
+    await triggerRecurringEffect(effect);
+  }
+
+  /**
+   * Attempt to remove a recurring effect via its own removal skill check
+   * (Medicine, for poison) against its removalDC — see dice.mjs's
+   * tryRemoveRecurringEffect, which posts the roll to chat and deletes
+   * the effect on a success.
+   */
+  static async #onEffectTryRemove(event, target) {
+    const effectId = target.closest("[data-effect-id]")?.dataset.effectId;
+    if (!effectId) return;
+    await tryRemoveRecurringEffect(this.actor, effectId);
+  }
+
   static #onItemRollUse(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     this.actor.items.get(itemId)?.rollUse();
@@ -885,6 +1142,22 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   }
 
   /**
+   * Spend a Hero Point (Chapter 10, p.171) — see LastArcActor#spendHeroPoint.
+   */
+  static #onSpendHeroPoint() {
+    this.actor.spendHeroPoint();
+  }
+
+  /**
+   * Manually clear Hero Points' daily-use counter — a fallback for a
+   * rest handled narratively rather than through the Rest & Recovery
+   * prompt below (which also clears it automatically on an 8+ hour rest).
+   */
+  static #onResetHeroPointsDay() {
+    this.actor.update({ "system.heroPoints.usedToday": 0 });
+  }
+
+  /**
    * Manually clear Second Wind's daily-use counter — a fallback for a
    * rest handled narratively rather than through the Rest & Recovery
    * prompt below (which also clears it automatically on an 8+ hour rest).
@@ -934,5 +1207,15 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     const status = target.dataset.status;
     const active = this.actor.statuses?.has(status) ?? false;
     this.actor.toggleStatusEffect(status, { active: !active });
+  }
+
+  /**
+   * Flip this actor's own sheet lock (per-document memory, per the user's
+   * explicit choice — not a single global client setting). Defaults to
+   * locked when unset, so a brand new actor opens locked the first time.
+   */
+  static async #onToggleSheetLock() {
+    const locked = this.actor.getFlag(game.system.id, "locked") ?? true;
+    await this.actor.setFlag(game.system.id, "locked", !locked);
   }
 }

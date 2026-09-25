@@ -1,5 +1,6 @@
 import LastArcItemBaseData from "./item-base.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
+import { craftingSchema } from "./shared-fields.mjs";
 
 const { SchemaField, NumberField, StringField } = foundry.data.fields;
 
@@ -49,6 +50,20 @@ export default class LastArcEquipmentBaseData extends LastArcItemBaseData {
     // reference, not a copy — editing the Material updates every item
     // it's socketed into.
     schema.materialUuid = new StringField({ required: false, initial: "" });
+
+    // How abundant/hard-to-find this item is in shops (Chapter 7's
+    // Availability ratings — Common/Uncommon/Rare/Exotic/Epic/
+    // Legendary/Mythic), also gating which items a new character can
+    // access at creation (see LAST_ARC.availability's own comment).
+    schema.availability = new StringField({
+      required: true,
+      initial: "common",
+      choices: Object.keys(LAST_ARC.availability)
+    });
+
+    // Crafting recipe (Chapter 7's own "Smithing: DC ##(materials)" /
+    // "Alchemy: DC ##(materials)" lines) — see shared-fields.mjs.
+    schema.crafting = craftingSchema();
 
     return schema;
   }

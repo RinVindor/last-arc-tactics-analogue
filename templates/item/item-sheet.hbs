@@ -1,6 +1,10 @@
 <form class="last-arc-item" autocomplete="off">
 
   <header class="sheet-header">
+    <button type="button" class="sheet-lock-toggle" data-action="toggleSheetLock"
+            title="{{#if locked}}{{localize 'LASTARC.SheetLocked'}}{{else}}{{localize 'LASTARC.SheetUnlocked'}}{{/if}}">
+      <i class="fas {{#if locked}}fa-lock{{else}}fa-lock-open{{/if}}"></i>
+    </button>
     <img class="item-portrait" src="{{item.img}}" data-action="editImage" data-edit="img" title="{{item.name}}">
     <input class="item-name" type="text" name="name" value="{{item.name}}" placeholder="Item Name">
   </header>
@@ -10,7 +14,7 @@
     {{#unless isConceptualItem}}
     <div class="field-row">
       <label>Quantity</label>
-      <input type="number" name="system.quantity" value="{{system.quantity}}" min="0">
+      <input type="number" class="always-editable" name="system.quantity" value="{{system.quantity}}" min="0">
       <label>Bulk (per unit)</label>
       <input type="number" name="system.bulk" value="{{system.bulk}}" step="0.01" min="0"
              title="Chapter 10: an item's overall cumbersome nature, not just simple weight. This item's stack contributes Bulk × Quantity to its carrier's total, unless it's stored inside a Bag. Use 0.1 for a &quot;Light bulk (1/10)&quot; item (potions, scrolls, prosthetics, accessories, etc.); for ammunition batches ('every 10 units... weighs 1/10 bulk'), that's 0.01 per single unit.">
@@ -31,16 +35,16 @@
         {{/each}}
       </select>
       <label>Break Gauge</label>
-      <input type="number" name="system.breakGauge.value" value="{{system.breakGauge.value}}" min="0" max="5"
+      <input type="number" class="always-editable" name="system.breakGauge.value" value="{{system.breakGauge.value}}" min="0" max="5"
              title="This item's own position on its Break Gauge (0 = pristine, 5 = disabled/destroyed).">
     </div>
     <div class="field-row">
       <label>Durability (misc)</label>
-      <input type="number" name="system.durabilityMisc" value="{{system.durabilityMisc}}" title="Added to the size-based baseline.">
+      <input type="number" class="misc-input" name="system.durabilityMisc" value="{{system.durabilityMisc}}" title="Added to the size-based baseline.">
       <label>Break DC (misc)</label>
-      <input type="number" name="system.breakDCMisc" value="{{system.breakDCMisc}}" title="Added to the size-based baseline.">
+      <input type="number" class="misc-input" name="system.breakDCMisc" value="{{system.breakDCMisc}}" title="Added to the size-based baseline.">
       <label>Ref Defence (misc)</label>
-      <input type="number" name="system.objectRefDefenceMisc" value="{{system.objectRefDefenceMisc}}" title="Added to the size-based baseline (used when this item is attacked as an object).">
+      <input type="number" class="misc-input" name="system.objectRefDefenceMisc" value="{{system.objectRefDefenceMisc}}" title="Added to the size-based baseline (used when this item is attacked as an object).">
     </div>
     <div class="field-row static-stats">
       <span>Durability: <strong>{{system.durability}}</strong></span>
@@ -64,6 +68,48 @@
       </div>
       {{/if}}
     </div>
+
+    <div class="field-row">
+      <label>Availability</label>
+      <select name="system.availability">
+        {{#each availabilityOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.availability)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Crafting Recipe</label>
+    </div>
+    <div class="field-row">
+      <label>Skill</label>
+      <select name="system.crafting.skill">
+        <option value="" {{#unless system.crafting.skill}}selected{{/unless}}></option>
+        {{#each skillOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.crafting.skill)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>DC</label>
+      <input type="number" name="system.crafting.dc" value="{{system.crafting.dc}}" min="0">
+    </div>
+    <div class="field-row">
+      <label>Material 1</label>
+      <input type="text" name="system.crafting.material1.name" value="{{system.crafting.material1.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material1.quantity" value="{{system.crafting.material1.quantity}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>Material 2</label>
+      <input type="text" name="system.crafting.material2.name" value="{{system.crafting.material2.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material2.quantity" value="{{system.crafting.material2.quantity}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>Material 3</label>
+      <input type="text" name="system.crafting.material3.name" value="{{system.crafting.material3.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material3.quantity" value="{{system.crafting.material3.quantity}}" min="1">
+    </div>
     {{/if}}
 
     {{#if (eq item.type "weapon")}}
@@ -78,6 +124,12 @@
       <select name="system.attackAttribute">
         {{#each attributeOptions as |a|}}
         <option value="{{a.key}}" {{#if (eq a.key ../system.attackAttribute)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>Category</label>
+      <select name="system.category">
+        {{#each weaponCategoryOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq c.key ../system.category)}}selected{{/if}}>{{c.label}}</option>
         {{/each}}
       </select>
     </div>
@@ -148,6 +200,15 @@
         <option value="mystic" {{#if (eq system.category "mystic")}}selected{{/if}}>Mystic</option>
         <option value="shield" {{#if (eq system.category "shield")}}selected{{/if}}>Shield</option>
       </select>
+      {{#if (eq system.category "shield")}}
+      <label>Block Skill</label>
+      <select name="system.skill" title="Which Weapon Skill resolves this shield's Block roll (Chapter 7's Shield Sizes).">
+        <option value="" {{#unless system.skill}}selected{{/unless}}></option>
+        {{#each weaponSkillOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.skill)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      {{/if}}
     </div>
     <div class="field-row">
       <label>Reflex Bonus</label>
@@ -320,6 +381,133 @@
       <label>Special</label>
       <textarea name="system.special" placeholder="Rules text that doesn't fit a numeric field above, e.g. 'This weapon's damage becomes holy instead of slashing.'">{{system.special}}</textarea>
     </div>
+
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Gathering &amp; Crafting (Chapter 7 Resources)</label>
+    </div>
+    <div class="field-row">
+      <label>Gather DC</label>
+      <input type="number" name="system.gatherDC" value="{{system.gatherDC}}" min="0" placeholder="blank = not gathered">
+    </div>
+    <div class="field-row">
+      <label>Craft Skill</label>
+      <select name="system.crafting.skill">
+        <option value="" {{#unless system.crafting.skill}}selected{{/unless}}></option>
+        {{#each skillOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.crafting.skill)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>DC</label>
+      <input type="number" name="system.crafting.dc" value="{{system.crafting.dc}}" min="0">
+    </div>
+    <div class="field-row">
+      <label>Material 1</label>
+      <input type="text" name="system.crafting.material1.name" value="{{system.crafting.material1.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material1.quantity" value="{{system.crafting.material1.quantity}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>Material 2</label>
+      <input type="text" name="system.crafting.material2.name" value="{{system.crafting.material2.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material2.quantity" value="{{system.crafting.material2.quantity}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>Material 3</label>
+      <input type="text" name="system.crafting.material3.name" value="{{system.crafting.material3.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material3.quantity" value="{{system.crafting.material3.quantity}}" min="1">
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "gear")}}
+    <div class="field-row">
+      <label>Category</label>
+      <input type="text" name="system.category" value="{{system.category}}" placeholder="e.g. potion, poison, scroll, score, general">
+      <label>Availability</label>
+      <select name="system.availability">
+        {{#each availabilityOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.availability)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Crafting Recipe</label>
+    </div>
+    <div class="field-row">
+      <label>Skill</label>
+      <select name="system.crafting.skill">
+        <option value="" {{#unless system.crafting.skill}}selected{{/unless}}></option>
+        {{#each skillOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.crafting.skill)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>DC</label>
+      <input type="number" name="system.crafting.dc" value="{{system.crafting.dc}}" min="0">
+    </div>
+    <div class="field-row">
+      <label>Material 1</label>
+      <input type="text" name="system.crafting.material1.name" value="{{system.crafting.material1.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material1.quantity" value="{{system.crafting.material1.quantity}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>Material 2</label>
+      <input type="text" name="system.crafting.material2.name" value="{{system.crafting.material2.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material2.quantity" value="{{system.crafting.material2.quantity}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>Material 3</label>
+      <input type="text" name="system.crafting.material3.name" value="{{system.crafting.material3.name}}" placeholder="Material name">
+      <label>Qty</label>
+      <input type="number" name="system.crafting.material3.quantity" value="{{system.crafting.material3.quantity}}" min="1">
+    </div>
+
+    {{#if (eq system.category "poison")}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Poison (Chapter 7) — "attacks the infected target's Fort Defence at the start of each of the target's turns until removed." All 4 delivery methods can be toggled on together (e.g. Ingested/Injury).</label>
+    </div>
+    <div class="field-row poison-type-row">
+      <label class="poison-type-check" title="Applied to a weapon — see the Apply-to-Weapon button on the inventory row.">
+        <input type="checkbox" name="system.poison.types.injury" {{#if system.poison.types.injury}}checked{{/if}}> Injury
+      </label>
+      <label class="poison-type-check" title="Applied to an item/surface — attacks on contact.">
+        <input type="checkbox" name="system.poison.types.contact" {{#if system.poison.types.contact}}checked{{/if}}> Contact
+      </label>
+      <label class="poison-type-check" title="Consumed by the target — e.g. slipped into a drink.">
+        <input type="checkbox" name="system.poison.types.ingested" {{#if system.poison.types.ingested}}checked{{/if}}> Ingested
+      </label>
+      <label class="poison-type-check" title="A gas/vapour — placed as an Area Template, same as a burst spell.">
+        <input type="checkbox" name="system.poison.types.inhaled" {{#if system.poison.types.inhaled}}checked{{/if}}> Inhaled
+      </label>
+    </div>
+    <div class="field-row">
+      <label>Attack Formula</label>
+      <input type="text" name="system.poison.attackFormula" value="{{system.poison.attackFormula}}" placeholder="e.g. 1d20+15" title="The poison's own potency roll vs. the target's Fortitude Defence — not a skill check, never explodes/crits/fumbles.">
+      <label>Removal DC</label>
+      <input type="number" name="system.poison.removalDC" value="{{system.poison.removalDC}}" min="0" title="Medicine DC to remove the poison once it's taken hold.">
+    </div>
+    <div class="field-row">
+      <label>Effect Formula</label>
+      <input type="text" name="system.poison.effectFormula" value="{{system.poison.effectFormula}}" placeholder="e.g. 2d6 (blank for Break Gauge/status-only)">
+      <label>Resource</label>
+      <select name="system.poison.effectResource">
+        <option value="hp" {{#if (eq system.poison.effectResource "hp")}}selected{{/if}}>HP (damage)</option>
+        <option value="mp" {{#if (eq system.poison.effectResource "mp")}}selected{{/if}}>MP (drain)</option>
+      </select>
+    </div>
+    <div class="field-row" title="Only meaningful for an Inhaled poison — placed via the inventory row's Place Template button, same as a burst spell.">
+      <label>Area Template (Inhaled)</label>
+      <select name="system.area.shape">
+        {{#each areaShapeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.area.shape)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>Size (squares)</label>
+      <input type="number" name="system.area.size" value="{{system.area.size}}" min="0" title="No range is printed for Inhaled poisons in the book, so this defaults to a 1-square burst at the point placed — edit as needed.">
+    </div>
+    {{/if}}
     {{/if}}
 
     {{#if (eq item.type "spell")}}
@@ -580,6 +768,18 @@
       <input type="checkbox" name="system.repeatable" {{#if system.repeatable}}checked{{/if}}
         title="On if the book says this technick may be taken more than once (e.g. Extra Second Wind, Skill Focus, Weapon Proficiency).">
     </div>
+    {{#if (eq item.name "Weapon Proficiency")}}
+    <div class="field-row">
+      <label>Weapon Category</label>
+      <select name="system.weaponCategory">
+        <option value="" {{#unless system.weaponCategory}}selected{{/unless}}>(select a group)</option>
+        {{#each weaponCategoryOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq c.key ../system.weaponCategory)}}selected{{/if}}>{{c.label}}</option>
+        {{/each}}
+      </select>
+      <span class="hint">Which group THIS copy grants proficiency in.</span>
+    </div>
+    {{/if}}
     {{/if}}
 
     {{#if (eq item.type "action")}}
@@ -809,6 +1009,32 @@
         {{/each}}
       </select>
     </div>
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Universal (Chapter 10) — applies on any actor type this is dropped on</label>
+    </div>
+    <div class="field-row">
+      <label>Grapple Modifier</label>
+      <input type="number" class="narrow-input" name="system.grappleModifier" value="{{system.grappleModifier}}">
+      <label>Break Threshold Bonus</label>
+      <input type="number" class="narrow-input" name="system.breakThresholdBonus" value="{{system.breakThresholdBonus}}">
+    </div>
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>Beast-only (Chapter 16) — only takes effect on a Beast actor; harmless on Character/NPC</label>
+    </div>
+    <div class="field-row">
+      {{#each attributeOptions as |a|}}
+      <label>{{a.label}}</label>
+      <input type="number" class="narrow-input" name="system.attributeAdjustments.{{a.key}}" value="{{lookup ../system.attributeAdjustments a.key}}">
+      {{/each}}
+    </div>
+    <div class="field-row">
+      <label>Ref Defence Modifier</label>
+      <input type="number" class="narrow-input" name="system.reflexDefenceModifier" value="{{system.reflexDefenceModifier}}">
+      <label>Stealth Modifier</label>
+      <input type="number" class="narrow-input" name="system.stealthModifier" value="{{system.stealthModifier}}">
+      <label>Bulk Multiplier</label>
+      <input type="number" class="narrow-input" name="system.bulkMultiplier" value="{{system.bulkMultiplier}}" min="0" step="0.01" title="Reference only — this system's Bulk math has no per-size scaling hook yet.">
+    </div>
     {{/if}}
 
     {{#if (eq item.type "trait")}}
@@ -816,6 +1042,97 @@
       <label>Category</label>
       <select name="system.category">
         {{#each traitCategoryOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq c.key ../system.category)}}selected{{/if}}>{{c.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "naturalAttack")}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.NaturalAttackType"}}</label>
+      <select name="system.attackType">
+        {{#each naturalAttackTypeOptions as |t|}}
+        <option value="{{t.key}}" {{#if (eq t.key ../system.attackType)}}selected{{/if}}>{{t.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.NaturalAttackDamageAttribute"}}</label>
+      <select name="system.damageAttribute">
+        {{#each naturalAttackAttributeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.damageAttribute)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.NaturalAttackCount"}}</label>
+      <input type="number" class="narrow-input" name="system.count" value="{{system.count}}" min="1">
+      <label>{{localize "LASTARC.Misc"}}</label>
+      <input type="number" class="narrow-input misc-input" name="system.misc" value="{{system.misc}}">
+    </div>
+    <div class="field-row checkbox">
+      <label><input type="checkbox" name="system.isSpecialAttack" {{#if system.isSpecialAttack}}checked{{/if}}> {{localize "LASTARC.IsSpecialAttack"}}</label>
+      <span class="field-hint">{{localize "LASTARC.IsSpecialAttackHint"}}</span>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "naturalArmor")}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.DamageReduction"}}</label>
+      <input type="number" class="narrow-input" name="system.dr" value="{{system.dr}}" min="0">
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.NaturalArmorHint"}}</label>
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "temperament")}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.Temperament"}}</label>
+      <select name="system.temperament">
+        {{#each temperamentOptions as |t|}}
+        <option value="{{t.key}}" {{#if (eq t.key ../system.temperament)}}selected{{/if}}>{{t.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if (eq system.temperament "helpful")}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.TemperamentFallback"}}</label>
+      <select name="system.fallback">
+        {{#each temperamentFallbackOptions as |t|}}
+        <option value="{{t.key}}" {{#if (eq t.key ../system.fallback)}}selected{{/if}}>{{t.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{/if}}
+    {{/if}}
+
+    {{#if (eq item.type "additionalTrait")}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.AdditionalTraits"}}</label>
+      <select name="system.key">
+        {{#each additionalTraitKeyOptions as |t|}}
+        <option value="{{t.key}}" {{#if (eq t.key ../system.key)}}selected{{/if}}>{{t.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if (or (eq system.key "blindsense") (eq system.key "lifesense") (eq system.key "scent") (eq system.key "tremorsense"))}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.DetectionRange"}}</label>
+      <input type="number" class="narrow-input" name="system.range" value="{{system.range}}" min="0"> ft
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.DetectionRangeHint"}}</label>
+    </div>
+    {{/if}}
+    {{/if}}
+
+    {{#if (eq item.type "creatureCategory")}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.CreatureCategory"}}</label>
+      <select name="system.category">
+        {{#each creatureCategoryOptions as |c|}}
         <option value="{{c.key}}" {{#if (eq c.key ../system.category)}}selected{{/if}}>{{c.label}}</option>
         {{/each}}
       </select>

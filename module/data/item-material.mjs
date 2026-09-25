@@ -1,4 +1,5 @@
 import LastArcItemBaseData from "./item-base.mjs";
+import { craftingSchema } from "./shared-fields.mjs";
 
 const { NumberField, StringField } = foundry.data.fields;
 
@@ -19,6 +20,20 @@ export default class LastArcMaterialData extends LastArcItemBaseData {
 
   static defineSchema() {
     const schema = super.defineSchema();
+
+    // The DC to find/harvest this Resource Item out in the world
+    // (Chapter 7's Resources table "Gather" column) — null/blank for a
+    // material that's never gathered this way (only ever bought,
+    // looted, or itself crafted from other materials via `crafting`
+    // below).
+    schema.gatherDC = new NumberField({ required: false, integer: true, nullable: true, initial: null, min: 0 });
+
+    // Some higher-tier Resources are themselves synthesized from other
+    // Resources (Chapter 7's Resources table "Craft" column, e.g.
+    // Adamantite from Mythril + Orichalcum) — same recipe shape as
+    // item-equipment-base.mjs's own `crafting` (shared-fields.mjs).
+    // Blank/no skill set for a material with no such recipe.
+    schema.crafting = craftingSchema();
 
     // ----- General object properties (Chapter 10 Object Statistics) -----
     schema.durabilityBonus = new NumberField({ required: true, integer: true, initial: 0 });

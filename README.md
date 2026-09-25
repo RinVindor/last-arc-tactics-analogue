@@ -388,6 +388,8 @@ lang/en.json                    Localization strings
 css/last-arc.css                Sheet styling
 macros/create-starter-actions.js  Paste into a Foundry Macro to bulk-create starter Action items
 macros/create-spell-compendium.js  Paste into a Foundry Macro to bulk-create the full 74-spell catalog
+macros/create-bestiary-items.js  Paste into a Foundry Macro to bulk-create the Chapter 16 Bestiary item library (Temperaments, Creature Categories, Additional Traits, Natural Attacks, Natural Armour), nested under a Bestiary folder
+macros/create-size-items.js  Paste into a Foundry Macro to bulk-create the 9 Chapter 10 Size items (Fine through Colossal), filed into a Sizes folder
 ```
 
 ## Extending this system

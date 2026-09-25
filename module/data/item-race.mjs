@@ -50,7 +50,7 @@ export default class LastArcRaceData extends foundry.abstract.TypeDataModel {
       // and freeAdjustment is how much (per the book, always 2, but left
       // editable rather than hard-coded).
       freeAdjustment: new NumberField({ required: true, integer: true, initial: 0 }),
-      freeAdjustmentAttribute: new StringField({ required: false, initial: "", choices: ["", ...attributeKeys] }),
+      freeAdjustmentAttribute: new StringField({ required: false, blank: true, initial: "", choices: ["", ...attributeKeys] }),
 
       // Hard caps on the FINAL (base + racial) score, per Chapter 2's
       // race tables. Left at null (the default) for any attribute this

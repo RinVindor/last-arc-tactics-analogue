@@ -12,7 +12,10 @@ const { ItemSheetV2 } = foundry.applications.sheets;
  * possession. The shared top field-row in item-sheet.hbs is hidden for
  * all of these via context.isConceptualItem below.
  */
-const CONCEPTUAL_TYPES = ["action", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait"];
+const CONCEPTUAL_TYPES = [
+  "action", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait",
+  "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory"
+];
 
 export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
@@ -42,9 +45,21 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       removeFeature: LastArcItemSheet.#onRemoveFeature,
       editFeature: LastArcItemSheet.#onEditFeature,
       grantFeature: LastArcItemSheet.#onGrantFeature,
-      removeGrantItem: LastArcItemSheet.#onRemoveGrantItem
+      removeGrantItem: LastArcItemSheet.#onRemoveGrantItem,
+      toggleSheetLock: LastArcItemSheet.#onToggleSheetLock
     }
   };
+
+  /**
+   * Same per-document sheet lock as the actor sheets (see
+   * actor-sheet.mjs's LOCKABLE_SELECTOR doc comment for the full
+   * reasoning) — "build/config" fields lock, while anything tagged
+   * ".misc-input" or ".always-editable" (a stack's Quantity, an
+   * equipment item's current Break Gauge value — both change during
+   * ordinary play rather than at build time) and all checkboxes stay
+   * editable regardless of lock state.
+   */
+  static LOCKABLE_SELECTOR = 'input:not([type="checkbox"]):not(.misc-input):not(.always-editable), select:not(.always-editable), textarea:not(.always-editable)';
 
   /**
    * Which of a Class/Advanced Class item's own two tabs is showing —
@@ -88,6 +103,17 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   _onRender(context, options) {
     super._onRender(context, options);
     this.#dragDrop.forEach(d => d.bind(this.element));
+
+    const form = this.element.querySelector("form.last-arc-item");
+    if (form) {
+      form.classList.toggle("sheet-locked", context.locked);
+      if (context.locked) {
+        for (const el of form.querySelectorAll(LastArcItemSheet.LOCKABLE_SELECTOR)) {
+          if (el.tagName === "SELECT") el.disabled = true;
+          else el.readOnly = true;
+        }
+      }
+    }
   }
 
   /**
@@ -295,17 +321,27 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     await this.item.removeGrantItem(target.dataset.uuid);
   }
 
+  /** Flip this Item's own sheet lock (per-document memory). */
+  static async #onToggleSheetLock() {
+    const locked = this.item.getFlag(game.system.id, "locked") ?? true;
+    await this.item.setFlag(game.system.id, "locked", !locked);
+  }
+
   /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     context.item = this.item;
     context.system = this.item.system;
     context.itemTab = this.itemTab;
+    context.locked = this.item.getFlag(game.system.id, "locked") ?? true;
     context.skillOptions = Object.entries(LAST_ARC.skills).map(([key, s]) => ({
       key, label: game.i18n.localize(s.label)
     }));
     context.weaponSkillOptions = Object.entries(LAST_ARC.weaponSkills).map(([key, s]) => ({
       key, label: game.i18n.localize(s.label)
+    }));
+    context.weaponCategoryOptions = Object.entries(LAST_ARC.weaponCategories).map(([key, label]) => ({
+      key, label: game.i18n.localize(label)
     }));
     context.attributeOptions = Object.entries(LAST_ARC.attributes).map(([key, l]) => ({
       key, label: game.i18n.localize(l)
@@ -334,10 +370,35 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.sizeOptions = Object.entries(LAST_ARC.sizes).map(([key, label]) => ({
       key, label: game.i18n.localize(label)
     }));
+    context.availabilityOptions = Object.entries(LAST_ARC.availability).map(([key, label]) => ({
+      key, label: game.i18n.localize(label)
+    }));
     context.isEquipment = EQUIPMENT_TYPES.includes(this.item.type);
     context.isConceptualItem = CONCEPTUAL_TYPES.includes(this.item.type);
     context.traitCategoryOptions = ["language", "sense", "immunity", "resistance", "weakness"].map(key => ({
       key, label: game.i18n.localize(`LASTARC.TraitCategory${key.charAt(0).toUpperCase()}${key.slice(1)}`)
+    }));
+
+    // Chapter 16 Bestiary item types (Natural Attack/Natural Armour/
+    // Temperament/Additional Trait — see data/item-natural-attack.mjs
+    // etc.), same option-list pattern as everything else above.
+    context.naturalAttackTypeOptions = Object.entries(LAST_ARC.naturalAttackTypes).map(([key, l]) => ({
+      key, label: game.i18n.localize(l)
+    }));
+    context.naturalAttackAttributeOptions = ["str", "agi", "vit", "mnd", "chr"].map(key => ({
+      key, label: game.i18n.localize(LAST_ARC.attributeAbbreviations[key])
+    }));
+    context.temperamentOptions = Object.entries(LAST_ARC.temperaments).map(([key, l]) => ({
+      key, label: game.i18n.localize(l)
+    }));
+    context.temperamentFallbackOptions = ["aggressive", "territorial", "defensive", "timid"].map(key => ({
+      key, label: game.i18n.localize(LAST_ARC.temperaments[key])
+    }));
+    context.additionalTraitKeyOptions = Object.entries(LAST_ARC.additionalTraits).map(([key, l]) => ({
+      key, label: game.i18n.localize(l)
+    }));
+    context.creatureCategoryOptions = Object.entries(LAST_ARC.creatureCategories).map(([key, l]) => ({
+      key, label: game.i18n.localize(l)
     }));
 
     // Class/Advanced Class's own referenced Class Features (already

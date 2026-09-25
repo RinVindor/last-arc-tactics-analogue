@@ -21,12 +21,15 @@
  * these, open the action's sheet first and change "Weapon Skill" to
  * match (or duplicate the action once per weapon type you use).
  *
+ * Safe to re-run: every action is matched by name first and reused
+ * rather than duplicated, and the folder is reused if it already exists.
+ *
  * HOW TO USE:
  *  1. In Foundry, open the Macros directory (bottom of the sidebar).
  *  2. Create a new Macro, type "Script", and paste this entire file in.
- *  3. Click the macro to run it. It creates world Items; check the
- *     Items sidebar afterward. Running it again will create duplicates,
- *     so delete the old set first if you want to re-run it.
+ *  3. Click the macro to run it. It creates world Items, filed into an
+ *     "Actions" folder in the Items sidebar, and reports how many were
+ *     created/skipped in a chat message and the console (F12).
  *  4. Drag any of them onto a character sheet's Actions tab (or onto
  *     the sheet generally) to add that action to the character.
  */
@@ -242,22 +245,59 @@ const ACTIONS = [
 ];
 
 (async () => {
-  const items = ACTIONS.map(a => ({
-    name: a.name,
-    type: "action",
-    system: {
-      category: a.category,
-      provokesCounterattack: a.provokesCounterattack ?? false,
-      description: a.description,
-      rollType: a.rollType ?? "none",
-      checkKey: a.checkKey ?? "",
-      checkModifier: a.checkModifier ?? 0,
-      targetNumber: a.targetNumber ?? null,
-      targetNumberBonus: a.targetNumberBonus ?? 0,
-      appliesStatus: a.appliesStatus ?? "none"
-    }
-  }));
+  const SYSTEM_ID = "last-arc-tactics-analogue";
+  if (game.system.id !== SYSTEM_ID) {
+    ui.notifications.error("This macro is for the Last Arc: Tactics Analogue system.");
+    return;
+  }
 
-  const created = await Item.createDocuments(items);
-  ui.notifications.info(`Last Arc: created ${created.length} starter Action items in the Items sidebar.`);
+  // ----- Folder: file every starter action under "Actions" -----
+  async function getOrCreateFolder(name, parentId = null) {
+    let folder = game.folders.find(f => f.type === "Item" && f.name === name && (f.folder?.id ?? null) === parentId);
+    if (folder) return folder;
+    return Folder.create({ name, type: "Item", folder: parentId, sorting: "a" });
+  }
+
+  const actionsFolder = await getOrCreateFolder("Actions");
+
+  const existingNames = new Set(game.items.filter(i => i.type === "action").map(i => i.name));
+  const toCreate = [];
+  const skipped = [];
+
+  for (const a of ACTIONS) {
+    if (existingNames.has(a.name)) {
+      skipped.push(a.name);
+      continue;
+    }
+    toCreate.push({
+      name: a.name,
+      type: "action",
+      folder: actionsFolder.id,
+      system: {
+        category: a.category,
+        provokesCounterattack: a.provokesCounterattack ?? false,
+        description: a.description,
+        rollType: a.rollType ?? "none",
+        checkKey: a.checkKey ?? "",
+        checkModifier: a.checkModifier ?? 0,
+        targetNumber: a.targetNumber ?? null,
+        targetNumberBonus: a.targetNumberBonus ?? 0,
+        appliesStatus: a.appliesStatus ?? "none"
+      }
+    });
+  }
+
+  let created = [];
+  if (toCreate.length) {
+    created = await Item.createDocuments(toCreate);
+  }
+
+  const message = `<div class="last-arc-attack"><strong>Create Starter Actions</strong>`
+    + `<div class="attack-note">Created ${created.length} action${created.length === 1 ? "" : "s"}${skipped.length ? `, skipped ${skipped.length} already present` : ""}.</div>`
+    + `<div class="attack-note">Filed into the Actions folder in the Items sidebar — drag any onto a character sheet's Actions tab (or onto the sheet generally) to add it.</div></div>`;
+
+  ui.notifications.info(`Last Arc: created ${created.length} starter Action item(s)${skipped.length ? `, skipped ${skipped.length} existing` : ""}.`);
+  ChatMessage.create({ content: message, whisper: ChatMessage.getWhisperRecipients("GM") });
+
+  console.log("Last Arc | Create Starter Actions:", { created: created.map(i => i.name), skipped });
 })();

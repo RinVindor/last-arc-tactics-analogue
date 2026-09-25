@@ -12,6 +12,7 @@
       {{/if}}
     </div>
 
+    {{#unless hideSizeSlot}}
     <div class="trait-slot">
       <span class="trait-slot-label">{{localize "LASTARC.Size"}}</span>
       {{#if sizeItem}}
@@ -23,6 +24,7 @@
       <span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>
       {{/if}}
     </div>
+    {{/unless}}
 
     <div class="trait-slot">
       <span class="trait-slot-label">{{localize "LASTARC.Ethos"}}</span>
@@ -37,18 +39,14 @@
     </div>
   </div>
 
-  <div class="trait-lists">
-    <div class="trait-list-group">
-      <span class="trait-slot-label">{{localize "LASTARC.Languages"}}</span>
-      <div class="trait-chip-list">
-        {{#each languageTraits as |t|}}
-        <span class="trait-chip" data-item-id="{{t.id}}">
-          <span class="trait-chip-name" data-action="itemEdit">{{t.name}}</span>
-          <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
-        </span>
-        {{/each}}
-        {{#unless languageTraits.length}}<span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>{{/unless}}
-      </div>
+  <div class="trait-row">
+    <div class="trait-slot">
+      <span class="trait-slot-label">{{localize "LASTARC.PassivePerception"}}</span>
+      {{#if passivePerceptionName}}
+      <input type="number" class="narrow-input" name="{{passivePerceptionName}}" value="{{passivePerception}}">
+      {{else}}
+      <span class="static-value">{{passivePerception}}</span>
+      {{/if}}
     </div>
 
     <div class="trait-list-group">
@@ -64,6 +62,21 @@
       </div>
     </div>
 
+    <div class="trait-list-group">
+      <span class="trait-slot-label">{{localize "LASTARC.Languages"}}</span>
+      <div class="trait-chip-list">
+        {{#each languageTraits as |t|}}
+        <span class="trait-chip" data-item-id="{{t.id}}">
+          <span class="trait-chip-name" data-action="itemEdit">{{t.name}}</span>
+          <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+        </span>
+        {{/each}}
+        {{#unless languageTraits.length}}<span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>{{/unless}}
+      </div>
+    </div>
+  </div>
+
+  <div class="trait-row">
     <div class="trait-list-group">
       <span class="trait-slot-label">{{localize "LASTARC.Immunities"}}</span>
       <div class="trait-chip-list">

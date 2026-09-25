@@ -92,6 +92,51 @@ LAST_ARC.weaponSkills = {
 LAST_ARC.nonProficientWeaponPenalty = -5;
 
 /* -------------------------------------------- */
+/*  Weapon Categories (Chapter 7: Equipage)      */
+/* -------------------------------------------- */
+
+// A weapon's own "form and function" grouping (item-weapon.mjs's
+// `category` field) — a finer-grained, separate layer from the broad
+// Weapon Skills above. "A swordsman may use any sword as effectively as
+// the next" (Chapter 7) implies the reverse too: a character untrained
+// in a given weapon CATEGORY (regardless of their broad Weapon Skill)
+// suffers the same flat -5 (LAST_ARC.nonProficientWeaponPenalty),
+// removed by taking the matching "Weapon Proficiency (<category>)"
+// technick — see LastArcActor#_prepareCharacterData's
+// weaponCategoryProficiencies handling.
+LAST_ARC.weaponCategories = {
+  axes: "LASTARC.WeaponCategoryAxes",
+  bludgeons: "LASTARC.WeaponCategoryBludgeons",
+  bows: "LASTARC.WeaponCategoryBows",
+  crossbows: "LASTARC.WeaponCategoryCrossbows",
+  knives: "LASTARC.WeaponCategoryKnives",
+  polearms: "LASTARC.WeaponCategoryPolearms",
+  staves: "LASTARC.WeaponCategoryStaves",
+  swords: "LASTARC.WeaponCategorySwords"
+};
+
+/* -------------------------------------------- */
+/*  Armour Check Penalty (Chapter 5/7)           */
+/* -------------------------------------------- */
+
+// The flat penalty applied to certain skill/Weapon Skill checks while
+// wearing an armour category (item-armor.mjs's `category`) the wearer
+// isn't proficient with — Chapter 7's "LIGHT ARMOUR (-5)" / "HEAVY
+// ARMOUR (-10)" / "MYSTIC ARMOUR (-2)" table headers. Removed by the
+// matching "Armour Proficiency (<category>)" technick. Shields have
+// their own, separate, ungated Shield Proficiency technick (Tier 3 —
+// not automated) so "shield" isn't included here.
+LAST_ARC.armorCheckPenalty = {
+  light: -5,
+  heavy: -10,
+  mystic: -2
+};
+
+// Chapter 5's skill table "Use Armour Check Penalty?" column — every
+// Weapon Skill, plus this subset of the general Skills list.
+LAST_ARC.armorCheckPenaltySkills = ["acrobatics", "athletics", "pilot", "ride", "stealth", "survival"];
+
+/* -------------------------------------------- */
 /*  Break Gauge (Chapter 10: Combat)             */
 /* -------------------------------------------- */
 
@@ -285,6 +330,28 @@ LAST_ARC.damageTypes = {
 };
 
 /* -------------------------------------------- */
+/*  Equipment Availability (Chapter 7)           */
+/* -------------------------------------------- */
+
+// How abundant a piece of equipment is in shops — a d% roll against the
+// listed chance whenever a character shops for it (Common is always
+// in stock). Also gates what a new character can access at creation:
+// everyone starts limited to Common; a GM should allow level 4+ access
+// to Uncommon, level 8+ to Rare, level 12+ to Exotic, and may grant
+// limited Epic access depending on the campaign. Epic/Legendary/Mythic
+// items are never found in shops at all — only crafted or earned
+// through play.
+LAST_ARC.availability = {
+  common: "LASTARC.AvailabilityCommon",
+  uncommon: "LASTARC.AvailabilityUncommon",
+  rare: "LASTARC.AvailabilityRare",
+  exotic: "LASTARC.AvailabilityExotic",
+  epic: "LASTARC.AvailabilityEpic",
+  legendary: "LASTARC.AvailabilityLegendary",
+  mythic: "LASTARC.AvailabilityMythic"
+};
+
+/* -------------------------------------------- */
 /*  Action Economy (Chapter 10: Combat)          */
 /* -------------------------------------------- */
 
@@ -322,6 +389,13 @@ LAST_ARC.sizes = {
 // creatures are penalised; larger creatures get a bonus — the opposite
 // sign convention from an object's size-based Reflex modifier below,
 // since being big helps you grapple but makes you easier to hit.
+//
+// No longer read at runtime anywhere — like LAST_ARC.races before it,
+// this now exists purely as reference/seed data for macros/create-
+// size-items.js. The actual grappleModifier a size applies lives on
+// each dropped "size" Item itself (see data/item-size.mjs), the same
+// way a Race item carries its own attribute adjustments rather than a
+// fixed dropdown.
 LAST_ARC.grappleSizeModifier = {
   fine: -20,
   diminutive: -15,
@@ -337,6 +411,10 @@ LAST_ARC.grappleSizeModifier = {
 // Break Threshold bonus by size (Chapter 10) — larger creatures can
 // take more damage before their fighting ability is reduced. Sizes
 // smaller than Medium gain no bonus (i.e. 0, same as Medium).
+//
+// No longer read at runtime anywhere — seed data for macros/create-
+// size-items.js only; see the grappleSizeModifier comment above (the
+// live value is data/item-size.mjs's breakThresholdBonus field).
 LAST_ARC.breakThresholdSizeBonus = {
   fine: 0,
   diminutive: 0,
@@ -403,4 +481,195 @@ LAST_ARC.performMethods = {
   instrument: { label: "LASTARC.PerformMethodInstrument", meleePenalty: -5 },
   dance: { label: "LASTARC.PerformMethodDance", meleePenalty: -2 },
   oratory: { label: "LASTARC.PerformMethodOratory", meleePenalty: -2 }
+};
+
+/* -------------------------------------------- */
+/*  Recurring Effects (Chapter 7 and beyond)     */
+/* -------------------------------------------- */
+
+// Cosmetic "kind" label shown as a badge on the Active Effects tab for
+// a recurring effect (see helpers/recurring-effects.mjs) — poison today,
+// with Diseases and duration-based spell effects meant to reuse the
+// same engine planned for later.
+LAST_ARC.recurringEffectKinds = {
+  poison: "LASTARC.RecurringKindPoison",
+  disease: "LASTARC.RecurringKindDisease",
+  spell: "LASTARC.RecurringKindSpell"
+};
+
+/* -------------------------------------------- */
+/*  Bestiary (Chapter 16)                        */
+/* -------------------------------------------- */
+
+// "A creature's temperament determines its general behaviour before,
+// during, and after combat." Purely a GM-facing behaviour guide (the
+// book itself calls it "a generalization... not meant to be a hard
+// line") — reference only, same as this system's other unenforceable
+// table reminders (Grabbed's action restriction, etc). "Helpful/x"
+// creatures default to a second, fallback temperament when the target
+// is of an opposing ethos — see LastArcBeastData.beast.temperamentFallback.
+LAST_ARC.temperaments = {
+  aggressive: "LASTARC.TemperamentAggressive",
+  territorial: "LASTARC.TemperamentTerritorial",
+  defensive: "LASTARC.TemperamentDefensive",
+  timid: "LASTARC.TemperamentTimid",
+  helpful: "LASTARC.TemperamentHelpful"
+};
+
+// The ten Bestiary creature categories (Chapter 16's chapter-opening
+// list of statblock groupings). Modeled as a droppable, singleton
+// "creatureCategory" Item type (see data/item-creature-category.mjs) —
+// one dropped onto a Beast picks which of these ten it belongs to.
+LAST_ARC.creatureCategories = {
+  beast: "LASTARC.CreatureCategoryBeast",
+  beastkin: "LASTARC.CreatureCategoryBeastkin",
+  celestial: "LASTARC.CreatureCategoryCelestial",
+  construct: "LASTARC.CreatureCategoryConstruct",
+  dragon: "LASTARC.CreatureCategoryDragon",
+  elemental: "LASTARC.CreatureCategoryElemental",
+  fae: "LASTARC.CreatureCategoryFae",
+  giant: "LASTARC.CreatureCategoryGiant",
+  infernal: "LASTARC.CreatureCategoryInfernal",
+  undead: "LASTARC.CreatureCategoryUndead"
+};
+
+// Not printed anywhere in the book as a single rule — this system's own
+// judgment call for Lifesense's "Living creatures... are automatically
+// detected" filter (Chapter 16 Additional Traits). Undead are
+// explicitly not alive, and Constructs are built rather than born, so
+// both are treated as non-living; every other Bestiary category
+// (including Elementals, who at least breathe/act as living beings in
+// this book's fiction) is treated as living for this purpose.
+LAST_ARC.nonLivingCreatureCategories = ["undead", "construct"];
+
+// Additional Traits (Chapter 16): universal traits a Bestiary creature
+// may have. Blindsense/Lifesense/Scent/Tremorsense are wired into
+// dice.mjs's resolveAttackRoll (they blunt or ignore the Concealment
+// penalty against a detected target); Fast Healing is wired into the
+// same start-of-turn updateCombat hook as Confusion/Paralysis/Doom (see
+// helpers/status-checks.mjs's checkFastHealingStartOfTurn); Incorporeal
+// is wired into LastArcActor#applyDamage (half physical damage) and the
+// status-immunity gate (auto-immune to Oil/Drench/Grabbed — see
+// helpers/status-immunity.mjs). Hover and Truespeech have no matching
+// mechanic anywhere in this system yet (no ground-effect or language
+// automation exists at all), so they stay reference-only checkboxes.
+LAST_ARC.additionalTraits = {
+  blindsense: "LASTARC.TraitBlindsense",
+  fastHealing: "LASTARC.TraitFastHealing",
+  hover: "LASTARC.TraitHover",
+  incorporeal: "LASTARC.TraitIncorporeal",
+  lifesense: "LASTARC.TraitLifesense",
+  scent: "LASTARC.TraitScent",
+  tremorsense: "LASTARC.TraitTremorsense",
+  truespeech: "LASTARC.TraitTruespeech"
+};
+
+// Natural Attacks (Chapter 16): a beast's chosen natural weapon, rolled
+// via dice.mjs's rollNaturalAttack — d20 + the Unarmed weapon skill
+// (same as any other unarmed strike), damage dice looked up by attack
+// type + size below, NOTE 7 exploding dice applied same as any other
+// damage roll.
+LAST_ARC.naturalAttackTypes = {
+  none: "LASTARC.NaturalAttackNone",
+  bite: "LASTARC.NaturalAttackBite",
+  claw: "LASTARC.NaturalAttackClaw",
+  gore: "LASTARC.NaturalAttackGore",
+  slam: "LASTARC.NaturalAttackSlam",
+  sting: "LASTARC.NaturalAttackSting"
+};
+
+// Damage dice by natural attack type + size (Chapter 16's own table), and
+// the damage type each one deals. A flat "1" entry (Fine/Diminutive Bite,
+// say) means no die at all — just the attribute/misc modifier, same as
+// any other 0-dice formula this system already accepts.
+LAST_ARC.naturalAttackDamage = {
+  bite: { type: "piercing", bySize: { fine: "1", diminutive: "1d2", tiny: "1d3", small: "1d4", medium: "1d6", large: "1d8", huge: "2d6", gargantuan: "3d6", colossal: "4d6" } },
+  claw: { type: "slashing", bySize: { fine: "1", diminutive: "1", tiny: "1d2", small: "1d3", medium: "1d4", large: "1d6", huge: "1d8", gargantuan: "2d6", colossal: "3d6" } },
+  gore: { type: "piercing", bySize: { fine: "1", diminutive: "1d2", tiny: "1d3", small: "1d4", medium: "1d6", large: "1d8", huge: "2d6", gargantuan: "3d6", colossal: "4d6" } },
+  slam: { type: "bludgeoning", bySize: { fine: "1", diminutive: "1", tiny: "1d2", small: "1d3", medium: "1d4", large: "1d6", huge: "1d8", gargantuan: "2d6", colossal: "3d6" } },
+  sting: { type: "piercing", bySize: { fine: "1", diminutive: "1", tiny: "1d2", small: "1d3", medium: "1d4", large: "1d6", huge: "1d8", gargantuan: "2d6", colossal: "3d6" } }
+};
+
+// Beast Size Modifiers (Chapter 16): "A beast's size affects its Str,
+// Vit, and Agi scores. All beasts apply a size modifier to their Ref
+// Defence and Stealth checks..." — Beast-only (not a general Chapter 10
+// rule). `bulkMultiplier` is reference only — this system's Bulk math
+// has no per-size scaling hook yet.
+//
+// No longer read at runtime anywhere — seed data for macros/create-
+// size-items.js only; the live values are data/item-size.mjs's own
+// attributeAdjustments/reflexDefenceModifier/stealthModifier/
+// bulkMultiplier fields, read directly off each dropped "size" Item by
+// LastArcActor#_prepareCharacterData.
+LAST_ARC.beastSizeModifiers = {
+  fine: { str: -8, agi: 8, vit: 0, ref: 10, stealth: 20, bulkMultiplier: 0.01 },
+  diminutive: { str: -6, agi: 6, vit: 0, ref: 5, stealth: 15, bulkMultiplier: 0.25 },
+  tiny: { str: -4, agi: 4, vit: 0, ref: 2, stealth: 10, bulkMultiplier: 0.5 },
+  small: { str: -2, agi: 2, vit: 0, ref: 1, stealth: 5, bulkMultiplier: 0.75 },
+  medium: { str: 0, agi: 0, vit: 0, ref: 0, stealth: 0, bulkMultiplier: 1 },
+  large: { str: 8, agi: -2, vit: 8, ref: -1, stealth: -5, bulkMultiplier: 2 },
+  huge: { str: 16, agi: -4, vit: 16, ref: -2, stealth: -10, bulkMultiplier: 5 },
+  gargantuan: { str: 24, agi: -4, vit: 24, ref: -5, stealth: -15, bulkMultiplier: 10 },
+  colossal: { str: 32, agi: -4, vit: 32, ref: -10, stealth: -20, bulkMultiplier: 20 }
+};
+
+// Natural Armour (Chapter 16): "Beasts gain DR 5 at 4th level. This DR
+// increases to DR 10 at 8th level, and again to DR 15 at 12th level.
+// This DR does not stack with DR granted by armour" (i.e. the higher of
+// the two applies, not both added together — see LastArcActor#
+// _prepareCharacterData's damageReduction calc for a "beast" actor).
+LAST_ARC.beastNaturalArmorByLevel = [
+  { level: 12, dr: 15 },
+  { level: 8, dr: 10 },
+  { level: 4, dr: 5 }
+];
+
+// Status Immunities (Chapter 16, e.g. "Immunity Paralysis, Poison"):
+// the subset of this system's own tracked statuses/recurring-effect
+// kinds a Bestiary (or any) actor can be flagged immune to — see
+// actor-character.mjs's schema.statusImmunities and helpers/
+// status-immunity.mjs's isImmuneToStatus, the single gate every status-
+// application call site checks. Deliberately narrower than everything
+// the book's prose calls an "Immunity" — broader narrative categories
+// the book uses ("Fear Effects", "Death Effects", "Stuns") have no
+// matching mechanic anywhere in this system (no Fear/Stun condition
+// exists at all), so those stay a free-text reminder field instead
+// (system.statusImmunitiesOther) rather than a fake checkbox that does
+// nothing.
+LAST_ARC.statusImmunityIds = [
+  "blinded", "confused", "cursedAgony", "cursedExhaustion", "cursedMisfortune",
+  "cursedWithering", "cursedDim", "cursedDoom", "diseased", "drenched", "oiled",
+  "paralysed", "petrified", "silenced", "asleep", "slowed", "toad", "zombified",
+  "poison"
+];
+
+// Localization keys for each of the ids above — deliberately its own
+// lookup table rather than a naming-convention guess (e.g. capitalizing
+// the id), since the real CONFIG.statusEffects labels registered in
+// last-arc-tactics-analogue.mjs don't follow one consistently
+// ("paralysed" -> "LASTARC.ConditionParalysis", not "ConditionParalysed";
+// "cursedDoom" -> "LASTARC.ConditionCurseDoom", not "ConditionCursedDoom").
+// "poison" isn't a real status at all (it's the recurring-effect "kind"
+// checked by isImmuneToStatus), so it points at the existing recurring-
+// effect-kind label instead of a condition one.
+LAST_ARC.statusImmunityLabels = {
+  blinded: "LASTARC.ConditionBlinded",
+  confused: "LASTARC.ConditionConfused",
+  cursedAgony: "LASTARC.ConditionCurseAgony",
+  cursedExhaustion: "LASTARC.ConditionCurseExhaustion",
+  cursedMisfortune: "LASTARC.ConditionCurseMisfortune",
+  cursedWithering: "LASTARC.ConditionCurseWithering",
+  cursedDim: "LASTARC.ConditionCurseDim",
+  cursedDoom: "LASTARC.ConditionCurseDoom",
+  diseased: "LASTARC.ConditionDiseased",
+  drenched: "LASTARC.ConditionDrenched",
+  oiled: "LASTARC.ConditionOiled",
+  paralysed: "LASTARC.ConditionParalysis",
+  petrified: "LASTARC.ConditionPetrified",
+  silenced: "LASTARC.ConditionSilenced",
+  asleep: "LASTARC.ConditionAsleep",
+  slowed: "LASTARC.ConditionSlowed",
+  toad: "LASTARC.ConditionToad",
+  zombified: "LASTARC.ConditionZombified",
+  poison: "LASTARC.RecurringKindPoison"
 };

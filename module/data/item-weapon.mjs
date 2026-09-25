@@ -8,7 +8,15 @@ export default class LastArcWeaponData extends LastArcEquipmentBaseData {
   static defineSchema() {
     const schema = super.defineSchema();
 
-    schema.category = new StringField({ required: true, initial: "swords" });
+    // Weapon Category (Chapter 7: "Weapons are divided into a number of
+    // categories, based on their form and function") — a separate,
+    // finer-grained proficiency layer from the 5 broad Weapon Skills
+    // above `system.skill`. Feeds LastArcActor#_prepareCharacterData's
+    // weaponCategoryProficiencies check (see config.mjs's
+    // LAST_ARC.weaponCategories and the "Weapon Proficiency (<category>)"
+    // technicks), which applies the same flat nonProficientWeaponPenalty
+    // on top of the broad Weapon Skill's own proficiency check.
+    schema.category = new StringField({ required: true, initial: "swords", choices: Object.keys(LAST_ARC.weaponCategories) });
     // Which of the 5 Weapon Skills (Chapter 5) resolves this weapon's
     // attack rolls — not one of the general Skills list. No `choices`
     // restriction here so existing items with an old value don't fail
@@ -97,6 +105,33 @@ export default class LastArcWeaponData extends LastArcEquipmentBaseData {
     // click — this only fixes the dropdown visually snapping back to
     // its first option every time the sheet redraws.
     schema.selectedAmmoUuid = new StringField({ required: false, initial: "" });
+
+    // ----- Applied Poison (Chapter 7) -----
+    // "A poison may be applied to a single weapon... remaining effective
+    // until the end of the encounter. Applying a new poison removes the
+    // previous poison." Set via a poison Item's own "Apply to Weapon"
+    // action (LastArcItem#applyToWeapon) rather than a live UUID
+    // reference: the poison Item is consumed (its own quantity drops by
+    // 1) the moment it's applied, so a snapshot of what it does is
+    // copied here instead — this keeps working even if the source
+    // poison Item is later deleted (e.g. its last copy got used up
+    // elsewhere), and matches the book's own "the poison is now on the
+    // weapon, not in the vial" framing. Cleared back to inert
+    // automatically the first time it triggers (module/dice.mjs's
+    // rollAppliedPoisonAttack) — a single application per the quote
+    // above, not "until the end of the encounter" in a literal turn-
+    // tracking sense, since this system has no encounter-end hook to
+    // key that off of; ask if you'd like that tracked instead.
+    schema.appliedPoison = new SchemaField({
+      active: new BooleanField({ required: true, initial: false }),
+      uuid: new StringField({ required: false, initial: "" }),
+      name: new StringField({ required: false, initial: "" }),
+      attackFormula: new StringField({ required: false, initial: "" }),
+      effectFormula: new StringField({ required: false, initial: "" }),
+      effectResource: new StringField({ required: true, initial: "hp", choices: ["hp", "mp"] }),
+      effectText: new StringField({ required: false, initial: "" }),
+      removalDC: new NumberField({ required: false, integer: true, nullable: true, initial: null, min: 0 })
+    });
 
     return schema;
   }

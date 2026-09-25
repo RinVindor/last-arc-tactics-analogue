@@ -1,0 +1,20 @@
+{{! Poison action buttons (Chapter 7) — shown only for a Gear item with
+    category "poison", on both the Character and NPC sheets' Gear
+    section. `item` is the poison Item itself.
+
+    Applying a poison — by any delivery method — no longer rolls an
+    immediate attack: it applies a persistent recurring effect to the
+    target, which automatically attacks their Fort Defence at the start
+    of each of their own turns until removed (Chapter 7's own wording;
+    see helpers/recurring-effects.mjs and the Active Effects tab). }}
+{{#if (eq item.system.category "poison")}}
+{{#if item.system.poison.types.injury}}
+<a data-action="itemApplyToWeapon" title="{{localize 'LASTARC.ApplyToWeapon'}}"><i class="fa-solid fa-syringe"></i></a>
+{{/if}}
+{{#unless (eq item.system.area.shape "none")}}
+<a data-action="itemPlaceTemplate" title="{{localize 'LASTARC.PlaceTemplate'}}"><i class="fa-solid fa-bullseye"></i></a>
+{{/unless}}
+{{#if (or item.system.poison.types.contact item.system.poison.types.ingested item.system.poison.types.inhaled)}}
+<a data-action="itemApplyPoison" title="{{localize 'LASTARC.ApplyPoisonToTarget'}}"><i class="fa-solid fa-skull-crossbones"></i></a>
+{{/if}}
+{{/if}}

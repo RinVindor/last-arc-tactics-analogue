@@ -2,6 +2,7 @@ import { LAST_ARC } from "./helpers/config.mjs";
 
 import LastArcCharacterData from "./data/actor-character.mjs";
 import LastArcNpcData from "./data/actor-npc.mjs";
+import LastArcBeastData from "./data/actor-beast.mjs";
 import LastArcWeaponData from "./data/item-weapon.mjs";
 import LastArcArmorData from "./data/item-armor.mjs";
 import LastArcGearData from "./data/item-gear.mjs";
@@ -22,16 +23,35 @@ import LastArcTalentData from "./data/item-talent.mjs";
 import LastArcSizeData from "./data/item-size.mjs";
 import LastArcEthosData from "./data/item-ethos.mjs";
 import LastArcTraitData from "./data/item-trait.mjs";
+import LastArcNaturalAttackData from "./data/item-natural-attack.mjs";
+import LastArcNaturalArmorData from "./data/item-natural-armor.mjs";
+import LastArcTemperamentData from "./data/item-temperament.mjs";
+import LastArcAdditionalTraitData from "./data/item-additional-trait.mjs";
+import LastArcCreatureCategoryData from "./data/item-creature-category.mjs";
+import LastArcTokenDocument from "./documents/token.mjs";
+import { registerDetectionModes } from "./helpers/detection-modes.mjs";
 
 import LastArcActor from "./documents/actor.mjs";
 import LastArcItem from "./documents/item.mjs";
 
 import LastArcCharacterSheet from "./sheets/actor-sheet.mjs";
 import LastArcNpcSheet from "./sheets/npc-sheet.mjs";
+import LastArcBeastSheet from "./sheets/beast-sheet.mjs";
 import LastArcItemSheet from "./sheets/item-sheet.mjs";
 
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
+import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
+import { triggerRecurringEffect } from "./dice.mjs";
+import {
+  checkConfusionStartOfTurn,
+  checkParalysisStartOfTurn,
+  checkDoomCountdown,
+  checkDrenchEndOfTurn,
+  checkOilEndOfTurn,
+  checkSleepEndOfTurn,
+  checkFastHealingStartOfTurn
+} from "./helpers/status-checks.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -121,7 +141,8 @@ Hooks.once("init", async () => {
     lastArcContainerSelect: "systems/last-arc-tactics-analogue/templates/partials/item-container-select.hbs",
     lastArcBagRow: "systems/last-arc-tactics-analogue/templates/partials/item-bag-row.hbs",
     lastArcCurrencyRow: "systems/last-arc-tactics-analogue/templates/partials/currency-row.hbs",
-    lastArcTraitsPanel: "systems/last-arc-tactics-analogue/templates/partials/traits-panel.hbs"
+    lastArcTraitsPanel: "systems/last-arc-tactics-analogue/templates/partials/traits-panel.hbs",
+    lastArcPoisonActions: "systems/last-arc-tactics-analogue/templates/partials/item-poison-actions.hbs"
   });
 
   game.lastArc = { config: LAST_ARC };
@@ -130,10 +151,17 @@ Hooks.once("init", async () => {
   // ----- Document classes -----
   CONFIG.Actor.documentClass = LastArcActor;
   CONFIG.Item.documentClass = LastArcItem;
+  CONFIG.Token.documentClass = LastArcTokenDocument;
+
+  // Chapter 16 detection-based Additional Traits (Blindsense/Lifesense/
+  // Scent/Tremorsense) — see helpers/detection-modes.mjs and
+  // documents/token.mjs.
+  registerDetectionModes();
 
   // ----- Data models -----
   CONFIG.Actor.dataModels.character = LastArcCharacterData;
   CONFIG.Actor.dataModels.npc = LastArcNpcData;
+  CONFIG.Actor.dataModels.beast = LastArcBeastData;
   CONFIG.Item.dataModels.weapon = LastArcWeaponData;
   CONFIG.Item.dataModels.armor = LastArcArmorData;
   CONFIG.Item.dataModels.gear = LastArcGearData;
@@ -156,6 +184,11 @@ Hooks.once("init", async () => {
   CONFIG.Item.dataModels.size = LastArcSizeData;
   CONFIG.Item.dataModels.ethos = LastArcEthosData;
   CONFIG.Item.dataModels.trait = LastArcTraitData;
+  CONFIG.Item.dataModels.naturalAttack = LastArcNaturalAttackData;
+  CONFIG.Item.dataModels.naturalArmor = LastArcNaturalArmorData;
+  CONFIG.Item.dataModels.temperament = LastArcTemperamentData;
+  CONFIG.Item.dataModels.additionalTrait = LastArcAdditionalTraitData;
+  CONFIG.Item.dataModels.creatureCategory = LastArcCreatureCategoryData;
 
   // ----- Sheets -----
   const DocumentSheetConfig = foundry.applications.apps.DocumentSheetConfig;
@@ -171,10 +204,15 @@ Hooks.once("init", async () => {
     makeDefault: true,
     label: "LASTARC.NpcSheet"
   });
+  DocumentSheetConfig.registerSheet(foundry.documents.Actor, game.system.id, LastArcBeastSheet, {
+    types: ["beast"],
+    makeDefault: true,
+    label: "LASTARC.BeastSheet"
+  });
 
   DocumentSheetConfig.unregisterSheet(foundry.documents.Item, "core", foundry.appv1.sheets.ItemSheet);
   DocumentSheetConfig.registerSheet(foundry.documents.Item, game.system.id, LastArcItemSheet, {
-    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait"],
+    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait", "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory"],
     makeDefault: true,
     label: "LASTARC.ItemSheet"
   });
@@ -182,7 +220,10 @@ Hooks.once("init", async () => {
   // ----- Handlebars helpers -----
   Handlebars.registerHelper("eq", (a, b) => a === b);
   Handlebars.registerHelper("gt", (a, b) => Number(a) > Number(b));
-  Handlebars.registerHelper("or", (a, b) => !!(a || b));
+  Handlebars.registerHelper("or", (...args) => {
+    const values = args.slice(0, -1); // drop Handlebars' trailing options object
+    return values.some(v => !!v);
+  });
   Handlebars.registerHelper("signed", value => {
     const num = Number(value) || 0;
     return num >= 0 ? `+${num}` : `${num}`;
@@ -268,6 +309,294 @@ Hooks.once("init", async () => {
     ]
   });
 
+  // ----- Status Effects (Chapter 13) -----
+  // Flat-Footed itself isn't one of Chapter 13's 13 named statuses, but
+  // it's the shared primitive 3 of them (Paralysis, Petrify, Sleep) key
+  // off — "prevents [a creature] from gaining their Agi Bonus (but not
+  // penalty) to their Ref Defence" plus "may not use reactions". The
+  // Agi-bonus suppression is conditional math (cap a bonus at 0 without
+  // touching a penalty), which an ActiveEffect `changes` entry can't
+  // express, so it's handled directly in actor.mjs's Reflex Defence
+  // calc (checking actor.statuses for "flatFooted"/"petrified"/"asleep"
+  // there) — same pattern as Prone's incoming-attack modifier above.
+  // The reaction restriction is a manual table reminder, same as
+  // Grabbed's action restriction.
+  registerStatusEffect({
+    id: "flatFooted",
+    name: "LASTARC.ConditionFlatFooted",
+    img: "icons/svg/daze.svg"
+  });
+
+  // Blind: "All targets have total concealment from the blinded
+  // creature." Real automation now: dice.mjs's resolveAttackRoll checks
+  // the attacker's own "blinded" status and applies Chapter 12's -5
+  // total-concealment attack-roll penalty against every target
+  // automatically, regardless of the target's own concealment status.
+  // The non-numeric parts of total concealment ("can't make
+  // counterattacks", "can't target unless...") stay manual reminders,
+  // same as Grabbed's unenforced action restriction.
+  registerStatusEffect({
+    id: "blinded",
+    name: "LASTARC.ConditionBlinded",
+    img: "icons/svg/blind.svg"
+  });
+
+  // Concealment / Total Concealment (Chapter 12): "-2 penalty to your
+  // attack roll" / "-5 penalty to attack rolls and skill checks that
+  // target a creature with total concealment... Multiple sources of
+  // concealment do not stack." Applied to a would-be target by a GM (or
+  // an aura/terrain effect), and read automatically off the *target* by
+  // dice.mjs's resolveAttackRoll — no changes needed here since the
+  // penalty applies to the attacker's roll, not the concealed creature's
+  // own data. The non-numeric total-concealment rules ("can't be
+  // targeted unless...", "no counterattacks") stay manual reminders.
+  registerStatusEffect({
+    id: "concealed",
+    name: "LASTARC.ConditionConcealed",
+    img: "icons/svg/degen.svg"
+  });
+
+  registerStatusEffect({
+    id: "totalConcealment",
+    name: "LASTARC.ConditionTotalConcealment",
+    img: "icons/svg/invisible.svg"
+  });
+
+  // Confusion: 60% chance each turn to attack the nearest ally instead
+  // of acting normally — automated as a reminder roll (see
+  // helpers/status-checks.mjs's checkConfusionStartOfTurn) since this
+  // system has no ally-targeting/movement AI to actually carry it out.
+  // Removed only when an ally's attack beats both Ref and Will Defence
+  // — not auto-detectable, so the GM removes it by hand when that
+  // happens.
+  registerStatusEffect({
+    id: "confused",
+    name: "LASTARC.ConditionConfused",
+    img: "icons/svg/daze.svg"
+  });
+
+  // ----- Curse (Chapter 13) — 8 named variants, each its own status so
+  // several can affect the same creature at once (the book: "multiple
+  // poisons and curses may affect a creature, but multiple sources of
+  // the same poison or curse do not stack" — a distinct status id per
+  // curse name gets that for free, same as Foundry's own toggle being
+  // idempotent per id). -----
+
+  // Curse: Agony — loses all damage-based immunities/resistances, weak
+  // to all damage. This system doesn't model immunities/resistances/
+  // weaknesses anywhere (no such data exists on an actor), so this is
+  // a toggle-only marker.
+  registerStatusEffect({
+    id: "cursedAgony",
+    name: "LASTARC.ConditionCurseAgony",
+    img: "icons/svg/skull.svg"
+  });
+
+  // Curse: Exhaustion — -10 to all Defences.
+  registerStatusEffect({
+    id: "cursedExhaustion",
+    name: "LASTARC.ConditionCurseExhaustion",
+    img: "icons/svg/downgrade.svg",
+    changes: Object.keys(LAST_ARC.defences).map(key => (
+      { key: `system.defences.${key}.misc`, mode: ADD, value: "-10" }
+    ))
+  });
+
+  // Curse: Misfortune — reroll all attack rolls and skill checks,
+  // keeping the lower result, and can't reroll d20s (Hero Points).
+  // Every d20 roll in this system is built at its own call site (attack
+  // rolls, skill checks, spellcraft, weapon skills, etc.) rather than
+  // funneled through one shared roll function, so applying a "keep
+  // lower of two" rule everywhere would mean touching every one of
+  // those call sites — toggle-only marker for now, applied by hand.
+  registerStatusEffect({
+    id: "cursedMisfortune",
+    name: "LASTARC.ConditionCurseMisfortune",
+    img: "icons/svg/degen.svg"
+  });
+
+  // Curse: Withering — max HP capped at 1/2 max, not affected by
+  // disease. Capping a *derived* max (rather than adding a flat
+  // modifier) isn't expressible as an ActiveEffect change, so this is
+  // handled directly in actor.mjs's HP calc (checking actor.statuses
+  // for "cursedWithering" there).
+  registerStatusEffect({
+    id: "cursedWithering",
+    name: "LASTARC.ConditionCurseWithering",
+    img: "icons/svg/blood.svg"
+  });
+
+  // Curse: Dim — max MP capped at 1/2 max. Same reasoning as Withering
+  // above — handled in actor.mjs's MP calc.
+  registerStatusEffect({
+    id: "cursedDim",
+    name: "LASTARC.ConditionCurseDim",
+    img: "icons/svg/frozen.svg"
+  });
+
+  // Curse: Doom — dies in 1d4+1 turns (a death effect). The countdown
+  // is rolled and ticked down automatically each of the doomed
+  // creature's own turns — see helpers/status-checks.mjs's
+  // checkDoomCountdown.
+  registerStatusEffect({
+    id: "cursedDoom",
+    name: "LASTARC.ConditionCurseDoom",
+    img: "icons/svg/skull.svg"
+  });
+
+  // Curse: Lycanthropy / Vampyrism — bare placeholder toggles. Both
+  // point to the book's own Afflictions chapter (attribute
+  // adjustments, transformation rules, unique talent trees) which
+  // isn't built yet; these exist now purely as status markers so a
+  // creature can be flagged as afflicted, and will get real mechanics
+  // once Afflictions is built.
+  registerStatusEffect({
+    id: "cursedLycanthropy",
+    name: "LASTARC.ConditionCurseLycanthropy",
+    img: "icons/svg/aura.svg"
+  });
+  registerStatusEffect({
+    id: "cursedVampyrism",
+    name: "LASTARC.ConditionCurseVampyrism",
+    img: "icons/svg/aura.svg"
+  });
+
+  // Disease: "always treats its current HP as its max HP and cannot
+  // take recovery actions." The HP-freeze is automated as a block on
+  // any healing gain (see LastArcActor#applyHealing and
+  // #restAndRecover) rather than an ActiveEffect change, since it's a
+  // behavior (ignore all healing), not a flat modifier. "Cannot take
+  // recovery actions" isn't enforced — this system doesn't automate
+  // recovery actions (3 consecutive minor actions to move up the Break
+  // Gauge) at all yet, so it's a reminder only.
+  registerStatusEffect({
+    id: "diseased",
+    name: "LASTARC.ConditionDiseased",
+    img: "icons/svg/biohazard.svg"
+  });
+
+  // Drench: cold/electric (this system's "ice"/"lightning" damage
+  // types) deals +2 dice to a drenched creature — see dice.mjs's
+  // rollWeaponDamage. 25% chance to end at the end of each of the
+  // drenched creature's turns — see helpers/status-checks.mjs's
+  // checkDrenchEndOfTurn.
+  registerStatusEffect({
+    id: "drenched",
+    name: "LASTARC.ConditionDrenched",
+    img: "icons/svg/ice-shield.svg"
+  });
+
+  // Oil: fire damage deals +2 dice to an oiled creature — see
+  // dice.mjs's rollWeaponDamage. 25% chance to end at the end of each
+  // of the oiled creature's turns — see checkOilEndOfTurn.
+  registerStatusEffect({
+    id: "oiled",
+    name: "LASTARC.ConditionOiled",
+    img: "icons/svg/fire-shield.svg"
+  });
+
+  // Paralysis: 25% chance each turn to become flat-footed and unable
+  // to act until the next turn — see checkParalysisStartOfTurn. Never
+  // ends on its own (removed only via Medicine, items, or magick, same
+  // as poison/persistent conditions generally).
+  registerStatusEffect({
+    id: "paralysed",
+    name: "LASTARC.ConditionParalysis",
+    img: "icons/svg/paralysis.svg"
+  });
+
+  // Petrify: flat-footed, no actions, not helpless; a creature petrified
+  // for a full hour dies. The flat-footed half is automated the same
+  // way as the Flat-Footed status itself (actor.mjs's Reflex Defence
+  // calc checks for "petrified" directly). The action-block and the
+  // 1-hour death timer aren't automated — the latter runs on real
+  // elapsed world time rather than combat turns, which this system has
+  // no existing hook for — so both are GM-tracked reminders.
+  registerStatusEffect({
+    id: "petrified",
+    name: "LASTARC.ConditionPetrified",
+    img: "icons/svg/stoned.svg"
+  });
+
+  // Silence: can't use skills requiring vocalization. Automated for the
+  // clearly-named ones this system already rolls as their own action —
+  // Spellcraft (casting) and bardic Perform — by refusing the roll with
+  // a warning (see dice.mjs's rollSpellCast/rollPerformanceUse). The
+  // book's own "etc." (Persuasion and similar) isn't auto-blocked since
+  // this system doesn't distinguish vocal from non-vocal skill checks
+  // in its generic rollSkill — a GM reminder for those.
+  registerStatusEffect({
+    id: "silenced",
+    name: "LASTARC.ConditionSilenced",
+    img: "icons/svg/mute.svg"
+  });
+
+  // Sleep: flat-footed, no actions, not helpless; any damage wakes the
+  // sleeper unless it's from a poison/effect applied beforehand. The
+  // flat-footed half is automated the same way as Petrify above. Waking
+  // on damage is automated in actor.mjs's applyDamage (skipped for
+  // poison/recurring-effect damage via its own wakesSleeper:false —
+  // see dice.mjs's rollPoisonEffect). 25% chance to end at the end of
+  // each turn — see checkSleepEndOfTurn. The action-block itself is a
+  // reminder, same as Petrify/Paralysis.
+  registerStatusEffect({
+    id: "asleep",
+    name: "LASTARC.ConditionAsleep",
+    img: "icons/svg/sleep.svg"
+  });
+
+  // Slow: movement halved (minimum 1 square) — conditional math with a
+  // floor, not expressible as an ActiveEffect change, so it's handled
+  // directly in actor.mjs's speed calc. -10 to Acrobatics/Athletics IS
+  // a flat modifier, so that part is real changes below.
+  registerStatusEffect({
+    id: "slowed",
+    name: "LASTARC.ConditionSlowed",
+    img: "icons/svg/degen.svg",
+    changes: [
+      { key: "system.skills.acrobatics.misc", mode: ADD, value: "-10" },
+      { key: "system.skills.athletics.misc", mode: ADD, value: "-10" }
+    ]
+  });
+
+  // Toad: -10 to all Defences, attack rolls (Weapon Skills), skill
+  // checks, and damage rolls (weapon damage only — see
+  // damageBonusMisc's own comment in actor-character.mjs); treated as
+  // tiny; no benefit from equipment; can't use class features, talents,
+  // spells, technicks, or other abilities. The numeric -10s are real
+  // changes below; being treated as tiny and losing all equipment/
+  // ability benefits would mean suppressing every equipped item's
+  // bonuses and disabling every owned ability while this is active — a
+  // much larger change than this system's item/ability architecture
+  // supports today, so that part is a GM reminder.
+  registerStatusEffect({
+    id: "toad",
+    name: "LASTARC.ConditionToad",
+    img: "icons/svg/downgrade.svg",
+    changes: [
+      ...Object.keys(LAST_ARC.defences).map(key => (
+        { key: `system.defences.${key}.misc`, mode: ADD, value: "-10" }
+      )),
+      ...Object.keys(LAST_ARC.weaponSkills).map(key => (
+        { key: `system.weaponSkills.${key}.misc`, mode: ADD, value: "-10" }
+      )),
+      ...Object.keys(LAST_ARC.skills).map(key => (
+        { key: `system.skills.${key}.misc`, mode: ADD, value: "-10" }
+      )),
+      { key: "system.damageBonusMisc", mode: ADD, value: "-10" }
+    ]
+  });
+
+  // Zombify: healing instead deals an equal amount of unaspected
+  // damage; no healing from rest. Automated in LastArcActor#applyHealing
+  // (redirects into applyDamage) and #restAndRecover (skips HP recovery
+  // for any persistent condition, zombify included).
+  registerStatusEffect({
+    id: "zombified",
+    name: "LASTARC.ConditionZombified",
+    img: "icons/svg/bones.svg"
+  });
+
   console.log("Last Arc: Tactics Analogue | Ready");
 });
 
@@ -288,9 +617,86 @@ Hooks.on("updateCombat", async (combat, changed) => {
   if (!game.user.isGM) return;
 
   const actor = combat.combatant?.actor;
-  if (!actor || (actor.type !== "character" && actor.type !== "npc")) return;
+  if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
 
   await actor.resetActions();
+});
+
+/**
+ * Recurring Effects (Chapter 7's poison rule, generalized — see
+ * helpers/recurring-effects.mjs — for Diseases/spell-DoTs to reuse
+ * later): automatically fire every enabled recurring effect on the
+ * combatant whose turn is now starting, mirroring the action-economy
+ * reset hook immediately above (same turn/round guard, same GM-only
+ * write to avoid every connected client racing to roll the same
+ * trigger). A separate hook, rather than folded into the one above, to
+ * keep each distinct piece of automation in its own place (same
+ * separation as combatStart's Second Wind reset below).
+ */
+Hooks.on("updateCombat", async (combat, changed) => {
+  if (!("turn" in changed) && !("round" in changed)) return;
+  if (!game.user.isGM) return;
+
+  const actor = combat.combatant?.actor;
+  if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
+
+  for (const effect of getActiveRecurringEffects(actor)) {
+    await triggerRecurringEffect(effect);
+  }
+});
+
+/**
+ * Start-of-turn Status Effect checks (Chapter 13): Confusion, Paralysis,
+ * and Curse: Doom's countdown all roll/tick at the start of the
+ * afflicted combatant's own turn — same trigger point as the recurring-
+ * effects hook above, same GM-only-write guard. See
+ * helpers/status-checks.mjs for what each one actually does.
+ */
+Hooks.on("updateCombat", async (combat, changed) => {
+  if (!("turn" in changed) && !("round" in changed)) return;
+  if (!game.user.isGM) return;
+
+  const actor = combat.combatant?.actor;
+  if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
+
+  await checkConfusionStartOfTurn(actor);
+  await checkParalysisStartOfTurn(actor);
+  await checkDoomCountdown(actor);
+  await checkFastHealingStartOfTurn(actor);
+});
+
+// Captured by the preUpdateCombat hook just below, immediately before
+// each turn/round advance, so the updateCombat hook after it (end-of-
+// turn Status Effect checks) knows which combatant's turn just ended —
+// Foundry's updateCombat only exposes the combatant whose turn is now
+// starting, not the one that just finished. Module-scoped rather than a
+// flag/setting since it only needs to survive from one hook to the very
+// next (both fire synchronously, back to back, for the same update).
+let lastTurnActor = null;
+
+Hooks.on("preUpdateCombat", (combat, changed) => {
+  if (!("turn" in changed) && !("round" in changed)) return;
+  lastTurnActor = combat.combatant?.actor ?? null;
+});
+
+/**
+ * End-of-turn Status Effect checks (Chapter 13): Drench, Oil, and Sleep
+ * all roll their 25%-chance-to-end at the end of the afflicted
+ * combatant's own turn (not the start of their next one) — using the
+ * combatant captured by preUpdateCombat, above, right before this same
+ * turn/round advance. See helpers/status-checks.mjs.
+ */
+Hooks.on("updateCombat", async (combat, changed) => {
+  if (!("turn" in changed) && !("round" in changed)) return;
+  if (!game.user.isGM) return;
+
+  const actor = lastTurnActor;
+  lastTurnActor = null;
+  if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
+
+  await checkDrenchEndOfTurn(actor);
+  await checkOilEndOfTurn(actor);
+  await checkSleepEndOfTurn(actor);
 });
 
 /**
@@ -308,5 +714,135 @@ Hooks.on("combatStart", async (combat) => {
 
   for (const actor of actors) {
     await actor.update({ "system.secondWind.usedThisEncounter": 0 });
+  }
+});
+
+/**
+ * Generic manual "Reroll" chat button (Chapter 5's "Rerolling Skills"
+ * framework, generalized): "A number of racial traits, talents, and
+ * class features allow a character to reroll skill checks, either
+ * keeping the second result or keeping the higher result." Rather than
+ * hardcode every one of the dozens of individually-named sources (Hero
+ * Points p.171 — "reroll a d20" — the Torban of Truth's "reroll natural
+ * 1's on Perform Instrument checks", and so on), every attack roll/
+ * skill check dice.mjs posts via postD20Roll carries a `rerollable` flag
+ * (the roll's own already-resolved formula — see Roll#formula — needs no
+ * separate data object to redo it); this hook reads that flag and offers
+ * a keep-the-higher-result reroll button on the card. One reroll per
+ * roll (Chapter 5: "they may use each reroll, but one at a time"),
+ * enforced by a `rerollUsed` flag set on click, which also makes the
+ * button disappear on the next re-render. Omitted entirely for an actor
+ * currently cursed with Misfortune ("the cursed creature cannot reroll
+ * d20 results" — Chapter 13).
+ */
+Hooks.on("renderChatMessageHTML", (message, html) => {
+  const rerollable = message.getFlag(game.system.id, "rerollable");
+  if (!rerollable || message.getFlag(game.system.id, "rerollUsed")) return;
+
+  const actor = rerollable.actorUuid ? fromUuidSync(rerollable.actorUuid) : null;
+  if (actor?.statuses?.has("cursedMisfortune")) return;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "last-arc-reroll-button";
+  button.textContent = game.i18n.localize("LASTARC.RerollButton");
+
+  button.addEventListener("click", async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = game.i18n.localize("LASTARC.RerollUsed");
+
+    await message.setFlag(game.system.id, "rerollUsed", true);
+
+    const originalTotal = message.rolls?.[0]?.total ?? null;
+    const reroll = await new Roll(rerollable.formula).evaluate();
+    const kept = (originalTotal !== null && originalTotal >= reroll.total) ? originalTotal : reroll.total;
+
+    await reroll.toMessage({
+      speaker: message.speaker,
+      flavor: `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.RerollResult")}</strong>`
+        + `<div class="attack-note">${game.i18n.format("LASTARC.RerollComparison", {
+          original: originalTotal ?? "?",
+          reroll: reroll.total,
+          kept
+        })}</div></div>`
+    });
+  });
+
+  const content = html.querySelector?.(".message-content") ?? html;
+  content?.appendChild?.(button);
+});
+
+/**
+ * Damage Affinities (Chapter 11) auto-sync from dropped trait chips:
+ * the Main > Core traits panel's Immunity/Resistance/Weakness rows (see
+ * traits-panel.hbs) are plain descriptive "trait" Items with no
+ * mechanics of their own — but if one happens to be named after a real
+ * damage type (by key or localized label, case-insensitive — "Fire",
+ * "ice", "Slashing"...), it's clearly meant to drive the actual Damage
+ * Affinities dropdowns on the Effects tab (see actor-sheet.mjs's
+ * context.damageAffinities and LastArcActor#applyDamage's damageType
+ * option), not just sit there as a label. A chip that doesn't name a
+ * damage type (e.g. "Fear effects", or a Chapter 15 status-immunity like
+ * "Poison"/"Petrify") is left alone, same as always.
+ *
+ * Only ever *sets* an affinity, never silently overwrites one the GM/
+ * player has since changed to something else by hand — deleting or
+ * renaming away from a match only reverts the dropdown back to
+ * "normal" if it's still exactly the value that chip set in the first
+ * place (see the deleteItem hook below).
+ */
+function matchDamageTypeKey(name) {
+  if (!name) return null;
+  const normalized = name.trim().toLowerCase();
+  for (const [key, labelKey] of Object.entries(LAST_ARC.damageTypes)) {
+    if (key.toLowerCase() === normalized) return key;
+    if (game.i18n.localize(labelKey).toLowerCase() === normalized) return key;
+  }
+  return null;
+}
+
+const TRAIT_CATEGORY_AFFINITY = {
+  immunity: "immune",
+  resistance: "resistant",
+  weakness: "weak"
+};
+
+async function syncDamageAffinityFromTrait(item) {
+  if (item.type !== "trait") return;
+  const affinity = TRAIT_CATEGORY_AFFINITY[item.system.category];
+  if (!affinity) return;
+
+  const actor = item.actor;
+  if (!actor || (!["character", "npc", "beast"].includes(actor.type)) || !actor.isOwner) return;
+
+  const damageKey = matchDamageTypeKey(item.name);
+  if (!damageKey) return;
+
+  if (actor.system.damageAffinities?.[damageKey] !== affinity) {
+    await actor.update({ [`system.damageAffinities.${damageKey}`]: affinity });
+  }
+}
+
+Hooks.on("createItem", (item) => { syncDamageAffinityFromTrait(item); });
+Hooks.on("updateItem", (item) => { syncDamageAffinityFromTrait(item); });
+
+Hooks.on("deleteItem", async (item) => {
+  if (item.type !== "trait") return;
+  const affinity = TRAIT_CATEGORY_AFFINITY[item.system.category];
+  if (!affinity) return;
+
+  const actor = item.actor;
+  if (!actor || (!["character", "npc", "beast"].includes(actor.type)) || !actor.isOwner) return;
+
+  const damageKey = matchDamageTypeKey(item.name);
+  if (!damageKey) return;
+
+  // Only clear a dropdown this exact chip set — never clobber a value
+  // some other source (another chip, a manual edit) has since taken
+  // over.
+  if (actor.system.damageAffinities?.[damageKey] === affinity) {
+    await actor.update({ [`system.damageAffinities.${damageKey}`]: "normal" });
   }
 });
