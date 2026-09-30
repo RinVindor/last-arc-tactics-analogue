@@ -1,4 +1,5 @@
 import { LAST_ARC } from "../helpers/config.mjs";
+import { animationSchema } from "./shared-fields.mjs";
 
 const { HTMLField, StringField, BooleanField, NumberField } = foundry.data.fields;
 
@@ -73,7 +74,13 @@ export default class LastArcActionData extends foundry.abstract.TypeDataModel {
         required: true,
         initial: "none",
         choices: ["none", "grabbed", "prone"]
-      })
+      }),
+
+      // JB2A animation (see shared-fields.mjs) — plays automatically
+      // whenever this action is Used (dice.mjs#useCombatAction), for
+      // any category (Primary/Secondary/Minor/All-Out/Reaction) and
+      // whether or not it has a rollType configured.
+      animation: animationSchema()
     };
   }
 }

@@ -10,6 +10,58 @@ import { hasAdditionalTrait } from "./helpers/additional-traits.mjs";
 const POISON_FADE_AFTER_MISSES = 2;
 
 /**
+ * Play a JB2A (Jules & Ben's Animated Assets) animation for an item that
+ * has one configured (system.animation.path — see shared-fields.mjs's
+ * animationSchema), via the Sequencer module's API. Entirely optional
+ * and best-effort: this system has no hard dependency on either module,
+ * so a blank path, an inactive/missing Sequencer, no controlled token
+ * for the caster, or Sequencer itself throwing all just skip quietly
+ * (a console warning only, never a blocking error or chat message) —
+ * called right alongside (not gating) each item's own attack roll, from
+ * rollWeaponAttack/rollSpellCast/rollTechnickUse/rollArtilleryAttack.
+ *
+ * @param {Item} item                 The Weapon/Spell/Technick/Artillery being used.
+ * @param {Token|TokenDocument|null} [target]  The user's current target, if any — from the same `target`/`resolvedTarget` each caller already resolved via game.user.targets, so this never re-queries it independently.
+ * @returns {Promise<void>}
+ */
+export async function playItemAnimation(item, target = null) {
+  const anim = item?.system?.animation;
+  const path = anim?.path?.trim();
+  if (!path) return;
+
+  if (!game.modules.get("sequencer")?.active || typeof Sequence === "undefined") return;
+
+  const actor = item.actor;
+  const casterToken = canvas.tokens?.controlled?.find(t => t.actor?.id === actor?.id)
+    ?? actor?.getActiveTokens(true, false)?.[0]
+    ?? null;
+  if (!casterToken) return;
+
+  if (Sequencer.Database?.entryExists && !Sequencer.Database.entryExists(path)) {
+    console.warn(`Last Arc | JB2A animation path not found in Sequencer's database: "${path}" (set on ${item.name}) — is the matching JB2A pack installed and active?`);
+    return;
+  }
+
+  try {
+    const sequence = new Sequence();
+    const effect = sequence.effect().file(path).scale(anim.scale || 1);
+
+    if (anim.type === "ranged" && target) {
+      effect.atLocation(casterToken).stretchTo(target);
+    } else if (anim.type === "melee") {
+      effect.atLocation(casterToken);
+      if (target) effect.rotateTowards(target);
+    } else {
+      effect.atLocation(casterToken);
+    }
+
+    await sequence.play();
+  } catch (err) {
+    console.warn(`Last Arc | Sequencer failed to play animation "${path}" for ${item.name}:`, err);
+  }
+}
+
+/**
  * Roll a d20-based formula once, or — if the rolling actor is cursed with
  * Misfortune (Chapter 13, Curse: Misfortune: "A target cursed with
  * misfortune must reroll all attack rolls and skill checks, keeping the
@@ -491,6 +543,7 @@ export async function rollNaturalAttack(naturalAttackItem) {
   lines.push(`</div>`);
 
   await postD20Roll(roll, { actor, flavor: lines.join("") });
+  await playItemAnimation(naturalAttackItem, target);
 
   if (outcome === "critical" || outcome === "hit") {
     let attrKey = attackConfig.damageAttribute || "str";
@@ -539,6 +592,177 @@ export async function rollNaturalAttack(naturalAttackItem) {
         } else if (result.affinity === "weak") {
           damageFlavor.push(game.i18n.format("LASTARC.DamageWeakness", { name: targetActor.name, type: typeLabel }));
         }
+        if (result.gaugeShifted) {
+          damageFlavor.push(game.i18n.format("LASTARC.BreakThresholdBeaten", { name: targetActor.name }));
+        }
+        if (result.lethalRisk) {
+          damageFlavor.push(game.i18n.format("LASTARC.LethalRiskWarning", { name: targetActor.name }));
+        }
+      }
+    }
+
+    await damageRoll.toMessage({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      flavor: damageFlavor.join(" — ")
+    });
+  }
+
+  return roll;
+}
+
+/**
+ * Roll an "artillery" item's attack (Chapter 11, p.174) — one of a
+ * "vehicle" actor's mounted Gun Deck/Forward Guns weapons. Opens a small
+ * Dialog first to gather the two things the book's own text can't be
+ * read off the item/actor alone:
+ *  - How many size categories smaller the target is than this vessel
+ *    ("Attack rolls made against any target that is 2 or more size
+ *    categories smaller... suffer a -5 penalty, as well as an
+ *    additional -5 for each additional size category smaller" — a
+ *    Swivel Gun's reducedSizePenalty instead uses -2 per step).
+ *  - Broadside: fires every copy of this SAME item at once ("the
+ *    damage from any successful attacks made by that gun deck are
+ *    combined for the sake of overcoming DR and threshold") — a
+ *    simplification of the book's real Broadside action (which combines
+ *    EVERY item on a whole gun deck, potentially several different
+ *    artillery pieces); this system has no cross-item grouping to know
+ *    which items share a deck beyond their own gunDeck/facing fields,
+ *    so Broadside here only ever combines one item's own `count` copies
+ *    with themselves. Attack Run/Ram/Boarding Action stay entirely
+ *    GM-narrated (Chapter 11's own action-economy text), same as this
+ *    system's other un-automatable special actions.
+ *
+ * Damage has no attribute modifier ("Artillery pieces have no attribute
+ * damage modifier, but otherwise gain 1/2 your level to damage") —
+ * `vehicle.system.details.gunnerLevel` stands in for "your level" here,
+ * since a vehicle isn't crewed by one fixed Actor this system can read
+ * a real level off; see actor-vehicle.mjs's own comment on that field.
+ *
+ * If the current target is itself a "vehicle" actor, its flat Ref
+ * Defence (or reflexFlatFooted, if system.defences.pilotAtHelm is off)
+ * is used directly as a fixedDefence override — vehicles store their
+ * Defences as flat entered totals rather than the {total} shape every
+ * other attack roll in this system already expects off a character/
+ * NPC/beast target (see actor-vehicle.mjs), so resolveAttackRoll's own
+ * generic auto-detection is bypassed here rather than reading it wrong.
+ *
+ * @param {Item} artilleryItem  The "artillery" Item being fired.
+ * @returns {Promise<Roll|null>}  The attack roll, or null if cancelled/misconfigured.
+ */
+export async function rollArtilleryAttack(artilleryItem) {
+  const actor = artilleryItem?.actor;
+  if (!actor || actor.type !== "vehicle") return null;
+
+  const config = artilleryItem.system;
+  const crewQualityKey = actor.system.details.crewQuality;
+  const crewQuality = LAST_ARC.crewQuality[crewQualityKey] ?? LAST_ARC.crewQuality.standard;
+
+  let dialogResult;
+  try {
+    dialogResult = await foundry.applications.api.DialogV2.prompt({
+      window: { title: game.i18n.format("LASTARC.ArtilleryAttackDialogTitle", { name: artilleryItem.name }) },
+      content: `
+        <div class="form-group">
+          <label>${game.i18n.localize("LASTARC.TargetSizeCategoriesSmaller")}</label>
+          <input type="number" name="sizeCategoriesSmaller" value="0" min="0" step="1">
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" name="broadside" ${config.count > 1 ? "" : "disabled"}> ${game.i18n.localize("LASTARC.Broadside")}</label>
+        </div>
+      `,
+      ok: {
+        label: game.i18n.localize("LASTARC.RollArtilleryAttack"),
+        callback: (evt, button) => ({
+          sizeCategoriesSmaller: Math.max(0, parseInt(button.form.elements.sizeCategoriesSmaller.value, 10) || 0),
+          broadside: button.form.elements.broadside.checked
+        })
+      }
+    });
+  } catch (err) {
+    // Dialog dismissed/cancelled.
+    return null;
+  }
+  if (!dialogResult) return null;
+  const { sizeCategoriesSmaller, broadside } = dialogResult;
+
+  const sizePenaltyStep = config.reducedSizePenalty ? 2 : 5;
+  const sizePenalty = sizeCategoriesSmaller >= 2 ? -sizePenaltyStep * (sizeCategoriesSmaller - 1) : 0;
+
+  const target = Array.from(game.user.targets)[0];
+  const targetActor = target?.actor;
+  let fixedDefence = null;
+  if (targetActor?.type === "vehicle") {
+    fixedDefence = targetActor.system.defences.pilotAtHelm
+      ? targetActor.system.defences.reflex.total
+      : targetActor.system.defences.reflexFlatFooted;
+  }
+
+  const modifier = sizePenalty + crewQuality.attack + (config.attackMisc ?? 0);
+
+  const { roll, outcome, targetDefence, target: resolvedTarget, concealmentPenalty } = await resolveAttackRoll({
+    actor,
+    skillTotal: 0,
+    modifier,
+    fixedDefence,
+    attackerName: actor.name,
+    isRanged: true
+  });
+
+  const lines = [`<div class="last-arc-attack">`];
+  lines.push(`<strong>${actor.name}</strong> — ${artilleryItem.name}${broadside ? ` (${game.i18n.localize("LASTARC.Broadside")})` : ""}`);
+  if (sizePenalty) lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.ArtillerySizePenaltyApplied", { penalty: sizePenalty })}</div>`);
+  if (resolvedTarget) {
+    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.AttackVsTarget", {
+      target: resolvedTarget.name,
+      defence: targetDefence
+    })}</div>`);
+  }
+  if (concealmentPenalty) {
+    lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.ConcealmentPenaltyApplied", { penalty: concealmentPenalty })}</div>`);
+  }
+
+  const outcomeLabels = {
+    critical: "LASTARC.OutcomeCriticalHit",
+    fumble: "LASTARC.OutcomeFumble",
+    hit: "LASTARC.OutcomeHit",
+    miss: "LASTARC.OutcomeMiss",
+    unknown: "LASTARC.OutcomeNoTarget"
+  };
+  lines.push(`<div class="attack-outcome outcome-${outcome}">${game.i18n.localize(outcomeLabels[outcome])}</div>`);
+  lines.push(`</div>`);
+
+  await postD20Roll(roll, { actor, flavor: lines.join("") });
+  await playItemAnimation(artilleryItem, resolvedTarget);
+
+  if (outcome === "critical" || outcome === "hit") {
+    const count = Math.max(1, config.count || 1);
+    const baseFormula = config.damage || "1d6";
+    const formula = (broadside && count > 1) ? `${count} * (${baseFormula})` : baseFormula;
+    const gunnerBonus = Math.floor((actor.system.details.gunnerLevel ?? 0) / 2);
+
+    const { roll: damageRoll, total } = await rollExplodingDamage(
+      `${formula} + @damageMod + @gunnerBonus + @misc`,
+      { damageMod: crewQuality.damage, gunnerBonus, misc: config.damageMisc ?? 0 },
+      { actor, flavor: game.i18n.format("LASTARC.ExplodingDiceFor", { name: artilleryItem.name }) }
+    );
+
+    const damageType = config.damageType || "bludgeoning";
+    const typeLabel = game.i18n.localize(LAST_ARC.damageTypes[damageType] ?? damageType);
+    const damageFlavor = [game.i18n.format("LASTARC.RollWeaponDamage", { weapon: artilleryItem.name })];
+    damageFlavor.push(game.i18n.format("LASTARC.DamageTypeLabel", { type: typeLabel }));
+
+    if (targetActor) {
+      const result = await targetActor.applyDamage(total, { damageType });
+      if (result.immune) {
+        damageFlavor.push(game.i18n.format("LASTARC.DamageImmune", { name: targetActor.name, type: typeLabel }));
+      } else {
+        damageFlavor.push(game.i18n.format("LASTARC.DamageApplied", {
+          name: targetActor.name,
+          dealt: result.damageDealt,
+          dr: result.damageReduction,
+          hpAfter: result.hpAfter,
+          hpMax: targetActor.system.resources.hp.max
+        }));
         if (result.gaugeShifted) {
           damageFlavor.push(game.i18n.format("LASTARC.BreakThresholdBeaten", { name: targetActor.name }));
         }
@@ -671,6 +895,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null } = {}) {
   lines.push(`</div>`);
 
   await postD20Roll(roll, { actor, flavor: lines.join("") });
+  await playItemAnimation(weapon, target);
 
   if (outcome === "critical") {
     await rollWeaponDamage(weapon, { critical: weapon.system.ranged, ammo, target });
@@ -1134,6 +1359,7 @@ export async function rollSpellCast(spell) {
   lines.push(`</div>`);
 
   await postD20Roll(roll, { actor, flavor: lines.join("") });
+  await playItemAnimation(spell, target);
 
   if (outcome === "hit") {
     let damageFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
@@ -1453,6 +1679,12 @@ export async function rollTechnickUse(technick) {
     }${description}</div>`
   });
 
+  // Most technicks have no roll/target of their own (see this
+  // function's header) — the user's current target (if any) is only
+  // read here, for the rarer offensive technick whose animation is
+  // configured as "ranged"/"melee" rather than "self".
+  await playItemAnimation(technick, Array.from(game.user.targets)[0] ?? null);
+
   return true;
 }
 
@@ -1611,6 +1843,11 @@ export async function useCombatAction(action) {
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="last-arc-attack"><strong>${action.name}</strong> — ${categoryLabel}${provokes}${description}</div>`
     });
+    // No rollType configured (a reference-card-only action, e.g.
+    // Counterattack/Activate Trap) — still fires on Use, against
+    // whatever's currently targeted, same as a "self"-type animation
+    // would with nothing targeted at all.
+    await playItemAnimation(action, Array.from(game.user.targets)[0] ?? null);
     return true;
   }
 
@@ -1654,6 +1891,7 @@ export async function useCombatAction(action) {
   lines.push(`</div>`);
 
   await postD20Roll(result.roll, { actor, flavor: lines.join("") });
+  await playItemAnimation(action, result.target);
 
   if (result.opposedRoll) {
     await result.opposedRoll.toMessage({

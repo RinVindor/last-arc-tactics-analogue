@@ -1,3 +1,5 @@
+import { animationSchema } from "./shared-fields.mjs";
+
 const { HTMLField, NumberField } = foundry.data.fields;
 
 /**
@@ -17,7 +19,16 @@ export default class LastArcNaturalArmorData extends foundry.abstract.TypeDataMo
   static defineSchema() {
     return {
       description: new HTMLField({ required: false, initial: "" }),
-      dr: new NumberField({ required: true, integer: true, initial: 5, min: 0 })
+      dr: new NumberField({ required: true, integer: true, initial: 5, min: 0 }),
+
+      // JB2A animation (see shared-fields.mjs) — Natural Armour has no
+      // roll or Use of its own to fire this from automatically (it's a
+      // passive DR override, read directly off the embedded item — see
+      // this file's own header comment), so this is Play-tested from
+      // the item sheet only, e.g. for a GM who wants a hand-triggered
+      // "scales harden" cue via a macro/other module rather than an
+      // automatic one.
+      animation: animationSchema()
     };
   }
 }

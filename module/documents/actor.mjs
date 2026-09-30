@@ -5,6 +5,7 @@ import { CURRENCY_PERSONAL_KEY, getCoinBulkRate } from "../helpers/currencies.mj
 import { getActiveRecurringEffects } from "../helpers/recurring-effects.mjs";
 import { isImmuneToStatus } from "../helpers/status-immunity.mjs";
 import { hasAdditionalTrait } from "../helpers/additional-traits.mjs";
+import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -82,6 +83,13 @@ export default class LastArcActor extends Actor {
     const classItems = this.items.filter(i => i.type === "class" || i.type === "advancedClass");
     const sizeItem = this.items.find(i => i.type === "size") ?? null;
     const ethosItem = this.items.find(i => i.type === "ethos") ?? null;
+    // Chapter 16 per-category mechanical benefits (Dragon/Celestial so
+    // far — see LAST_ARC.creatureCategoryBenefits): categoryBenefits is
+    // always fully populated with defaults, so every use below is safe
+    // for an actor with no Creature Category item, or one whose category
+    // has no benefits of its own, without its own null check.
+    const categoryItem = getCreatureCategoryItem(this);
+    const categoryBenefits = getCreatureCategoryBenefits(this);
 
     system.details.race = raceItem?.name ?? "";
     system.details.ethos = ethosItem?.name ?? "";
@@ -108,6 +116,7 @@ export default class LastArcActor extends Actor {
           featureHpBonus: unlocked.reduce((sum, f) => sum + (f.system.hpBonus ?? 0), 0),
           featureMpBonus: unlocked.reduce((sum, f) => sum + (f.system.mpBonus ?? 0), 0),
           featureTrainedSkillsBonus: unlocked.reduce((sum, f) => sum + (f.system.trainedSkillsBonus ?? 0), 0),
+          featureTalentPicksBonus: unlocked.reduce((sum, f) => sum + (f.system.talentPicksBonus ?? 0), 0),
           featureDefenceBonus
         };
       })
@@ -147,6 +156,20 @@ export default class LastArcActor extends Actor {
     const talentItems = this.items.filter(i => i.type === "talent");
     const countTalent = (name) => talentItems.filter(t => t.name === name).length;
     const hasTalent = (name) => countTalent(name) > 0;
+
+    // Talent Tree pick tracking (Chapter 3/12): each class-type item's
+    // own unlocked Class Features (see classEntries above) may carry a
+    // talentPicksBonus, summed here into a total "how many Talent Tree
+    // picks has this character earned so far". Compared against how
+    // many Talent items are actually embedded (one per pick actually
+    // made) to produce an available/used/remaining display — see the
+    // Classes sub-tab's Talents section. The pick itself (WHICH talent,
+    // from WHICH tree, meeting WHICH prerequisites) is still made by
+    // hand — same restraint as Technicks/Talents generally — this only
+    // automates the count, not the choice.
+    system.talentPicksAvailable = classEntries.reduce((sum, c) => sum + (c.featureTalentPicksBonus ?? 0), 0);
+    system.talentPicksUsed = talentItems.length;
+    system.talentPicksRemaining = system.talentPicksAvailable - system.talentPicksUsed;
 
     // Shield Proficiency (Chapter 6): "You now ignore the -5 penalty
     // when using shields. Additionally, reduce the cumulative block
@@ -213,8 +236,15 @@ export default class LastArcActor extends Actor {
     // ----- Hero Points (Chapter 10, p.171): 1/day base, +1 at level 6,
     // 11, and 16 (capped at 4 from level alone), plus the Heroic
     // technick's +1 and the manual misc field. -----
+    // Beasts (Chapter 16, p.206) "do not gain hero points" —
+    // categoryBenefits.noHeroPoints suppresses the level-based formula
+    // entirely, leaving only the manual misc field as a GM override/
+    // escape hatch (never hard-zeroed, same non-destructive philosophy
+    // as everywhere else in this system).
     const heroPointLevelBonus = [6, 11, 16].filter(threshold => level >= threshold).length;
-    system.heroPoints.maxPerDay = 1 + heroPointLevelBonus + technickHeroPointBonus + (system.heroPoints.misc ?? 0);
+    system.heroPoints.maxPerDay = categoryBenefits.noHeroPoints
+      ? Math.max(0, system.heroPoints.misc ?? 0)
+      : 1 + heroPointLevelBonus + technickHeroPointBonus + (system.heroPoints.misc ?? 0);
     system.heroPoints.remaining = Math.max(0, system.heroPoints.maxPerDay - system.heroPoints.usedToday);
 
     // Weapon Category proficiency (Chapter 7) — granted by either the
@@ -233,9 +263,21 @@ export default class LastArcActor extends Actor {
         })
         .filter(Boolean)
     );
+    // Celestial (currently the only category with proficientWithEquipped
+    // — see LAST_ARC.creatureCategoryBenefits) is "proficient with all
+    // equipment they equip": every weapon/armour category with an
+    // EQUIPPED item of that category counts as effectively proficient,
+    // regardless of the manual checkbox or any technick.
+    const equippedWeaponCategories = categoryBenefits.proficientWithEquipped
+      ? new Set(this.items.filter(i => i.type === "weapon" && i.system.equipped).map(i => i.system.category))
+      : new Set();
+    const equippedArmorCategories = categoryBenefits.proficientWithEquipped
+      ? new Set(this.items.filter(i => i.type === "armor" && i.system.equipped).map(i => i.system.category))
+      : new Set();
+
     for (const key of Object.keys(LAST_ARC.weaponCategories)) {
       const target = system.weaponCategoryProficiencies[key];
-      target.effectiveProficient = !!target.proficient || technickWeaponCategories.has(key);
+      target.effectiveProficient = !!target.proficient || technickWeaponCategories.has(key) || equippedWeaponCategories.has(key);
     }
 
     // Armour Category proficiency (Chapter 7) — granted by "Armour
@@ -243,7 +285,7 @@ export default class LastArcActor extends Actor {
     // their own separate, un-automated Shield Proficiency technick).
     for (const key of ["light", "heavy", "mystic"]) {
       const target = system.armorProficiencies[key];
-      target.effectiveProficient = !!target.proficient || hasTechnick(`Armour Proficiency (${key})`);
+      target.effectiveProficient = !!target.proficient || hasTechnick(`Armour Proficiency (${key})`) || equippedArmorCategories.has(key);
     }
 
     // ----- Attributes: `.value` is the player-entered BASE score;
@@ -289,15 +331,56 @@ export default class LastArcActor extends Actor {
     for (const key of Object.keys(LAST_ARC.attributes)) {
       const attr = system.attributes[key];
       const raceSystem = raceItem?.system;
-      let racial = raceSystem?.adjustments?.[key] ?? 0;
-      if (raceSystem?.freeAdjustmentAttribute === key) racial += raceSystem.freeAdjustment ?? 0;
-      racial += beastSizeMods[key] ?? 0;
+      let raceAdjustment = raceSystem?.adjustments?.[key] ?? 0;
+      if (raceSystem?.freeAdjustmentAttribute === key) raceAdjustment += raceSystem.freeAdjustment ?? 0;
+      const sizeAdjustment = beastSizeMods[key] ?? 0;
+      // Category adjustment: wherever the GM has assigned this
+      // category's earned attribute points (Dragon's "2 every 4th
+      // level" — see the Creature Category item sheet and
+      // categoryAttributePoints below). 0 for every other category and
+      // for any actor without a Creature Category item at all.
+      const categoryAdjustment = categoryItem?.system.attributePointAllocations?.[key] ?? 0;
+      const racial = raceAdjustment + sizeAdjustment + categoryAdjustment;
       let total = attr.value + racial;
       const cap = raceSystem?.caps?.[key];
       if (typeof cap === "number") total = Math.min(total, cap);
+      // raceAdjustment/sizeAdjustment are kept separately (as well as
+      // summed into racial, still used below) so the sheet can show them
+      // as their own Racial/Size columns next to Score — see
+      // context.attributes in actor-sheet.mjs. categoryAdjustment isn't
+      // given its own column (it's Beast-only, and Dragon-only among
+      // Beasts today) but is folded into racial/total/the Score tooltip
+      // exactly the same way.
+      attr.raceAdjustment = raceAdjustment;
+      attr.sizeAdjustment = sizeAdjustment;
+      attr.categoryAdjustment = categoryAdjustment;
       attr.racial = racial;
       attr.total = total;
       attr.mod = Math.floor((total - 10) / 2);
+      // The bonus actually applied to a raw attribute check (see
+      // rollAttribute below) — kept distinct from attr.total above,
+      // which is the racially-adjusted SCORE (used to derive attr.mod),
+      // not a roll bonus. Shown as its own "Total" column on the sheet
+      // next to Score/Ability Bonus/Misc.
+      attr.checkTotal = attr.mod + (attr.misc ?? 0);
+    }
+
+    // Attribute points available/assigned (Dragon's "2 every 4th
+    // level", currently the only category with attributePointsAmount >
+    // 0) — derived purely for display on the Creature Category item
+    // sheet (item-sheet.mjs reads this off item.actor.system), so the GM
+    // can see how many are earned vs. already spent via
+    // attributePointAllocations above. Never blocks or clamps the
+    // allocations themselves; "assigned" can run ahead of "available" if
+    // the GM over-assigns, same as this system's other reminder-only
+    // bookkeeping.
+    if (categoryBenefits.attributePointsAmount > 0) {
+      const available = Math.floor(level / categoryBenefits.attributePointsPerLevels) * categoryBenefits.attributePointsAmount;
+      const allocations = categoryItem?.system.attributePointAllocations ?? {};
+      const assigned = Object.values(allocations).reduce((sum, n) => sum + (n ?? 0), 0);
+      system.categoryAttributePoints = { available, assigned };
+    } else {
+      system.categoryAttributePoints = null;
     }
 
     // ----- Class Defence bonus (half-level rounded down, per Chapter 3) -----
@@ -422,11 +505,20 @@ export default class LastArcActor extends Actor {
     // die's start value once, plus its per-level increment for every
     // level beyond its own first, same as a standard d20 multiclass
     // table — summed across every class the character has taken. -----
+    // A category with its own hpPerLevel formula (Beast baseline's
+    // 5+Vit/level, p.206 — see LAST_ARC.creatureCategoryBenefits)
+    // replaces the normal per-class hitDie summation entirely, same
+    // pattern as mpPerLevel below: HP max becomes that formula's result
+    // times the actor's total level, ignoring whatever Class items would
+    // otherwise contribute (miscMax/technickHpBonus still apply on top).
     const vitMod = system.attributes.vit.mod;
-    let hpMax = classEntries.reduce((sum, c) => {
-      const lvl = c.level ?? 1;
-      return sum + c.hitDie.start + vitMod + (c.hitDie.perLevel + vitMod) * (lvl - 1) + (c.featureHpBonus ?? 0);
-    }, 0) + (system.resources.hp.miscMax ?? 0) + technickHpBonus;
+    let hpMax = categoryBenefits.hpPerLevel
+      ? categoryBenefits.hpPerLevel(vitMod) * level
+      : classEntries.reduce((sum, c) => {
+        const lvl = c.level ?? 1;
+        return sum + c.hitDie.start + vitMod + (c.hitDie.perLevel + vitMod) * (lvl - 1) + (c.featureHpBonus ?? 0);
+      }, 0);
+    hpMax += (system.resources.hp.miscMax ?? 0) + technickHpBonus;
     // Swarm/Pack "double the base creature's HP" / Horde "double these
     // adjustments" (x4 total) — applied after every other HP bonus.
     if (swarmTier === 1) hpMax *= 2;
@@ -444,6 +536,20 @@ export default class LastArcActor extends Actor {
       system.resources.hp.max = Math.max(1, Math.floor(system.resources.hp.max / 2));
     }
     system.resources.hp.value = Math.clamp(system.resources.hp.value, 0, system.resources.hp.max);
+
+    // "Destroyed, no corpse" reminder (see LAST_ARC.creatureCategoryBenefits'
+    // destroyedNoCorpse/destroyedTrigger): purely a flag for the sheet to
+    // show a hint/badge once this actor meets its category's own
+    // destroyed condition — "hpOnly" (Construct's own wording has no
+    // Break Gauge alternative) or "hpOrGauge" (every other category with
+    // this flag, the default). Same as every other death/dying moment in
+    // this system, nothing is forced from here — no auto-defeated
+    // status, no deletion — the GM still narrates it.
+    system.destroyedNoCorpse = categoryBenefits.destroyedNoCorpse
+      && (categoryBenefits.destroyedTrigger === "hpOnly"
+        ? system.resources.hp.value <= 0
+        : (system.resources.hp.value <= 0 || system.breakGauge.broken));
+
     // Fill percentages for the header's HP bar (see the sheet-tabs/
     // resource-bar CSS in last-arc.css) — purely cosmetic, not read
     // anywhere else. Both segments (real HP and the Temporary HP overlay
@@ -464,12 +570,20 @@ export default class LastArcActor extends Actor {
       : 0;
 
     // ----- Mana Points (same per-class-item summation as HP above) -----
+    // A category with its own mpPerLevel formula (Dragon/Celestial —
+    // see LAST_ARC.creatureCategoryBenefits) replaces the normal per-
+    // class manaDie summation entirely: MP becomes that formula's result
+    // times the actor's total level, ignoring whatever Class items would
+    // otherwise contribute (miscMax/technickMpBonus still apply on top,
+    // same as for anyone else).
     const mndMod = system.attributes.mnd.mod;
-    const mpMax = classEntries.reduce((sum, c) => {
-      const lvl = c.level ?? 1;
-      return sum + c.manaDie.start + mndMod + (c.manaDie.perLevel + mndMod) * (lvl - 1) + (c.featureMpBonus ?? 0);
-    }, 0) + (system.resources.mp.miscMax ?? 0) + technickMpBonus;
-    system.resources.mp.max = Math.max(0, mpMax);
+    const mpMax = categoryBenefits.mpPerLevel
+      ? categoryBenefits.mpPerLevel(mndMod) * level
+      : classEntries.reduce((sum, c) => {
+        const lvl = c.level ?? 1;
+        return sum + c.manaDie.start + mndMod + (c.manaDie.perLevel + mndMod) * (lvl - 1) + (c.featureMpBonus ?? 0);
+      }, 0);
+    system.resources.mp.max = Math.max(0, mpMax + (system.resources.mp.miscMax ?? 0) + technickMpBonus);
 
     // Curse: Dim (Chapter 13): "may never have more than 1/2 its max
     // MP" — same reasoning as Withering above.
@@ -547,12 +661,26 @@ export default class LastArcActor extends Actor {
       ? "overencumbered"
       : (system.bulkCarried.total > system.bulkCarried.max ? "encumbered" : "normal");
 
+    // Class-Skill restriction (Chapter 16 Beast baseline, p.206, plus
+    // each category's own classSkills/classSkillsAdd override — see
+    // LAST_ARC.creatureCategoryBenefits): resolves to null/null (every
+    // key eligible) for anything that isn't a restricted Beast, so the
+    // isClassSkill checks below are a no-op for Characters/NPCs and for
+    // "classSkills: 'all'" categories like Celestial.
+    const classSkillSets = resolveClassSkills(categoryBenefits);
+
     // ----- Skills (including Break Gauge penalty, and Armour Check
     // Penalty for the subset of skills Chapter 5's table flags). -----
     for (const [key, skill] of Object.entries(LAST_ARC.skills)) {
       const target = system.skills[key];
       const attrMod = system.attributes[skill.attribute].mod;
-      const trainedBonus = target.trained ? LAST_ARC.trainedSkillBonus : 0;
+      // A restricted Beast's Trained checkbox only mechanically applies
+      // to a skill within its category's own class-skill list — checked
+      // but ineligible is treated as untrained, never disabled outright
+      // (the GM can still flip it; see actor-sheet.mjs's context.skills
+      // isClassSkill for the sheet's own "not a class skill" indicator).
+      const isClassSkill = !classSkillSets.skills || classSkillSets.skills.has(key);
+      const trainedBonus = (target.trained && isClassSkill) ? LAST_ARC.trainedSkillBonus : 0;
       const armourPenalty = LAST_ARC.armorCheckPenaltySkills.includes(key) ? armorCheckPenalty : 0;
       // Beast Size Modifiers (Chapter 16): "All beasts apply a size
       // modifier to their... Stealth checks."
@@ -560,6 +688,12 @@ export default class LastArcActor extends Actor {
       // Swarm/Pack "Skill checks gain a +5 bonus" / Horde +10.
       const swarmSkillBonus = swarmTier === 2 ? 10 : (swarmTier === 1 ? 5 : 0);
       target.attribute = skill.attribute;
+      target.isClassSkill = isClassSkill;
+      // Kept on derived data (rather than only folded into total) so the
+      // sheet can explain, via a hover tooltip, why e.g. Stealth's Total
+      // doesn't match "attribute mod + trained + misc" at a glance — see
+      // context.skills in actor-sheet.mjs.
+      target.sizeBonus = beastStealthMod;
       target.total = attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty + armourPenalty + beastStealthMod + swarmSkillBonus;
     }
 
@@ -569,16 +703,23 @@ export default class LastArcActor extends Actor {
     for (const [key, weaponSkill] of Object.entries(LAST_ARC.weaponSkills)) {
       const target = system.weaponSkills[key];
       const attrMod = system.attributes[weaponSkill.attribute].mod;
-      const proficiencyPenalty = target.proficient ? 0 : LAST_ARC.nonProficientWeaponPenalty;
+      // Same class-skill restriction as Skills above, applied to the
+      // Proficient checkbox instead of Trained.
+      const isClassSkill = !classSkillSets.weaponSkills || classSkillSets.weaponSkills.has(key);
+      const proficiencyPenalty = (target.proficient && isClassSkill) ? 0 : LAST_ARC.nonProficientWeaponPenalty;
       target.attribute = weaponSkill.attribute;
+      target.isClassSkill = isClassSkill;
       target.total = attrMod + proficiencyPenalty + (target.misc ?? 0) + system.breakGauge.penalty + armorCheckPenalty;
     }
 
     // ----- Initiative & damage bonus -----
     // Improved Initiative (Chapter 6) steps the die down one notch per
     // owned copy (d12 -> d10 -> d8 -> d6 -> d4 -> d3), never past d3.
+    // A category with its own initiativeDie (Beast baseline's flat d8,
+    // p.206) replaces the primary Class item's own initiativeDie before
+    // any Improved Initiative stepping is applied.
     const INITIATIVE_DIE_STEPS = ["d12", "d10", "d8", "d6", "d4", "d3"];
-    let initiativeDieIndex = INITIATIVE_DIE_STEPS.indexOf(primaryClass.initiativeDie);
+    let initiativeDieIndex = INITIATIVE_DIE_STEPS.indexOf(categoryBenefits.initiativeDie ?? primaryClass.initiativeDie);
     if (initiativeDieIndex === -1) initiativeDieIndex = INITIATIVE_DIE_STEPS.indexOf("d10");
     initiativeDieIndex = Math.min(INITIATIVE_DIE_STEPS.length - 1, initiativeDieIndex + technickInitiativeStepDown);
     system.initiative.die = INITIATIVE_DIE_STEPS[initiativeDieIndex];
@@ -609,18 +750,24 @@ export default class LastArcActor extends Actor {
     econ.allOutAvailable = !econ.primaryUsed && !econ.secondaryUsed && !econ.minorUsed;
 
     // ----- Slow (Chapter 13) — "movement is reduced by 1/2..., to a
-    // minimum of 1 square." Applied last, directly to system.speed
-    // (the same raw field Grabbed's own ActiveEffect OVERRIDE already
-    // targets — see that status's own registerStatusEffect comment),
-    // since a proportional floor-of-1 halving isn't expressible as an
-    // ActiveEffect change. Grabbed's speed-0 override, if also active,
-    // has already been applied to system.speed by Foundry before this
-    // runs, so a Grabbed-and-Slowed character correctly stays at 0
-    // rather than being pushed back up to the floor. -10 to Acrobatics/
-    // Athletics is a flat modifier and is handled by real changes on
-    // the status itself.
-    if (this.statuses?.has("slowed") && system.speed > 0) {
-      system.speed = Math.max(1, Math.floor(system.speed / 2));
+    // minimum of 1 square." Applied last, directly to each of
+    // system.speed's five movement types (the same raw fields Grabbed's
+    // own ActiveEffect OVERRIDE already targets — see that status's own
+    // registerStatusEffect comment), since a proportional floor-of-1
+    // halving isn't expressible as an ActiveEffect change. Grabbed's
+    // speed-0 overrides, if also active, have already been applied to
+    // system.speed by Foundry before this runs, so a Grabbed-and-Slowed
+    // character correctly stays at 0 rather than being pushed back up to
+    // the floor. A movement type already at 0 (unused by this actor, or
+    // zeroed by Grabbed) is left alone rather than floored up to 1.
+    // -10 to Acrobatics/Athletics is a flat modifier and is handled by
+    // real changes on the status itself.
+    if (this.statuses?.has("slowed")) {
+      for (const key of Object.keys(LAST_ARC.movementTypes)) {
+        if (system.speed[key] > 0) {
+          system.speed[key] = Math.max(1, Math.floor(system.speed[key] / 2));
+        }
+      }
     }
   }
 
@@ -638,7 +785,7 @@ export default class LastArcActor extends Actor {
     return rollLastArcCheck({
       actor: this,
       parts: ["@mod"],
-      data: { mod: attr.mod + this.system.breakGauge.penalty },
+      data: { mod: attr.mod + (attr.misc ?? 0) + this.system.breakGauge.penalty },
       flavor: game.i18n.format("LASTARC.RollAttributeCheck", { attribute: label })
     });
   }

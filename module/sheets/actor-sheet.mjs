@@ -83,14 +83,30 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // codebase for the Material socket and Bag contents drop zone: a
     // DragDrop instance built and bound by hand, with its own explicit
     // callbacks, not inherited magic.
+    // ".sortable-item" (Spells/Technicks/Performances) is a second,
+    // narrower marker alongside ".physical-item": both are draggable for
+    // the SAME dragstart/drop plumbing below, but only ".physical-item"
+    // is also eligible for the cross-actor trade/relocate logic in
+    // _onDropItem (see PHYSICAL_TYPES there) — a spell or technick isn't
+    // a possession that can be handed to another character, only
+    // reordered in place (see #trySortItem), so it deliberately doesn't
+    // carry the "physical-item" class even though it's just as draggable.
     dragDrop: [
-      { dragSelector: ".item-list .physical-item", dropSelector: null }
+      { dragSelector: ".item-list .physical-item, .item-list .sortable-item", dropSelector: null }
     ]
   };
 
   /** @override */
+  // .sheet-tabs (the vertical tab rail) is scrollable too — Beast alone
+  // has 10 tabs and doesn't all fit in the sheet's height. Without also
+  // listing it here, ApplicationV2's own scroll-position preservation
+  // (see the framework's HandlebarsApplicationMixin#_preSyncPartState)
+  // only remembers .sheet-body's scroll, so clicking a tab below the
+  // fold re-rendered the sheet and reset the rail to the top, leaving no
+  // visual trace of which tab was now active without scrolling back
+  // down to it.
   static PARTS = {
-    sheet: { template: "systems/last-arc-tactics-analogue/templates/actor/character-sheet.hbs", scrollable: [".sheet-body"] }
+    sheet: { template: "systems/last-arc-tactics-analogue/templates/actor/character-sheet.hbs", scrollable: [".sheet-body", ".sheet-tabs"] }
   };
 
   /**
@@ -164,8 +180,9 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   /**
    * dragstart callback for the DragDrop instance above — fires only on
-   * elements matching the dragSelector (".item-list .physical-item"),
-   * with `event.currentTarget` being that exact element.
+   * elements matching the dragSelector (".item-list .physical-item" or
+   * ".item-list .sortable-item"), with `event.currentTarget` being that
+   * exact element.
    */
   #onDragStartItem(event) {
     const itemId = event.currentTarget?.dataset?.itemId;
@@ -181,15 +198,84 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    * drop it in from wherever" behaviour described on _onDropItem below.
    * Resolves the dropped payload itself (same TextEditor/fromDropData
    * pattern already proven in item-sheet.mjs) rather than trusting any
-   * inherited automatic resolution, then routes it into _onDropItem.
+   * inherited automatic resolution.
+   *
+   * A same-actor drop landing directly on another row of one of the
+   * sheet's reorderable lists (see #trySortItem/REORDERABLE_LIST_SELECTOR)
+   * is handled as a reorder and stops there; everything else — including
+   * a same-actor drop that misses every row — falls through to
+   * _onDropItem exactly as before.
    */
   async #onSheetDrop(event) {
     const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
     if (data?.type !== "Item") return;
     const item = await Item.implementation.fromDropData(data);
     if (!item) return;
+
+    if (item.actor?.id === this.actor.id && await this.#trySortItem(event, item)) return;
+
     event.target?.closest?.(".divider-tab-wrap")?.classList.remove("drop-hover");
     await this._onDropItem(event, item);
+  }
+
+  /**
+   * Drag-to-reorder for the Combat/Magick/Performances/Technicks/Gear
+   * lists (Weapons, Armor, Ammunition, Actions — grouped and reordered
+   * per category — and, on a Beast, Natural Attack; Spells; Performances;
+   * Technicks; Gear, Instruments, Accessories, Prosthetics, Bags,
+   * Resources, and every Personal/Off Person/custom-divider items or
+   * bags list in the Gear tab — each marked with `data-sortable="true"`
+   * on its own `<ol class="item-list">` in the templates). Dropping one
+   * of this actor's own items directly onto another row inside the SAME
+   * such list rewrites both items' (and, if needed, their siblings')
+   * core `sort` field to reflect the new on-screen order, using the same
+   * integer-sort convention Foundry's own sidebar directories use —
+   * nothing else about the item changes.
+   *
+   * Deliberately narrow: this only fires for a drop that lands on top of
+   * another row already inside a `[data-sortable]` list, and only when
+   * that row's item shares the list with the dragged one (checked via
+   * actual sibling `<li>` elements in the DOM, not by item type, since
+   * the Off Person/divider lists already mix several physical types in
+   * one list on purpose, and Actions are grouped into a separate `<ol>`
+   * per category so a reorder never crosses between categories).
+   * Anything else — an empty area, a different list, the Personal/Off
+   * Person tab pill, a list without the marker (Active Effects, Bag
+   * contents) — returns false so the caller's existing handling
+   * (re-filing, creation, cross-actor trade) runs unchanged.
+   * @param {DragEvent} event
+   * @param {Item} item  The dragged Item, already same-actor.
+   * @returns {Promise<boolean>} Whether the drop was consumed as a reorder.
+   */
+  async #trySortItem(event, item) {
+    const list = event.target?.closest?.('.item-list[data-sortable="true"]');
+    if (!list) return false;
+
+    const targetRow = event.target.closest("li[data-item-id]");
+    const targetId = targetRow?.dataset.itemId;
+    if (!targetId || targetId === item.id) return false;
+    const targetItem = this.actor.items.get(targetId);
+    if (!targetItem) return false;
+
+    // Siblings are read straight from this list's own direct-child <li>
+    // rows (in their current on-screen order), not recomputed from the
+    // context data — the simplest way to stay correct for the Off
+    // Person/divider lists' mixed-type rows without duplicating their
+    // filtering logic here.
+    const siblings = Array.from(list.children)
+      .filter(li => li.matches("li[data-item-id]") && li.dataset.itemId !== item.id)
+      .map(li => this.actor.items.get(li.dataset.itemId))
+      .filter(Boolean);
+    if (!siblings.some(s => s.id === targetItem.id)) return false;
+
+    const rect = targetRow.getBoundingClientRect();
+    const sortBefore = (event.clientY - rect.top) < (rect.height / 2);
+
+    const updates = foundry.utils.SortingHelpers.performIntegerSort(item, { target: targetItem, siblings, sortBefore });
+    if (updates.length) {
+      await this.actor.updateEmbeddedDocuments("Item", updates.map(u => ({ _id: u.target.id, ...u.update })));
+    }
+    return true;
   }
 
   /* -------------------------------------------- */
@@ -268,19 +354,76 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     }));
     context.personalCurrency = currencyRow(CURRENCY_PERSONAL_KEY);
 
-    // Attributes with localized labels
-    context.attributes = Object.entries(LAST_ARC.attributes).map(([key, labelKey]) => ({
-      key,
-      label: game.i18n.localize(labelKey),
-      abbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[key]),
-      value: system.attributes[key].value,
-      mod: system.attributes[key].mod
-    }));
+    // Attributes with localized labels. checkTotal (mod + misc, already
+    // computed in LastArcActor#_prepareCharacterData) is the actual bonus
+    // rollAttribute applies — distinct from system.attributes[key].total,
+    // which is the racially-adjusted ability SCORE used to derive mod,
+    // not a roll bonus. The Score column shows the raw base value
+    // (system.attributes[key].value) rather than that adjusted total;
+    // raceAdjustment/sizeAdjustment (item-race.mjs's adjustments, item-
+    // size.mjs's attributeAdjustments) get their own read-only Racial/
+    // Size columns instead, so Ability Bonus's math is visible rather
+    // than silently folded into a Score you didn't type. A hover
+    // tooltip on Score/Ability Bonus still spells the whole sum out
+    // whenever either adjustment is nonzero.
+    context.attributes = Object.entries(LAST_ARC.attributes).map(([key, labelKey]) => {
+      const attr = system.attributes[key];
+      const racial = attr.racial ?? 0;
+      return {
+        key,
+        label: game.i18n.localize(labelKey),
+        abbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[key]),
+        value: attr.value,
+        raceAdjustment: attr.raceAdjustment ?? 0,
+        sizeAdjustment: attr.sizeAdjustment ?? 0,
+        mod: attr.mod,
+        misc: attr.misc,
+        checkTotal: attr.checkTotal,
+        tooltip: racial !== 0
+          ? game.i18n.format("LASTARC.AttributeAdjustedScoreHint", {
+              base: attr.value,
+              racial: racial > 0 ? `+${racial}` : `${racial}`,
+              total: attr.total
+            })
+          : ""
+      };
+    });
 
-    // Defences
+    // Movement (Land/Burrow/Climb/Fly/Swim) — all five live together in
+    // the header's Speed resource slot (see .movement-resource in the
+    // header-row markup), each its own narrow entry box labelled with a
+    // short abbreviation and a full-name tooltip. Climb and Swim's
+    // tooltip instead states their quarter/half-speed values: Chapter 13
+    // caps an all-out action's climb/swim distance at half speed and a
+    // secondary action's at a quarter, so that's worked out here once
+    // rather than in the template.
+    context.movementTypes = Object.entries(LAST_ARC.movementTypes)
+      .map(([key, labelKey]) => {
+        const value = system.speed[key];
+        const isClimbOrSwim = key === "climb" || key === "swim";
+        const label = game.i18n.localize(labelKey);
+        return {
+          key,
+          label,
+          abbr: game.i18n.localize(LAST_ARC.movementAbbreviations[key]),
+          value,
+          tooltip: isClimbOrSwim
+            ? game.i18n.format("LASTARC.MovementQuarterHint", {
+                half: Math.floor(value / 2),
+                quarter: Math.floor(value / 4)
+              })
+            : label
+        };
+      });
+
+    // Defences. base is the Score column (everything the Defence Total
+    // folds in EXCEPT the misc modifier) — derived here at display time
+    // rather than as its own stored/derived-data field, since it's just
+    // total minus misc and nothing else reads it.
     context.defences = Object.entries(LAST_ARC.defences).map(([key, def]) => ({
       key,
       label: game.i18n.localize(def.label),
+      base: system.defences[key].total - (system.defences[key].misc ?? 0),
       total: system.defences[key].total,
       misc: system.defences[key].misc
     }));
@@ -307,15 +450,39 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       ? (system.npc?.passivePerception ?? 10)
       : (10 + (system.skills.perception?.total ?? 0));
 
-    // Skills
-    context.skills = Object.entries(LAST_ARC.skills).map(([key, skill]) => ({
-      key,
-      label: game.i18n.localize(skill.label),
-      attrAbbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[skill.attribute]),
-      trained: system.skills[key].trained,
-      misc: system.skills[key].misc,
-      total: system.skills[key].total
-    }));
+    // Skills. Total already folds in every contributor (attribute mod,
+    // trained bonus, misc, Break Gauge penalty, Armour Check Penalty,
+    // Beast size modifier, Swarm/Pack/Horde bonus) into one number, so
+    // there's no separate "Score" column to look mismatched the way
+    // Attributes' was — but Stealth's size contribution (target.sizeBonus,
+    // see LastArcActor#_prepareCharacterData) is otherwise invisible, so
+    // it gets the same kind of hover tooltip whenever it's nonzero.
+    context.skills = Object.entries(LAST_ARC.skills).map(([key, skill]) => {
+      const sizeBonus = system.skills[key].sizeBonus ?? 0;
+      // isClassSkill (LastArcActor#_prepareCharacterData, via
+      // helpers/creature-category.mjs#resolveClassSkills) is always true
+      // except for a restricted Beast's own class-skill list — the
+      // "not a class skill" hint is only ever worth showing then, never
+      // hard-disabling the Trained checkbox (see actor.mjs's own comment
+      // on why: the GM can still flip it, e.g. as a one-off exception).
+      const isClassSkill = system.skills[key].isClassSkill ?? true;
+      return {
+        key,
+        label: game.i18n.localize(skill.label),
+        attrAbbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[skill.attribute]),
+        trained: system.skills[key].trained,
+        misc: system.skills[key].misc,
+        total: system.skills[key].total,
+        isClassSkill,
+        tooltip: !isClassSkill
+          ? game.i18n.localize("LASTARC.NotClassSkillHint")
+          : (sizeBonus !== 0
+            ? game.i18n.format("LASTARC.SkillSizeBonusHint", {
+                bonus: sizeBonus > 0 ? `+${sizeBonus}` : `${sizeBonus}`
+              })
+            : "")
+      };
+    });
 
     // Weapon Skills (Chapter 5) — distinct from Skills above: "proficient"
     // rather than "trained", and a different penalty/bonus shape.
@@ -325,7 +492,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       attrAbbr: game.i18n.localize(LAST_ARC.attributeAbbreviations[weaponSkill.attribute]),
       proficient: system.weaponSkills[key].proficient,
       misc: system.weaponSkills[key].misc,
-      total: system.weaponSkills[key].total
+      total: system.weaponSkills[key].total,
+      isClassSkill: system.weaponSkills[key].isClassSkill ?? true
     }));
 
     // Weapon Category / Armour Category proficiencies (Chapter 7) —
@@ -378,9 +546,31 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
     // Talents (Chapter 3/12) — picked from any class's Talent Trees,
     // dropped directly onto the character same as a Technick; not tied
-    // to a specific Class item, so just a flat list here (see
-    // item-talent.mjs and the Classes sub-tab's own Talents section).
+    // to a specific Class item via any relationship field, but grouped
+    // here for display by each talent's own free-text talentTree (see
+    // item-talent.mjs) so the Classes sub-tab reads as an actual set of
+    // trees rather than one flat pile. A blank talentTree groups under
+    // "Other" rather than being dropped. Order of trees follows first-
+    // seen order among this actor's own talents (no fixed tree list
+    // exists yet — see item-talent.mjs's header comment) with "Other"
+    // always sorted last.
     context.talentItems = this.actor.items.filter(i => i.type === "talent");
+    context.talentTrees = (() => {
+      const groups = new Map();
+      for (const item of context.talentItems) {
+        const tree = item.system.talentTree?.trim() || game.i18n.localize("LASTARC.TalentTreeOther");
+        if (!groups.has(tree)) groups.set(tree, []);
+        groups.get(tree).push(item);
+      }
+      const other = game.i18n.localize("LASTARC.TalentTreeOther");
+      const bySortLocal = (a, b) => (a.sort ?? 0) - (b.sort ?? 0);
+      return Array.from(groups.entries())
+        .sort(([a], [b]) => (a === other) - (b === other))
+        .map(([tree, items]) => ({ tree, items: items.sort(bySortLocal) }));
+    })();
+    context.talentPicksAvailable = system.talentPicksAvailable ?? 0;
+    context.talentPicksUsed = system.talentPicksUsed ?? 0;
+    context.talentPicksRemaining = system.talentPicksRemaining ?? 0;
 
     context.highArcanaOptions = Object.entries(LAST_ARC.highArcana).map(([key, h]) => ({
       key, abbr: h.abbr, label: game.i18n.localize(h.label)
@@ -394,20 +584,25 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // Divider ("Off Person" or a custom one) shows in the flat Divider
     // view instead — see below.
     const inPersonal = i => !i.system.containerId && (i.system.dividerId || "") === "";
-    context.weapons = this.actor.items.filter(i => i.type === "weapon" && inPersonal(i));
-    context.armors = this.actor.items.filter(i => i.type === "armor" && inPersonal(i));
-    context.gear = this.actor.items.filter(i => i.type === "gear" && inPersonal(i));
-    context.instruments = this.actor.items.filter(i => i.type === "instrument" && inPersonal(i));
-    context.accessories = this.actor.items.filter(i => i.type === "accessory" && inPersonal(i));
-    context.prosthetics = this.actor.items.filter(i => i.type === "prosthetic" && inPersonal(i));
-    context.ammunition = this.actor.items.filter(i => i.type === "ammunition" && inPersonal(i));
-    context.materials = this.actor.items.filter(i => i.type === "material" && inPersonal(i));
-    context.spells = this.actor.items.filter(i => i.type === "spell");
-    context.performances = this.actor.items.filter(i => i.type === "performance");
+    // Every list the Combat/Magick/Performances/Technicks/Gear tabs
+    // render with a `data-sortable` marker (see #trySortItem) is ordered
+    // by this — Foundry's own core `sort` field on each Item, the same
+    // one the sidebar directories use, rather than raw creation order.
+    const bySort = (a, b) => (a.sort ?? 0) - (b.sort ?? 0);
+    context.weapons = this.actor.items.filter(i => i.type === "weapon" && inPersonal(i)).sort(bySort);
+    context.armors = this.actor.items.filter(i => i.type === "armor" && inPersonal(i)).sort(bySort);
+    context.gear = this.actor.items.filter(i => i.type === "gear" && inPersonal(i)).sort(bySort);
+    context.instruments = this.actor.items.filter(i => i.type === "instrument" && inPersonal(i)).sort(bySort);
+    context.accessories = this.actor.items.filter(i => i.type === "accessory" && inPersonal(i)).sort(bySort);
+    context.prosthetics = this.actor.items.filter(i => i.type === "prosthetic" && inPersonal(i)).sort(bySort);
+    context.ammunition = this.actor.items.filter(i => i.type === "ammunition" && inPersonal(i)).sort(bySort);
+    context.materials = this.actor.items.filter(i => i.type === "material" && inPersonal(i)).sort(bySort);
+    context.spells = this.actor.items.filter(i => i.type === "spell").sort(bySort);
+    context.performances = this.actor.items.filter(i => i.type === "performance").sort(bySort);
     context.performMethodLabels = Object.fromEntries(
       Object.entries(LAST_ARC.performMethods).map(([key, m]) => [key, game.i18n.localize(m.label)])
     );
-    context.technicks = this.actor.items.filter(i => i.type === "technick");
+    context.technicks = this.actor.items.filter(i => i.type === "technick").sort(bySort);
 
     // Bags (Chapter 10 container system) — each bag's own contents list
     // is already computed in LastArcItem#prepareDerivedData. containerOptions
@@ -415,7 +610,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // other physical-item section via the item-container-select partial —
     // every Bag regardless of Divider, since moving an item into a Bag
     // that's filed elsewhere is how it travels there (see LastArcItem#setContainer).
-    context.bags = this.actor.items.filter(i => i.type === "bag" && (i.system.dividerId || "") === "");
+    context.bags = this.actor.items.filter(i => i.type === "bag" && (i.system.dividerId || "") === "").sort(bySort);
     context.containerOptions = this.actor.items.filter(i => i.type === "bag").map(b => ({ id: b.id, name: b.name }));
     context.bulkCarried = system.bulkCarried;
 
@@ -447,9 +642,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       // rule in the template. Bags get their own nested-contents
       // rendering, same as in Personal; everything else is one generic
       // list per bucket.
-      const bagsIn = id => this.actor.items.filter(i => i.type === "bag" && (i.system.dividerId || "") === id);
+      const bagsIn = id => this.actor.items.filter(i => i.type === "bag" && (i.system.dividerId || "") === id).sort(bySort);
       const itemsIn = id => this.actor.items
         .filter(i => PHYSICAL_TYPES.includes(i.type) && i.type !== "bag" && !i.system.containerId && (i.system.dividerId || "") === id)
+        .sort(bySort)
         .map(item => ({ item, typeLabel: game.i18n.localize(`TYPES.Item.${item.type}`) }));
 
       context.offPersonBags = bagsIn(OFF_PERSON_DIVIDER_ID);
@@ -471,7 +667,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.actionsByCategory = Object.keys(LAST_ARC.actionCategories).map(key => ({
       key,
       label: game.i18n.localize(LAST_ARC.actionCategories[key]),
-      items: allActions.filter(a => a.system.category === key)
+      items: allActions.filter(a => a.system.category === key).sort(bySort)
     })).filter(group => group.items.length > 0);
     context.hasActions = allActions.length > 0;
 
@@ -545,7 +741,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       context.naturalArmorItem = this.actor.items.find(i => i.type === "naturalArmor") ?? null;
       context.creatureCategoryItem = this.actor.items.find(i => i.type === "creatureCategory") ?? null;
       context.additionalTraitItems = this.actor.items.filter(i => i.type === "additionalTrait");
-      context.naturalAttackItems = this.actor.items.filter(i => i.type === "naturalAttack");
+      context.naturalAttackItems = this.actor.items.filter(i => i.type === "naturalAttack").sort(bySort);
       context.temperamentOptions = Object.entries(LAST_ARC.temperaments).map(([key, label]) => ({ key, label }));
       context.additionalTraitLabelLookup = LAST_ARC.additionalTraits;
       context.temperamentFallbackOptions = ["aggressive", "territorial", "defensive", "timid"].map(key => ({
@@ -645,6 +841,33 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       pill.addEventListener("dragenter", () => pill.classList.add("drop-hover"));
       pill.addEventListener("dragleave", () => pill.classList.remove("drop-hover"));
     }
+
+    // Purely visual feedback for the drag-to-reorder feature (see
+    // #trySortItem): while a drag is lined up over another row in one of
+    // the marked lists, show a line above or below that row for whichever
+    // side of it the cursor is currently on, so it's clear where the
+    // dragged item will land before the drop actually happens. Cleared on
+    // dragleave (the drag lined up over something else, or left the
+    // list) and on drop (the drag is over, whichever way it resolved).
+    for (const list of this.element.querySelectorAll('.item-list[data-sortable="true"]')) {
+      const clearIndicators = () => {
+        for (const row of list.querySelectorAll(".sort-drop-before, .sort-drop-after")) {
+          row.classList.remove("sort-drop-before", "sort-drop-after");
+        }
+      };
+      list.addEventListener("dragover", event => {
+        const row = event.target.closest("li[data-item-id]");
+        if (!row || !list.contains(row)) return;
+        const rect = row.getBoundingClientRect();
+        const before = (event.clientY - rect.top) < (rect.height / 2);
+        clearIndicators();
+        row.classList.add(before ? "sort-drop-before" : "sort-drop-after");
+      });
+      list.addEventListener("dragleave", event => {
+        if (!list.contains(event.relatedTarget)) clearIndicators();
+      });
+      list.addEventListener("drop", clearIndicators);
+    }
   }
 
   /**
@@ -677,9 +900,9 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    *   permission checks on the create/delete calls enforce that, and a
    *   failure is reported rather than left to fail silently.
    * - **From a compendium or the Items sidebar**: default creation,
-   *   landing in whichever Inventory location is currently showing
-   *   (a drop while the Off Person tab is open shouldn't silently land
-   *   in Personal).
+   *   landing in whichever Gear location is currently showing (a drop
+   *   while the Off Person tab is open shouldn't silently land in
+   *   Personal).
    * @override
    */
   async _onDropItem(event, item) {
@@ -693,7 +916,13 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     }
 
     const wasAlreadyOurs = item.actor?.id === this.actor.id;
-    const onInventoryTab = this.tab === "inventory";
+    // Weapons/Armor/Ammunition moved to the Combat tab (see that tab's
+    // own item-section markup), but the Personal/Off Person divider
+    // pills only ever showed on this one — a drop landing on Combat
+    // just falls through to the default creation below (new items
+    // default to the Personal divider already), same as any other tab
+    // that isn't Gear.
+    const onGearTab = this.tab === "gear";
 
     // A drop landing directly on the Personal/Off Person tab pill names
     // its destination explicitly, overriding whichever tab happens to be
@@ -703,7 +932,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     const targetDivider = tabPill ? (tabPill.dataset.divider ?? "") : this.inventoryDivider;
 
     if (wasAlreadyOurs) {
-      if (onInventoryTab && PHYSICAL_TYPES.includes(item.type)) {
+      if (onGearTab && PHYSICAL_TYPES.includes(item.type)) {
         await item.setDivider(targetDivider);
         return item;
       }
@@ -713,7 +942,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // Cross-actor: hand it over instead of duplicating it.
     if (item.actor) {
       const created = await this.#receiveItem(item);
-      if (created && onInventoryTab && PHYSICAL_TYPES.includes(created.type)) {
+      if (created && onGearTab && PHYSICAL_TYPES.includes(created.type)) {
         await created.setDivider(targetDivider);
       }
       return created;
@@ -721,7 +950,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
     // Plain compendium/world Item: fall back to the default creation.
     const created = await super._onDropItem(event, item);
-    if (created && onInventoryTab && PHYSICAL_TYPES.includes(created.type)) {
+    if (created && onGearTab && PHYSICAL_TYPES.includes(created.type)) {
       await created.setDivider(targetDivider);
     }
     return created;

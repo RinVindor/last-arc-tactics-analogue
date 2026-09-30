@@ -1,4 +1,5 @@
 import { LAST_ARC } from "../helpers/config.mjs";
+import { animationSchema } from "./shared-fields.mjs";
 
 const { HTMLField, StringField, NumberField, BooleanField } = foundry.data.fields;
 
@@ -31,7 +32,11 @@ export default class LastArcNaturalAttackData extends foundry.abstract.TypeDataM
       damageAttribute: new StringField({ required: true, initial: "str", choices: ["str", "agi", "vit", "mnd", "chr"] }),
       isSpecialAttack: new BooleanField({ required: true, initial: false }),
       count: new NumberField({ required: true, integer: true, initial: 1, min: 1 }),
-      misc: new NumberField({ required: true, integer: true, initial: 0 })
+      misc: new NumberField({ required: true, integer: true, initial: 0 }),
+
+      // JB2A animation (see shared-fields.mjs) — plays automatically
+      // when this attack resolves (dice.mjs#rollNaturalAttack).
+      animation: animationSchema()
     };
   }
 }

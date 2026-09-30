@@ -1,5 +1,6 @@
 import LastArcItemBaseData from "./item-base.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
+import { animationSchema } from "./shared-fields.mjs";
 
 const { SchemaField, NumberField, StringField, BooleanField } = foundry.data.fields;
 
@@ -130,6 +131,10 @@ export default class LastArcSpellData extends LastArcItemBaseData {
       formula: new StringField({ required: false, initial: "" }),
       type: new StringField({ required: false, initial: "" })
     });
+
+    // JB2A animation (see shared-fields.mjs) — plays automatically when
+    // this spell is cast (dice.mjs#rollSpellCast).
+    schema.animation = animationSchema();
 
     return schema;
   }

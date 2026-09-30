@@ -1,5 +1,6 @@
 import LastArcItemBaseData from "./item-base.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
+import { animationSchema } from "./shared-fields.mjs";
 
 const { NumberField, StringField, BooleanField } = foundry.data.fields;
 
@@ -34,6 +35,13 @@ export default class LastArcTechnickData extends LastArcItemBaseData {
     // only (shown as a small badge); this system doesn't stop a second
     // copy of a non-repeatable technick from being added by hand.
     schema.repeatable = new BooleanField({ required: true, initial: false });
+
+    // JB2A animation (see shared-fields.mjs) — plays automatically when
+    // this technick is used (dice.mjs#rollTechnickUse), for the rarer
+    // active/offensive technicks a table wants a visual flourish on; a
+    // passive one obviously just never gets Used to trigger it.
+    schema.animation = animationSchema();
+
     return schema;
   }
 }

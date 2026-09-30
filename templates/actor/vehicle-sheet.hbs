@@ -1,0 +1,199 @@
+<form class="last-arc-character last-arc-vehicle" autocomplete="off">
+
+  <header class="sheet-header vehicle-sheet-header">
+    <img class="vehicle-portrait" src="{{actor.img}}" data-action="editImage" data-edit="img" title="{{actor.name}}">
+
+    <div class="vehicle-header-fields">
+      <input class="vehicle-name" type="text" name="name" value="{{actor.name}}" placeholder="{{localize 'LASTARC.VehicleName'}}">
+
+      <div class="vehicle-header-row">
+        <label>{{localize "LASTARC.ChallengeRating"}}
+          <input type="text" class="narrow-input" name="system.details.cr" value="{{system.details.cr}}">
+        </label>
+        <label>{{localize "LASTARC.VesselSize"}}
+          <select name="system.details.size">
+            {{#each sizeOptions as |o|}}
+            <option value="{{o.key}}" {{#if (eq o.key system.details.size)}}selected{{/if}}>{{o.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+
+      <div class="vehicle-header-row resources">
+        <div class="resource">
+          <label>{{localize "LASTARC.HitPoints"}}</label>
+          <div class="vehicle-hp-bar" style="--fill: {{hpPct}}%">
+            <input type="number" name="system.resources.hp.value" value="{{system.resources.hp.value}}">
+            <span>/</span>
+            <input type="number" name="system.resources.hp.max" value="{{system.resources.hp.max}}" min="0">
+          </div>
+        </div>
+        <div class="resource">
+          <label>{{localize "LASTARC.DamageReduction"}}</label>
+          <input type="number" class="narrow-input" name="system.damageReduction.total" value="{{system.damageReduction.total}}" min="0">
+        </div>
+        <div class="resource">
+          <label>{{localize "LASTARC.BreakThreshold"}}</label>
+          <input type="number" class="narrow-input" name="system.breakThreshold.total" value="{{system.breakThreshold.total}}">
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="sheet-tabs">
+    <a class="tab-link {{#if (eq vehicleTab "general")}}active{{/if}}" data-action="changeVehicleTab" data-vehicle-tab="general">{{localize "LASTARC.VehicleTabGeneral"}}</a>
+    <a class="tab-link {{#if (eq vehicleTab "cargo")}}active{{/if}}" data-action="changeVehicleTab" data-vehicle-tab="cargo">{{localize "LASTARC.VehicleTabCargo"}}</a>
+    <a class="tab-link {{#if (eq vehicleTab "crew")}}active{{/if}}" data-action="changeVehicleTab" data-vehicle-tab="crew">{{localize "LASTARC.VehicleTabCrew"}}</a>
+  </nav>
+
+  <div class="sheet-body">
+
+    {{#if (eq vehicleTab "general")}}
+    <section class="vehicle-section">
+      <h3>{{localize "LASTARC.Defences"}}</h3>
+      <div class="vehicle-defences-row">
+        <label>{{localize "LASTARC.DefenceReflex"}}
+          <input type="number" class="narrow-input" name="system.defences.reflex.total" value="{{system.defences.reflex.total}}">
+        </label>
+        <label>{{localize "LASTARC.ReflexFlatFooted"}}
+          <input type="number" class="narrow-input" name="system.defences.reflexFlatFooted" value="{{system.defences.reflexFlatFooted}}">
+        </label>
+        <label>{{localize "LASTARC.DefenceFortitude"}}
+          <input type="number" class="narrow-input" name="system.defences.fortitude.total" value="{{system.defences.fortitude.total}}">
+        </label>
+        <label class="checkbox-label" title="{{localize 'LASTARC.PilotAtHelmHint'}}">
+          <input type="checkbox" name="system.defences.pilotAtHelm" {{#if system.defences.pilotAtHelm}}checked{{/if}}>
+          {{localize "LASTARC.PilotAtHelm"}}
+        </label>
+      </div>
+
+      <h3>{{localize "LASTARC.BreakGauge"}}</h3>
+      <div class="break-gauge-panel {{#if broken}}broken{{/if}}">
+        <button type="button" class="roll-button gauge-btn" data-action="breakGaugeUp" title="{{localize 'LASTARC.BreakGaugeRecover'}}">▲</button>
+        <div class="break-gauge-track">
+          {{#each breakGaugeSteps as |step|}}
+          <div class="gauge-step {{#if step.filled}}filled{{/if}}"></div>
+          {{/each}}
+        </div>
+        <button type="button" class="roll-button gauge-btn" data-action="breakGaugeDown" title="{{localize 'LASTARC.BreakGaugeWorsen'}}">▼</button>
+        {{#if broken}}<span class="gauge-label">{{localize "LASTARC.VehicleDisabled"}}</span>{{/if}}
+      </div>
+    </section>
+
+    <section class="vehicle-section">
+      <h3>{{localize "LASTARC.Speed"}}</h3>
+      <div class="vehicle-speed-row">
+        <label>{{localize "LASTARC.VehicleMovementType"}}
+          <select name="system.speed.movementType">
+            {{#each movementTypeOptions as |o|}}
+            <option value="{{o.key}}" {{#if (eq o.key system.speed.movementType)}}selected{{/if}}>{{o.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" name="system.speed.hover" {{#if system.speed.hover}}checked{{/if}}>
+          {{localize "LASTARC.VehicleHover"}}
+        </label>
+        <label>{{localize "LASTARC.VehicleStandardSpeed"}}
+          <input type="number" class="narrow-input" name="system.speed.standard" value="{{system.speed.standard}}" min="0">
+        </label>
+        <label>{{localize "LASTARC.VehicleNavalSpeed"}}
+          <input type="number" class="narrow-input" name="system.speed.naval" value="{{system.speed.naval}}" min="0">
+        </label>
+      </div>
+      <div class="field-row">
+        <label>{{localize "LASTARC.VehicleSpace"}}</label>
+        <input type="text" name="system.space" value="{{system.space}}">
+      </div>
+    </section>
+
+    <section class="vehicle-section">
+      <div class="section-header-row">
+        <h3>{{localize "LASTARC.Artillery"}}</h3>
+        <button type="button" class="roll-button" data-action="itemCreate" data-type="artillery">
+          <i class="fas fa-plus"></i> {{localize "LASTARC.AddArtillery"}}
+        </button>
+      </div>
+      {{#if artilleryItems.length}}
+      <table class="artillery-table">
+        <thead>
+          <tr>
+            <th>{{localize "LASTARC.ArtilleryDeck"}}</th>
+            <th>{{localize "LASTARC.ArtilleryFacingLabel"}}</th>
+            <th>Name</th>
+            <th>{{localize "LASTARC.NaturalAttackCount"}}</th>
+            <th>Damage</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each artilleryItems as |a|}}
+          <tr data-item-id="{{a.id}}">
+            <td>{{a.gunDeck}}</td>
+            <td>{{a.facingLabel}}</td>
+            <td><img class="item-icon" src="{{a.img}}"> {{a.name}}</td>
+            <td>{{a.count}}</td>
+            <td>{{a.damage}} {{a.damageTypeLabel}}</td>
+            <td class="item-controls">
+              <button type="button" class="roll-button" data-action="itemRollAttack" title="{{localize 'LASTARC.RollArtilleryAttack'}}"><i class="fas fa-crosshairs"></i></button>
+              <button type="button" class="icon-button" data-action="itemEdit" title="Edit"><i class="fas fa-edit"></i></button>
+              <button type="button" class="icon-button" data-action="itemDelete" title="Delete"><i class="fas fa-trash"></i></button>
+            </td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+      {{else}}
+      <p class="field-hint">{{localize "LASTARC.NoArtilleryHint"}}</p>
+      {{/if}}
+    </section>
+
+    <section class="vehicle-section">
+      <h3>{{localize "LASTARC.Biography"}}</h3>
+      <textarea name="system.details.biography" class="biography">{{system.details.biography}}</textarea>
+    </section>
+    {{/if}}
+
+    {{#if (eq vehicleTab "cargo")}}
+    <section class="vehicle-section">
+      <h3>{{localize "LASTARC.VehicleTabCargo"}}</h3>
+      <div class="vehicle-info-row">
+        <label>{{localize "LASTARC.Cargo"}}
+          <input type="number" class="narrow-input" name="system.cargo" value="{{system.cargo}}" min="0">
+        </label>
+        <label>{{localize "LASTARC.VehiclePassengers"}}
+          <input type="number" class="narrow-input" name="system.passengers" value="{{system.passengers}}" min="0">
+        </label>
+      </div>
+      <div class="field-row">
+        <label>{{localize "LASTARC.VehicleCarriedCraft"}}</label>
+        <input type="text" name="system.carriedCraft" value="{{system.carriedCraft}}" placeholder="{{localize 'LASTARC.VehicleCarriedCraftNone'}}">
+      </div>
+    </section>
+    {{/if}}
+
+    {{#if (eq vehicleTab "crew")}}
+    <section class="vehicle-section">
+      <h3>{{localize "LASTARC.VehicleTabCrew"}}</h3>
+      <div class="vehicle-info-row">
+        <label>{{localize "LASTARC.CrewQuality"}}
+          <select name="system.details.crewQuality">
+            {{#each crewQualityOptions as |o|}}
+            <option value="{{o.key}}" {{#if (eq o.key system.details.crewQuality)}}selected{{/if}}>{{o.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label>{{localize "LASTARC.VehicleCrewRequired"}}
+          <input type="number" class="narrow-input" name="system.crewRequired" value="{{system.crewRequired}}" min="0">
+        </label>
+      </div>
+      <div class="field-row">
+        <label>{{localize "LASTARC.VehicleGunnerLevel"}}</label>
+        <input type="number" class="narrow-input" name="system.details.gunnerLevel" value="{{system.details.gunnerLevel}}" min="0">
+        <span class="field-hint">{{localize "LASTARC.VehicleGunnerLevelHint"}}</span>
+      </div>
+    </section>
+    {{/if}}
+
+  </div>
+</form>

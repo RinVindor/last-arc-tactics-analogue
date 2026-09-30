@@ -6,7 +6,8 @@ import {
   rollTechnickUse,
   useCombatAction,
   applyPoisonToTarget,
-  rollNaturalAttack
+  rollNaturalAttack,
+  rollArtilleryAttack
 } from "../dice.mjs";
 import { placeAreaTemplate } from "../helpers/area-template.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
@@ -85,6 +86,58 @@ export default class LastArcItem extends Item {
       }
       resolved.sort((a, b) => (a.system.level - b.system.level) || a.name.localeCompare(b.name));
       this.system.features = resolved;
+    }
+
+    // ----- Advanced Class entry-requirement eligibility (Chapter 12) —
+    // only the parts of a Requirements checklist a computer can verify
+    // outright: total character level, whether specific Skills are
+    // Trained, and whether specific Technicks are owned (see
+    // item-class.mjs's own comment on requirements for why Talents/
+    // Special stay reference-only). Computed only once this item is
+    // actually embedded on an actor — same "this.actor &&" guard used
+    // for compatibleAmmo below — so a world/compendium copy of the
+    // item (nothing to check eligibility against yet) just gets a null
+    // system.eligibility and the sheet falls back to showing the raw
+    // requirements as plain text. Never blocks anything; it's a
+    // met/unmet readout only, same restraint as the Talent Tree pick
+    // counter on the actor sheet. -----
+    if (this.type === "advancedClass") {
+      const req = this.system.requirements ?? {};
+      if (this.actor) {
+        const actorLevel = this.actor.system.details?.level ?? 1;
+        const levelMet = (req.minLevel ?? 0) <= actorLevel;
+
+        const requiredSkills = (req.trainedSkills ?? "")
+          .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+        const skillLabel = key => game.i18n.localize(LAST_ARC.skills[key]?.label ?? key);
+        const missingSkills = requiredSkills
+          .filter(key => !this.actor.system.skills?.[key]?.trained)
+          .map(skillLabel);
+
+        const requiredWeaponSkills = (req.weaponSkillsProficient ?? "")
+          .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+        const weaponSkillLabel = key => game.i18n.localize(LAST_ARC.weaponSkills[key]?.label ?? key);
+        const missingWeaponSkills = requiredWeaponSkills
+          .filter(key => !this.actor.system.weaponSkills?.[key]?.proficient)
+          .map(weaponSkillLabel);
+
+        const requiredTechnicks = (req.technicks ?? "")
+          .split(",").map(s => s.trim()).filter(Boolean);
+        const ownedTechnickNames = new Set(this.actor.items.filter(i => i.type === "technick").map(i => i.name));
+        const missingTechnicks = requiredTechnicks.filter(name => !ownedTechnickNames.has(name));
+
+        this.system.eligibility = {
+          levelMet,
+          actorLevel,
+          skillsMet: missingSkills.length === 0 && missingWeaponSkills.length === 0,
+          missingSkills: [...missingSkills, ...missingWeaponSkills],
+          technicksMet: missingTechnicks.length === 0,
+          missingTechnicks,
+          allAutomatedMet: levelMet && missingSkills.length === 0 && missingWeaponSkills.length === 0 && missingTechnicks.length === 0
+        };
+      } else {
+        this.system.eligibility = null;
+      }
     }
 
     // ----- Class Feature's own "Grants" (a fixed, no-choice bundle of
@@ -189,6 +242,7 @@ export default class LastArcItem extends Item {
    */
   async rollAttack(ammoUuid = null) {
     if (this.type === "naturalAttack") return rollNaturalAttack(this);
+    if (this.type === "artillery") return rollArtilleryAttack(this);
     if (this.type !== "weapon") return;
     if (!this.actor) return;
     return rollWeaponAttack(this, { ammoUuid });

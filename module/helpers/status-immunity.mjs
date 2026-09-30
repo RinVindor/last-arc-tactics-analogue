@@ -1,4 +1,5 @@
 import { hasAdditionalTrait } from "./additional-traits.mjs";
+import { getCreatureCategoryBenefits } from "./creature-category.mjs";
 
 /**
  * Status Immunities (Chapter 16, e.g. a Bestiary entry's "Immunity
@@ -34,6 +35,14 @@ export function isImmuneToStatus(actor, statusId) {
   if (statusId === "disease" && actor.system.statusImmunities?.diseased) return true;
 
   if (hasAdditionalTrait(actor, "incorporeal") && ["oiled", "drenched", "grabbed"].includes(statusId)) {
+    return true;
+  }
+
+  // Elementals (Chapter 16, p.239) "cannot be knocked prone" — folded in
+  // here rather than the checkbox grid, same reasoning as Incorporeal
+  // above: it's a Creature Category benefit, not a per-status checkbox,
+  // but it still needs to gate at exactly this choke point.
+  if (statusId === "prone" && getCreatureCategoryBenefits(actor).cannotBeProne) {
     return true;
   }
 

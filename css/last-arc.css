@@ -153,17 +153,53 @@
   border-radius: 4px;
 }
 
-/* Beast sheet only, for now (see beast-sheet.hbs) — wraps the portrait so
-   Damage Bonus can be nested directly underneath it rather than sitting
-   out in the resources row with everything else. */
+/* All 3 sheets — wraps the portrait so Initiative and the Rest & Recovery
+   button can be nested directly underneath it, at the very top of the
+   sheet alongside HP/Mana, rather than sitting in the resources row
+   (Initiative) or buried in the Actions tab (Rest & Recovery). On the
+   Bestiary sheet, Damage Bonus used to live in this same spot — it's
+   been swapped back into the resources row to make room for these two
+   (see beast-sheet.hbs). */
 .last-arc-character .portrait-block {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
-.last-arc-character .portrait-damage-bonus {
+/* Token art (prototypeToken.texture.src) — a second, separate image
+   control alongside the portrait (actor.img) above. Foundry already
+   keeps these two as distinct fields (the portrait is what the sheet/
+   chat cards show; the token image is what appears on the canvas), but
+   normally only the token one is reachable through the separate
+   right-click "Configure Token" dialog. This exposes it directly here
+   too, using the exact same data-action="editImage"/data-edit
+   convention as the portrait img above (both are handled by
+   ActorSheetV2's own built-in FilePicker action — no custom JS needed). */
+.last-arc-character .token-art-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.last-arc-character .token-art {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: 2px solid var(--la-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.last-arc-character .token-art-wrap label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--la-text-muted);
+}
+
+.last-arc-character .portrait-initiative {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -173,10 +209,12 @@
   color: var(--la-text-muted);
 }
 
-.last-arc-character .portrait-damage-bonus .static-value {
-  font-size: 0.95rem;
-  font-weight: bold;
-  color: var(--la-text);
+.last-arc-character .portrait-rest-button {
+  width: 100%;
+  font-size: 0.62rem;
+  padding: 3px 2px;
+  line-height: 1.15;
+  white-space: normal;
 }
 
 .last-arc-character .header-fields {
@@ -250,6 +288,34 @@
 
 .last-arc-character .narrow-input {
   width: 50px;
+}
+
+/* Speed's header slot holds all five movement types (Land/Burrow/Climb/
+   Fly/Swim — see LAST_ARC.movementTypes) as their own small entry boxes
+   in a row, each with a short abbreviation above its input and a
+   tooltip (full name, or for Climb/Swim the quarter/half-speed hint —
+   see actor-sheet.mjs's movementTypes context) on hover. */
+.last-arc-character .movement-inputs {
+  display: flex;
+  gap: 6px;
+}
+
+.last-arc-character .movement-input-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.last-arc-character .movement-abbr {
+  font-size: 0.6rem;
+  color: var(--la-text-muted);
+}
+
+.last-arc-character .movement-input-box input {
+  width: 32px;
+  text-align: center;
+  padding: 2px 3px;
 }
 
 .last-arc-character .currency-inputs {
@@ -364,6 +430,20 @@
   font-size: 1.1rem;
 }
 
+/* A non-interactive value that should still read as part of the top
+   header's row of pill-shaped controls (Initiative's roll-button, the
+   HP/MP bars, etc.) rather than plain bold text sitting apart from them
+   — Damage Bonus uses this in the resources row. */
+.last-arc-character .static-badge {
+  display: inline-block;
+  background: var(--la-accent);
+  color: var(--la-on-accent);
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-weight: bold;
+  font-size: 1rem;
+}
+
 /* ---------- Tabs: overhanging vertical rail, dnd5e-style folder tabs
    down the left edge. Each .tab-link is a rotated-text chip that reads
    top-to-bottom; the active one shares the body's own background color
@@ -473,6 +553,21 @@
   font-size: 0.95rem;
 }
 
+/* "Destroyed, no corpse" reminder badge (Celestial's destroyedNoCorpse
+   benefit — see LastArcActor#_prepareCharacterData and creatureCategory
+   item sheet) — shown next to HP once this actor hits 0 HP or the
+   bottom of the Break Gauge. A reminder only, same as this system's
+   other death/dying handling: nothing else changes. */
+.destroyed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--la-danger);
+}
+
 /* The HP bar's own "empty capacity" texture — a diagonal cross-hatch
    sitting on the dark base, always present past wherever the red fill
    (and, once applied, the Temp HP segment — see ::after below) ends.
@@ -568,66 +663,43 @@
   font-weight: bold;
 }
 
-/* ---------- Attributes / Defences ---------- */
+/* ---------- Attributes / Defences ----------
+   Side-by-side columns (Attributes first/left, Defences second/right),
+   each a compact table instead of the old grid-of-boxes layout — one row
+   per attribute/defence, with Score, [Ability Bonus,] Misc and Total
+   aligned in their own columns. Shares the .skills-table look (see
+   below) via a combined selector rather than duplicating it. */
 
-.attribute-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
+.attr-def-columns {
+  display: flex;
   gap: 8px;
   margin-bottom: 14px;
+  align-items: flex-start;
 }
 
-.attribute-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: var(--la-panel);
-  border: 1px solid var(--la-border);
-  border-radius: 6px;
-  padding: 6px;
+.attr-column,
+.def-column {
+  flex: 1;
+  min-width: 0;
 }
 
-.attribute-box label {
+.attr-table,
+.def-table {
+  width: 100%;
+}
+
+.attr-table .attr-abbr {
   font-weight: bold;
-  font-size: 0.75rem;
   color: var(--la-accent);
 }
 
-.attribute-box input {
-  width: 48px;
-  text-align: center;
-  margin: 4px 0;
-}
-
-.defence-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.defence-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: var(--la-panel);
-  border: 1px solid var(--la-border);
-  border-radius: 6px;
-  padding: 8px;
-}
-
-.defence-box label {
-  font-size: 0.75rem;
-  margin-top: 2px;
-}
-
 .defence-total {
-  font-size: 1.3rem;
+  font-size: 1.1rem;
   font-weight: bold;
 }
 
 .misc-input {
-  width: 45px;
-  margin-top: 4px;
+  width: 36px;
   text-align: center;
 }
 
@@ -735,50 +807,91 @@
   background: var(--la-accent-light);
 }
 
-/* ---------- Skills table ---------- */
+/* ---------- Skills table (also shared by Attributes/Defences above —
+   .attr-table/.def-table get the exact same compact-table look via
+   these combined selectors, rather than duplicating the rules). ---------- */
 
-.skills-table {
+.skills-table,
+.attr-table,
+.def-table {
   width: 100%;
   border-collapse: collapse;
   background: var(--la-panel);
   margin-bottom: 8px;
 }
 
-.skills-table thead th {
+/* .last-arc.sheet prefixed here (rather than the bare ".skills-table
+   thead th" this started as) to outrank the generic ".last-arc.sheet th"
+   reset above (2 classes + 1 element beats 1 class + 2 elements — class
+   count is compared before element count in CSS specificity) — without
+   it that reset's color: var(--la-text) silently wins over this rule's
+   own color, and these header cells render in the ordinary body text
+   color instead of the white (var(--la-on-accent)) every other red/
+   accent-background control (roll buttons, active tabs, etc.) uses. */
+.last-arc.sheet .skills-table thead th,
+.last-arc.sheet .attr-table thead th,
+.last-arc.sheet .def-table thead th {
   text-align: left;
   background: var(--la-accent);
   color: var(--la-on-accent);
-  padding: 6px 8px;
-  font-size: 0.72rem;
+  padding: 4px 5px;
+  font-size: 0.68rem;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   font-weight: 600;
 }
 
-.skills-table tbody tr:nth-child(odd) {
+.skills-table tbody tr:nth-child(odd),
+.attr-table tbody tr:nth-child(odd),
+.def-table tbody tr:nth-child(odd) {
   background: var(--la-panel);
 }
 
-.skills-table tbody tr:nth-child(even) {
+.skills-table tbody tr:nth-child(even),
+.attr-table tbody tr:nth-child(even),
+.def-table tbody tr:nth-child(even) {
   background: var(--la-panel-alt);
 }
 
-.skills-table td {
-  padding: 6px 8px;
+.skills-table td,
+.attr-table td,
+.def-table td {
+  padding: 3px 5px;
   color: var(--la-text);
   border-bottom: 1px solid var(--la-border);
 }
 
-.skills-table .attr-abbr {
+/* A restricted Beast's Skills/Weapon Skills row for a skill outside its
+   Creature Category's class-skill list (Chapter 16, p.206 and per-
+   category overrides — see LAST_ARC.creatureCategoryBenefits and
+   actor.mjs's isClassSkill). Dimmed as a hint only — the Trained/
+   Proficient checkbox stays fully clickable, since this system never
+   hard-disables a field the GM might still want to override by hand. */
+.skills-table tbody tr.not-class-skill {
+  opacity: 0.55;
+}
+
+.skills-table .attr-abbr,
+.attr-table .attr-abbr,
+.def-table .attr-abbr {
   font-size: 0.7rem;
   font-weight: bold;
   color: var(--la-accent);
-  width: 40px;
+  width: 32px;
 }
 
-.skills-table .center {
+.skills-table .center,
+.attr-table .center,
+.def-table .center {
   text-align: center;
-  width: 60px;
+  width: 44px;
+}
+
+/* Score input (Attributes) — no .misc-input class of its own, so it
+   doesn't pick up that class's width/centering; kept narrow to match. */
+.attr-table td.center input[type="number"] {
+  width: 36px;
+  text-align: center;
 }
 
 /* ---------- High Arcana toggles ---------- */
@@ -883,6 +996,46 @@
   letter-spacing: normal;
 }
 
+.requirement-check {
+  font-size: 0.75rem;
+  margin-left: 8px;
+}
+
+.requirement-detail {
+  padding: 2px 0;
+}
+
+.requirement-met {
+  color: var(--la-accent);
+}
+
+.requirement-unmet {
+  color: var(--la-danger);
+}
+
+.talent-picks-counter {
+  font-size: 0.72rem;
+  color: var(--la-text-muted);
+  white-space: nowrap;
+}
+
+.talent-picks-counter.over-limit {
+  color: var(--la-danger);
+  font-weight: bold;
+}
+
+.talent-tree-group {
+  margin-bottom: 8px;
+}
+
+.talent-tree-name {
+  margin: 4px 0 2px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--la-text-muted);
+}
+
 .item-list {
   list-style: none;
   margin: 0;
@@ -930,6 +1083,18 @@
 .item-list a {
   color: var(--la-accent);
   cursor: pointer;
+}
+
+/* Drag-to-reorder drop indicator (see #trySortItem in actor-sheet.mjs) —
+   a thin accent-coloured line above or below whichever row the dragged
+   item is currently lined up against, on whichever side of it the
+   cursor is on. */
+.item-list[data-sortable="true"] .item.sort-drop-before {
+  box-shadow: 0 -2px 0 0 var(--la-accent);
+}
+
+.item-list[data-sortable="true"] .item.sort-drop-after {
+  box-shadow: 0 2px 0 0 var(--la-accent);
 }
 
 .ammo-widget {
@@ -1358,6 +1523,22 @@
   width: 48px;
 }
 
+/* Fighting w/2 Weapons through Mount is Flying (see character-sheet.hbs
+   etc.): tightened into one row of bare checkboxes, their old label text
+   moved into each one's title tooltip instead — Enemies Threatening Me
+   keeps its own .recovery-config row below since it's a number field,
+   not a toggle. */
+.quick-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.quick-toggle {
+  display: flex;
+}
+
 .proficiency-effective td:first-child {
   font-weight: 600;
   color: var(--la-accent, inherit);
@@ -1399,6 +1580,25 @@
   color: var(--la-text-muted);
   opacity: 0.8;
   flex-basis: 100%;
+}
+
+/* Second Wind/Hero Points now live in the header, directly under HP/Mana
+   (see character-sheet.hbs/npc-sheet.hbs/beast-sheet.hbs), rather than
+   in the Combat tab's own item list — moved out from between Ammunition
+   and the Actions/Natural Attack sections there so those stay together
+   as one uninterrupted run instead of being split by a recovery panel
+   that has nothing to do with equipment. Same .recovery-panel markup,
+   just tightened up to fit the header's own smaller vertical rhythm. */
+.recovery-panel-header {
+  margin: 2px 0 0;
+  padding: 6px 10px;
+  gap: 6px 12px;
+}
+
+.recovery-panel-header .recovery-note,
+.recovery-panel-header .recovery-config,
+.recovery-panel-header .recovery-hint {
+  font-size: 0.68rem;
 }
 
 /* ---------- Object Stats / Material Socket (item sheet) ---------- */
@@ -1782,4 +1982,241 @@
   background: transparent;
   appearance: none;
   cursor: default;
+}
+
+/* ---------- Vehicle sheet (Chapter 11: Airships) ---------- */
+/* Its markup is different enough from Character/NPC/Beast's (no
+   Attributes/Skills grid, a single short action list) that it doesn't
+   subclass LastArcCharacterSheet and doesn't reuse most of that sheet's
+   CSS either — see vehicle-sheet.mjs's own header comment. The one
+   exception is the General/Cargo-Passengers/Crew tab rail: rather than
+   introduce a second tab-rail visual language, vehicle-sheet.hbs's
+   <form> also carries "last-arc-character", so the 2x2 grid (header row
+   + tabs/body row) and the overhanging vertical .sheet-tabs/.tab-link
+   rail defined under ".last-arc-character" above apply here too. That
+   means this block must NOT redeclare display/height on the bare
+   ".last-arc-vehicle" selector (it used to, as a plain flex column,
+   before the tab rail existed) — doing so would win the cascade tie
+   against ".last-arc-character"'s own "display: grid" (both are single-
+   class selectors, so the later rule in the file — this one — would
+   otherwise clobber it) and silently collapse the grid back to a flex
+   stack with no room reserved for the rail. .break-gauge-panel/
+   .gauge-btn/.break-gauge-track/.gauge-step, .roll-button, and
+   .biography are reused as-is — they're already unscoped/global, see
+   their own sections above. */
+
+.vehicle-sheet-header {
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.vehicle-portrait {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border: 2px solid var(--la-accent);
+  border-radius: 4px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.vehicle-header-fields {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vehicle-name {
+  font-family: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--la-border);
+  color: var(--la-text);
+  padding: 2px 0;
+}
+
+.vehicle-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.vehicle-header-row label,
+.vehicle-defences-row label,
+.vehicle-speed-row label,
+.vehicle-info-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.75rem;
+  color: var(--la-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.last-arc-vehicle .narrow-input {
+  width: 50px;
+}
+
+.last-arc-vehicle input,
+.last-arc-vehicle select,
+.last-arc-vehicle textarea {
+  background: var(--la-input-bg);
+  border: 1px solid var(--la-border);
+  border-radius: 3px;
+  color: var(--la-text);
+  padding: 3px 5px;
+  font-family: inherit;
+}
+
+.vehicle-hp-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--la-border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(20, 14, 10, 0.85);
+  padding: 2px 6px;
+}
+
+.vehicle-hp-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: var(--fill, 0%);
+  background: var(--la-accent);
+  opacity: 0.55;
+  z-index: 0;
+}
+
+.vehicle-hp-bar input,
+.vehicle-hp-bar span {
+  position: relative;
+  z-index: 1;
+  width: 40px;
+  text-align: center;
+}
+
+.checkbox-label {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 4px;
+  text-transform: none !important;
+  font-size: 0.8rem !important;
+  /* These labels sit as flex items alongside column-stacked (caption-
+     above-input) labels whose containing row aligns everyone to
+     flex-end (see .vehicle-defences-row/.vehicle-speed-row below) —
+     without this, a single-line checkbox-label gets bottom-anchored
+     against those taller neighbors instead of sitting level with them,
+     which is the "not centered" look. align-self overrides the row's
+     align-items just for these. */
+  align-self: center;
+}
+
+.checkbox-label input[type="checkbox"] {
+  margin: 0;
+}
+
+.vehicle-section {
+  border-top: 1px solid var(--la-border);
+  padding-top: 8px;
+}
+
+.vehicle-section h3 {
+  margin: 0 0 6px 0;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--la-accent);
+  border: none;
+}
+
+.vehicle-defences-row,
+.vehicle-speed-row,
+.vehicle-info-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+  margin-bottom: 8px;
+}
+
+.section-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.last-arc-vehicle .field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.last-arc-vehicle .field-row input[type="text"] {
+  flex: 1;
+}
+
+.last-arc-vehicle .field-hint {
+  font-size: 0.75rem;
+  color: var(--la-text-muted);
+  font-style: italic;
+}
+
+.artillery-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.artillery-table th {
+  text-align: left;
+  border-bottom: 1px solid var(--la-border);
+  padding: 3px 5px;
+  color: var(--la-text-muted);
+  font-weight: 600;
+}
+
+.artillery-table td {
+  padding: 3px 5px;
+  border-bottom: 1px solid var(--la-stripe);
+  vertical-align: middle;
+}
+
+.artillery-table tr:hover {
+  background: var(--la-stripe-hover);
+}
+
+.artillery-table .item-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: cover;
+  border-radius: 2px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.artillery-table .item-controls {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.icon-button {
+  background: transparent;
+  border: none;
+  color: var(--la-text-muted);
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.icon-button:hover {
+  color: var(--la-accent);
 }

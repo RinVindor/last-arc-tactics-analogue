@@ -1,5 +1,7 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 import { EQUIPMENT_TYPES } from "../documents/item.mjs";
+import { getCategoryBenefitsForKey } from "../helpers/creature-category.mjs";
+import { playItemAnimation } from "../dice.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -14,7 +16,10 @@ const { ItemSheetV2 } = foundry.applications.sheets;
  */
 const CONCEPTUAL_TYPES = [
   "action", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait",
-  "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory"
+  "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory",
+  // A permanent ship fixture, not a tradeable possession with its own
+  // Bulk/Price — see item-artillery.mjs's own header comment.
+  "artillery"
 ];
 
 export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
@@ -46,7 +51,8 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       editFeature: LastArcItemSheet.#onEditFeature,
       grantFeature: LastArcItemSheet.#onGrantFeature,
       removeGrantItem: LastArcItemSheet.#onRemoveGrantItem,
-      toggleSheetLock: LastArcItemSheet.#onToggleSheetLock
+      toggleSheetLock: LastArcItemSheet.#onToggleSheetLock,
+      testAnimation: LastArcItemSheet.#onTestAnimation
     }
   };
 
@@ -327,12 +333,39 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     await this.item.setFlag(game.system.id, "locked", !locked);
   }
 
+  /**
+   * "Play" button next to a Weapon/Spell/Technick/Artillery's Animation
+   * fields — fires the currently-typed/saved JB2A path once, right now,
+   * so a GM entering a path can confirm it's spelled correctly and
+   * looks right before relying on it to fire automatically off a real
+   * roll. Needs this item embedded on an actor with an active token on
+   * the current scene (playItemAnimation's own caster-token lookup);
+   * warns instead of failing silently since this is an explicit,
+   * deliberate click, unlike the automatic on-roll firing.
+   */
+  static async #onTestAnimation() {
+    if (!this.item.actor) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.AnimationTestNeedsActor"));
+      return;
+    }
+    if (!this.item.system.animation?.path?.trim()) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.AnimationTestNeedsPath"));
+      return;
+    }
+    await playItemAnimation(this.item, Array.from(game.user.targets)[0] ?? null);
+  }
+
   /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     context.item = this.item;
     context.system = this.item.system;
     context.itemTab = this.itemTab;
+    // Advanced Class entry-requirement eligibility (see item.mjs's
+    // prepareDerivedData) — null for a world/compendium item with no
+    // actor to check against, an object of met/unmet flags once this
+    // item is embedded on one. See the Requirements tab below.
+    context.eligibility = this.item.system.eligibility ?? null;
     context.locked = this.item.getFlag(game.system.id, "locked") ?? true;
     context.skillOptions = Object.entries(LAST_ARC.skills).map(([key, s]) => ({
       key, label: game.i18n.localize(s.label)
@@ -400,6 +433,91 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.creatureCategoryOptions = Object.entries(LAST_ARC.creatureCategories).map(([key, l]) => ({
       key, label: game.i18n.localize(l)
     }));
+
+    // Chapter 11 Airships (see data/item-artillery.mjs) — same option-
+    // list pattern as everything else above. artilleryRangeHint is this
+    // item's own current artilleryType's reference range text (null for
+    // "custom"), so the template can show it without its own lookup.
+    context.artilleryTypeOptions = Object.entries(LAST_ARC.artilleryTypes).map(([key, a]) => ({
+      key, label: game.i18n.localize(a.label)
+    }));
+    context.artilleryFacingOptions = Object.entries(LAST_ARC.artilleryFacing).map(([key, l]) => ({
+      key, label: game.i18n.localize(l)
+    }));
+    if (this.item.type === "artillery") {
+      context.artilleryRangeHint = LAST_ARC.artilleryTypes[this.item.system.artilleryType]?.range ?? null;
+    }
+
+    // JB2A animation (see data/shared-fields.mjs's animationSchema) —
+    // shown on Weapon/Spell/Technick/Artillery only (see item-sheet.hbs),
+    // but built unconditionally here, same as every other option list
+    // above, since it's cheap either way.
+    context.animationTypeOptions = [
+      { key: "ranged", label: game.i18n.localize("LASTARC.AnimationTypeRanged") },
+      { key: "melee", label: game.i18n.localize("LASTARC.AnimationTypeMelee") },
+      { key: "self", label: game.i18n.localize("LASTARC.AnimationTypeSelf") }
+    ];
+
+    // Chapter 16 per-category mechanical benefits — see
+    // LAST_ARC.creatureCategoryBenefits — for whichever category is
+    // currently selected on THIS item, so the sheet can show the
+    // attribute-point allocation controls only when they apply
+    // (attributePointsAmount > 0), and a plain-text reminder line for
+    // each of the other benefits this category (plus the Beast baseline
+    // every category is built on) grants. categoryAttributePoints
+    // (available/assigned) only exists once this item is actually
+    // embedded on an actor — Foundry already recomputed it in
+    // LastArcActor#_prepareCharacterData by the time the item sheet
+    // renders, so it's read straight off there rather than recalculated
+    // here.
+    if (this.item.type === "creatureCategory") {
+      const categoryBenefits = getCategoryBenefitsForKey(this.item.system.category);
+      context.categoryBenefits = categoryBenefits;
+      const classSkillsHint = categoryBenefits.classSkills === "all"
+        ? game.i18n.localize("LASTARC.CategoryClassSkillsAllHint")
+        : (categoryBenefits.classSkills === "nonheroic"
+          ? game.i18n.localize("LASTARC.CategoryClassSkillsNonheroicHint")
+          : game.i18n.localize("LASTARC.CategoryClassSkillsBeastHint"));
+      context.categoryReminders = [
+        game.i18n.localize("LASTARC.CategoryNoHeroPointsHint"),
+        classSkillsHint,
+        (categoryBenefits.classSkillsAdd ?? []).length
+          ? game.i18n.localize("LASTARC.CategoryClassSkillsAddSpellcraftHint")
+          : null,
+        categoryBenefits.cannotBeProne ? game.i18n.localize("LASTARC.CategoryCannotBeProneHint") : null,
+        categoryBenefits.proficientWithEquipped ? game.i18n.localize("LASTARC.CategoryProficientWithEquippedHint") : null,
+        LAST_ARC.nonLivingCreatureCategories.includes(this.item.system.category)
+          ? game.i18n.localize("LASTARC.CategoryNotLivingHint")
+          : null,
+        categoryBenefits.destroyedNoCorpse
+          ? game.i18n.localize(categoryBenefits.destroyedTrigger === "hpOnly"
+            ? "LASTARC.CategoryDestroyedNoCorpseHpOnlyHint"
+            : "LASTARC.CategoryDestroyedNoCorpseHint")
+          : null
+      ].filter(Boolean);
+
+      if (categoryBenefits.attributePointsAmount > 0) {
+        // categoryAttributePoints (available/assigned) only exists once
+        // this item is actually embedded on an actor — Foundry already
+        // recomputed it in LastArcActor#_prepareCharacterData by the
+        // time this sheet renders, so it's read straight off there
+        // rather than recalculated here. Editing the item before it's
+        // ever been dropped on a Beast (e.g. straight from a compendium)
+        // still shows the rule text, just without a live count.
+        const points = this.item.actor?.system.categoryAttributePoints ?? null;
+        context.categoryAttributePointsHint = points
+          ? game.i18n.format("LASTARC.CategoryAttributePointsHint", {
+              amount: categoryBenefits.attributePointsAmount,
+              perLevels: categoryBenefits.attributePointsPerLevels,
+              available: points.available,
+              assigned: points.assigned
+            })
+          : game.i18n.format("LASTARC.CategoryAttributePointsHintNoActor", {
+              amount: categoryBenefits.attributePointsAmount,
+              perLevels: categoryBenefits.attributePointsPerLevels
+            });
+      }
+    }
 
     // Class/Advanced Class's own referenced Class Features (already
     // resolved live as system.features — see item.mjs), annotated with

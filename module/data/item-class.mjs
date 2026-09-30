@@ -44,6 +44,22 @@ const { HTMLField, StringField, NumberField, SchemaField, ArrayField } = foundry
  * feature that only grants a choice (a Talent pick, say) just leaves
  * those at 0 and uses its own description as a reminder, same as
  * before.
+ *
+ * `requirements` (Chapter 12's own entry-prerequisite text, e.g. "To
+ * qualify to become an alchemist, a character must fulfil the
+ * following criteria...") is meaningful only for "advancedClass" items
+ * — left at its defaults on a base "class" item, which has no entry
+ * requirement of its own. Level/Trained Skills/Technicks are the parts
+ * of that checklist a computer can actually verify, so those get real
+ * fields and an automated met/unmet check (see LastArcItem#
+ * prepareDerivedData's system.eligibility, computed only once this
+ * item is embedded on an actor). Talents and Special are the parts
+ * that don't reduce to a simple count — "any one talent from the
+ * Animist tree and any one from the Elementalist tree", "must have
+ * obtained a Loupon" — so those stay freeform reference text the
+ * player/GM check by hand, same restraint already applied to Talent
+ * prerequisites and Technicks generally. Nothing here ever blocks
+ * dropping the item onto a character; it's read-only guidance.
  */
 export default class LastArcClassData extends foundry.abstract.TypeDataModel {
 
@@ -78,7 +94,36 @@ export default class LastArcClassData extends foundry.abstract.TypeDataModel {
       // Live UUID references to "classFeature" Items dropped onto this
       // class's General tab — see the header comment above and
       // LastArcItem#addFeature/#removeFeature.
-      featureUuids: new ArrayField(new StringField(), { initial: [] })
+      featureUuids: new ArrayField(new StringField(), { initial: [] }),
+
+      // Entry requirements (Chapter 12) — see the header comment above
+      // for why Level/Trained Skills/Technicks are automated and
+      // Talents/Special stay reference text. trainedSkills and
+      // technicks are each a comma-separated list rather than an
+      // ArrayField: it keeps the sheet to one plain text input apiece
+      // (same spirit as Talent's own free-text talentTree field)
+      // instead of needing its own add/remove row UI, and this
+      // content is normally written once by whoever builds the class
+      // item, not picked at the table. trainedSkills entries must
+      // match a LAST_ARC.skills key (e.g. "persuasion", "lore") to be
+      // checked automatically; technicks entries are matched by exact
+      // Technick item name, same as the rest of this system's
+      // exact-name-match automation (see actor.mjs's hasTechnick).
+      requirements: new SchemaField({
+        minLevel: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+        trainedSkills: new StringField({ required: false, initial: "" }),
+        // A handful of Advanced Classes phrase their Skills requirement
+        // as a Weapon Skill instead (e.g. "Trained Skills: Unarmed",
+        // "Trained Skills: Light Weapons") — Chapter 5/6 tracks those
+        // as a separate "proficient" boolean on weaponSkills, not
+        // "trained" on skills, so they get their own comma-separated
+        // list of LAST_ARC.weaponSkills keys here rather than being
+        // forced into trainedSkills above.
+        weaponSkillsProficient: new StringField({ required: false, initial: "" }),
+        technicks: new StringField({ required: false, initial: "" }),
+        talentsText: new StringField({ required: false, initial: "" }),
+        special: new StringField({ required: false, initial: "" })
+      })
     };
   }
 }

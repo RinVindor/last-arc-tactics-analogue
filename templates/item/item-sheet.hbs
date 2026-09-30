@@ -189,6 +189,25 @@
       <input type="number" name="system.capacity" value="{{system.capacity}}" min="0"
              title="0 = no magazine (bows — pick ammo per shot). Above 0 = a crossbow/firearm's magazine size; must Load/Unload from the character sheet.">
     </div>
+
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationPath"}}</label>
+      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="jb2a.sword.melee.01.blue">
+      <a data-action="testAnimation" title="{{localize 'LASTARC.AnimationTest'}}"><i class="fa-solid fa-play"></i></a>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationType"}}</label>
+      <select name="system.animation.type">
+        {{#each animationTypeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.animation.type)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.AnimationScale"}}</label>
+      <input type="number" class="narrow-input" name="system.animation.scale" value="{{system.animation.scale}}" step="0.1" min="0.1">
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.AnimationHint"}}</label>
+    </div>
     {{/if}}
 
     {{#if (eq item.type "armor")}}
@@ -635,6 +654,24 @@
       <label>Special</label>
       <textarea name="system.special" placeholder="Rules text that doesn't fit the tiers above, e.g. 'Targets in more than one square take +1 die of damage.'">{{system.special}}</textarea>
     </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationPath"}}</label>
+      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="jb2a.magic_missile.blue">
+      <a data-action="testAnimation" title="{{localize 'LASTARC.AnimationTest'}}"><i class="fa-solid fa-play"></i></a>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationType"}}</label>
+      <select name="system.animation.type">
+        {{#each animationTypeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.animation.type)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.AnimationScale"}}</label>
+      <input type="number" class="narrow-input" name="system.animation.scale" value="{{system.animation.scale}}" step="0.1" min="0.1">
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.AnimationHint"}}</label>
+    </div>
     {{/if}}
 
     {{#if (eq item.type "performance")}}
@@ -780,6 +817,24 @@
       <span class="hint">Which group THIS copy grants proficiency in.</span>
     </div>
     {{/if}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationPath"}}</label>
+      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="jb2a.token_border.circle.static.blue">
+      <a data-action="testAnimation" title="{{localize 'LASTARC.AnimationTest'}}"><i class="fa-solid fa-play"></i></a>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationType"}}</label>
+      <select name="system.animation.type">
+        {{#each animationTypeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.animation.type)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.AnimationScale"}}</label>
+      <input type="number" class="narrow-input" name="system.animation.scale" value="{{system.animation.scale}}" step="0.1" min="0.1">
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.AnimationHint"}}</label>
+    </div>
     {{/if}}
 
     {{#if (eq item.type "action")}}
@@ -887,6 +942,25 @@
       <input type="number" name="system.checkModifier" value="{{system.checkModifier}}" title="Rolled vs. whatever attack most recently targeted you. A cumulative -5 per Block used since your last turn is applied automatically.">
     </div>
     {{/if}}
+
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationPath"}}</label>
+      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="jb2a.sword_slam.01.orange">
+      <a data-action="testAnimation" title="{{localize 'LASTARC.AnimationTest'}}"><i class="fa-solid fa-play"></i></a>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationType"}}</label>
+      <select name="system.animation.type">
+        {{#each animationTypeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.animation.type)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.AnimationScale"}}</label>
+      <input type="number" class="narrow-input" name="system.animation.scale" value="{{system.animation.scale}}" step="0.1" min="0.1">
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.AnimationHint"}}</label>
+    </div>
     {{/if}}
 
     {{#if (eq item.type "race")}}
@@ -929,6 +1003,11 @@
       <div class="divider-tab-wrap {{#if (eq itemTab "numbers")}}active{{/if}}" data-action="changeItemTab" data-item-tab="numbers">
         <span class="divider-tab-label">Numbers</span>
       </div>
+      {{#if (eq item.type "advancedClass")}}
+      <div class="divider-tab-wrap {{#if (eq itemTab "requirements")}}active{{/if}}" data-action="changeItemTab" data-item-tab="requirements">
+        <span class="divider-tab-label">{{localize "LASTARC.Requirements"}}</span>
+      </div>
+      {{/if}}
     </div>
 
     {{#if (eq itemTab "general")}}
@@ -997,6 +1076,61 @@
       <input type="number" class="narrow-input" name="system.defenceBonus.{{d.key}}" value="{{lookup ../system.defenceBonus d.key}}">
       {{/each}}
     </div>
+    {{/if}}
+
+    {{#if (eq itemTab "requirements")}}
+    <div class="field-row description">
+      <label>{{localize "LASTARC.RequirementsHint"}}</label>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.MinimumCharacterLevel"}}</label>
+      <input type="number" class="narrow-input" name="system.requirements.minLevel" value="{{system.requirements.minLevel}}" min="0">
+      {{#if eligibility}}
+      <span class="requirement-check {{#if eligibility.levelMet}}requirement-met{{else}}requirement-unmet{{/if}}">
+        {{#if eligibility.levelMet}}<i class="fa-solid fa-check"></i>{{else}}<i class="fa-solid fa-xmark"></i>{{/if}}
+        {{localize "LASTARC.CurrentLevel"}}: {{eligibility.actorLevel}}
+      </span>
+      {{/if}}
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.TrainedSkills"}}</label>
+      <input type="text" name="system.requirements.trainedSkills" value="{{system.requirements.trainedSkills}}" placeholder="e.g. persuasion, lore">
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.RequiredWeaponSkills"}}</label>
+      <input type="text" name="system.requirements.weaponSkillsProficient" value="{{system.requirements.weaponSkillsProficient}}" placeholder="e.g. unarmed, lightWeapon">
+    </div>
+    {{#if eligibility}}
+    <div class="field-row description requirement-detail {{#if eligibility.skillsMet}}requirement-met{{else}}requirement-unmet{{/if}}">
+      <label>
+        {{#if eligibility.skillsMet}}<i class="fa-solid fa-check"></i> {{localize "LASTARC.RequirementsMet"}}{{else}}<i class="fa-solid fa-xmark"></i> {{localize "LASTARC.RequirementsMissing"}}: {{#each eligibility.missingSkills}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{/if}}
+      </label>
+    </div>
+    {{/if}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.RequiredTechnicks"}}</label>
+      <input type="text" name="system.requirements.technicks" value="{{system.requirements.technicks}}" placeholder="e.g. Weapon Proficiency (guns)">
+    </div>
+    {{#if eligibility}}
+    <div class="field-row description requirement-detail {{#if eligibility.technicksMet}}requirement-met{{else}}requirement-unmet{{/if}}">
+      <label>
+        {{#if eligibility.technicksMet}}<i class="fa-solid fa-check"></i> {{localize "LASTARC.RequirementsMet"}}{{else}}<i class="fa-solid fa-xmark"></i> {{localize "LASTARC.RequirementsMissing"}}: {{#each eligibility.missingTechnicks}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{/if}}
+      </label>
+    </div>
+    {{/if}}
+    <div class="field-row description">
+      <label>{{localize "LASTARC.RequiredTalents"}}</label>
+      <textarea name="system.requirements.talentsText">{{system.requirements.talentsText}}</textarea>
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.SpecialRequirement"}}</label>
+      <textarea name="system.requirements.special">{{system.requirements.special}}</textarea>
+    </div>
+    {{#unless eligibility}}
+    <div class="field-row description">
+      <label>{{localize "LASTARC.RequirementsNoActorHint"}}</label>
+    </div>
+    {{/unless}}
     {{/if}}
     {{/if}}
 
@@ -1075,6 +1209,24 @@
       <label><input type="checkbox" name="system.isSpecialAttack" {{#if system.isSpecialAttack}}checked{{/if}}> {{localize "LASTARC.IsSpecialAttack"}}</label>
       <span class="field-hint">{{localize "LASTARC.IsSpecialAttackHint"}}</span>
     </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationPath"}}</label>
+      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="jb2a.claws.400px.yellow">
+      <a data-action="testAnimation" title="{{localize 'LASTARC.AnimationTest'}}"><i class="fa-solid fa-play"></i></a>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationType"}}</label>
+      <select name="system.animation.type">
+        {{#each animationTypeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.animation.type)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.AnimationScale"}}</label>
+      <input type="number" class="narrow-input" name="system.animation.scale" value="{{system.animation.scale}}" step="0.1" min="0.1">
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.AnimationHint"}}</label>
+    </div>
     {{/if}}
 
     {{#if (eq item.type "naturalArmor")}}
@@ -1084,6 +1236,24 @@
     </div>
     <div class="field-row description">
       <label>{{localize "LASTARC.NaturalArmorHint"}}</label>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationPath"}}</label>
+      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="jb2a.token_border.circle.static.brown">
+      <a data-action="testAnimation" title="{{localize 'LASTARC.AnimationTest'}}"><i class="fa-solid fa-play"></i></a>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationType"}}</label>
+      <select name="system.animation.type">
+        {{#each animationTypeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.animation.type)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.AnimationScale"}}</label>
+      <input type="number" class="narrow-input" name="system.animation.scale" value="{{system.animation.scale}}" step="0.1" min="0.1">
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.AnimationNoAutoTriggerHint"}}</label>
     </div>
     {{/if}}
 
@@ -1137,11 +1307,98 @@
         {{/each}}
       </select>
     </div>
+
+    {{#each categoryReminders as |hint|}}
+    <div class="field-row description">
+      <label>{{hint}}</label>
+    </div>
+    {{/each}}
+
+    {{#if (gt categoryBenefits.attributePointsAmount 0)}}
+    <div class="field-row description">
+      <label>{{categoryAttributePointsHint}}</label>
+    </div>
+    <div class="proficiency-grid">
+      {{#each attributeOptions as |a|}}
+      <label class="proficiency-box">
+        {{a.label}}
+        <input type="number" class="narrow-input" name="system.attributePointAllocations.{{a.key}}" value="{{lookup ../system.attributePointAllocations a.key}}" min="0">
+      </label>
+      {{/each}}
+    </div>
+    {{/if}}
+    {{/if}}
+
+    {{#if (eq item.type "artillery")}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.ArtilleryType"}}</label>
+      <select name="system.artilleryType">
+        {{#each artilleryTypeOptions as |t|}}
+        <option value="{{t.key}}" {{#if (eq t.key ../system.artilleryType)}}selected{{/if}}>{{t.label}}</option>
+        {{/each}}
+      </select>
+      {{#if artilleryRangeHint}}
+      <span class="field-hint">{{localize "LASTARC.ArtilleryRangeHint"}} {{artilleryRangeHint}}</span>
+      {{/if}}
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.ArtilleryFacingLabel"}}</label>
+      <select name="system.facing">
+        {{#each artilleryFacingOptions as |f|}}
+        <option value="{{f.key}}" {{#if (eq f.key ../system.facing)}}selected{{/if}}>{{f.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.ArtilleryDeck"}}</label>
+      <input type="number" class="narrow-input" name="system.gunDeck" value="{{system.gunDeck}}" min="1">
+      <label>{{localize "LASTARC.NaturalAttackCount"}}</label>
+      <input type="number" class="narrow-input" name="system.count" value="{{system.count}}" min="1">
+    </div>
+    <div class="field-row">
+      <label>Damage Formula</label>
+      <input type="text" class="narrow-input" name="system.damage" value="{{system.damage}}">
+      <select name="system.damageType">
+        {{#each damageTypeOptions as |d|}}
+        <option value="{{d.key}}" {{#if (eq d.key ../system.damageType)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.ArtilleryCapacity"}}</label>
+      <input type="number" class="narrow-input" name="system.capacity" value="{{system.capacity}}" min="0">
+      <label>{{localize "LASTARC.Misc"}}</label>
+      <input type="number" class="narrow-input misc-input" name="system.attackMisc" value="{{system.attackMisc}}" title="{{localize 'LASTARC.ArtilleryAttackMiscHint'}}">
+      <input type="number" class="narrow-input misc-input" name="system.damageMisc" value="{{system.damageMisc}}" title="{{localize 'LASTARC.ArtilleryDamageMiscHint'}}">
+    </div>
+    <div class="field-row checkbox">
+      <label><input type="checkbox" name="system.isAreaAttack" {{#if system.isAreaAttack}}checked{{/if}}> {{localize "LASTARC.ArtilleryIsAreaAttack"}}</label>
+      <label><input type="checkbox" name="system.reducedSizePenalty" {{#if system.reducedSizePenalty}}checked{{/if}}> {{localize "LASTARC.ArtilleryReducedSizePenalty"}}</label>
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.ArtilleryHint"}}</label>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationPath"}}</label>
+      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="jb2a.cannon.explosion.01.orange">
+      <a data-action="testAnimation" title="{{localize 'LASTARC.AnimationTest'}}"><i class="fa-solid fa-play"></i></a>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AnimationType"}}</label>
+      <select name="system.animation.type">
+        {{#each animationTypeOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.animation.type)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.AnimationScale"}}</label>
+      <input type="number" class="narrow-input" name="system.animation.scale" value="{{system.animation.scale}}" step="0.1" min="0.1">
+    </div>
+    <div class="field-row description">
+      <label>{{localize "LASTARC.AnimationHint"}}</label>
+    </div>
     {{/if}}
 
     {{#if (eq item.type "classFeature")}}
     <div class="field-row description">
-      <label>Drag this onto a Class or Advanced Class item's General tab to reference it there. Level is the CLASS's own Level (not character level) a character needs before this feature is granted; the bonus fields below apply automatically once it is. Leave the bonuses at 0 for a feature that only grants a choice (a Talent pick, a Bonus Technick, etc.) and use Description to record what to apply by hand.</label>
+      <label>Drag this onto a Class or Advanced Class item's General tab to reference it there. Level is the CLASS's own Level (not character level) a character needs before this feature is granted; the bonus fields below apply automatically once it is. Leave the numeric bonuses at 0 for a feature that only grants a choice (a Bonus Technick, etc.) and use Description to record what to apply by hand — except a Talent pick, which Talent Picks Bonus below already counts for you (see the Classes sub-tab's Talents section on the character sheet).</label>
     </div>
     <div class="field-row">
       <label>Level</label>
@@ -1154,6 +1411,10 @@
       <input type="number" class="narrow-input" name="system.mpBonus" value="{{system.mpBonus}}">
       <label>Trained Skills Bonus</label>
       <input type="number" class="narrow-input" name="system.trainedSkillsBonus" value="{{system.trainedSkillsBonus}}">
+    </div>
+    <div class="field-row">
+      <label>Talent Picks Bonus</label>
+      <input type="number" class="narrow-input" name="system.talentPicksBonus" value="{{system.talentPicksBonus}}" title="How many Talent Tree picks this feature grants once unlocked (e.g. a class's own &quot;Talent (Level N)&quot; row) — counted, not chosen; the player still picks and drags on the actual Talent item.">
     </div>
     <div class="field-row">
       <label>Defence Bonus</label>

@@ -51,10 +51,16 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
     const schema = {};
 
     // ----- Attributes -----
+    // misc: a flat bonus/penalty on top of the ability modifier for raw
+    // attribute checks (rollAttribute in actor.mjs) — the same "misc"
+    // convention Defences/Skills/Weapon Skills already use, shown as its
+    // own column next to the ability bonus (see actor-sheet.mjs's
+    // checkTotal = mod + misc).
     schema.attributes = new SchemaField(
       Object.keys(LAST_ARC.attributes).reduce((obj, key) => {
         obj[key] = new SchemaField({
-          value: new NumberField({ required: true, integer: true, initial: 10, min: 1 })
+          value: new NumberField({ required: true, integer: true, initial: 10, min: 1 }),
+          misc: new NumberField({ required: true, integer: true, initial: 0 })
         });
         return obj;
       }, {})
@@ -221,7 +227,21 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
     });
 
     // ----- Combat -----
-    schema.speed = new NumberField({ required: true, integer: true, initial: 6, min: 0 });
+    // Speed is per movement type rather than a single number: Land is the
+    // default every actor has and is edited from the sheet header (it's
+    // the one consulted every turn); Burrow/Climb/Fly/Swim are situational
+    // modes most actors never use, shown together in a Movement panel on
+    // the Main tab instead (see LAST_ARC.movementTypes). All five share
+    // the same shape so Slowed/Grabbed (see actor.mjs and
+    // last-arc-tactics-analogue.mjs's registerStatusEffect) can apply
+    // uniformly across whichever ones are actually in use.
+    schema.speed = new SchemaField({
+      land: new NumberField({ required: true, integer: true, initial: 6, min: 0 }),
+      burrow: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+      climb: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+      fly: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+      swim: new NumberField({ required: true, integer: true, initial: 0, min: 0 })
+    });
     schema.initiative = new SchemaField({
       misc: new NumberField({ required: true, integer: true, initial: 0 })
     });

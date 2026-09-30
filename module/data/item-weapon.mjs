@@ -1,5 +1,6 @@
 import LastArcEquipmentBaseData from "./item-equipment-base.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
+import { animationSchema } from "./shared-fields.mjs";
 
 const { SchemaField, NumberField, StringField, BooleanField } = foundry.data.fields;
 
@@ -132,6 +133,10 @@ export default class LastArcWeaponData extends LastArcEquipmentBaseData {
       effectText: new StringField({ required: false, initial: "" }),
       removalDC: new NumberField({ required: false, integer: true, nullable: true, initial: null, min: 0 })
     });
+
+    // JB2A animation (see shared-fields.mjs) — plays automatically when
+    // this weapon's attack roll resolves (dice.mjs#rollWeaponAttack).
+    schema.animation = animationSchema();
 
     return schema;
   }

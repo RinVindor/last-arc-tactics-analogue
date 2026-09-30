@@ -63,6 +63,15 @@ export default class LastArcClassFeatureData extends foundry.abstract.TypeDataMo
       hpBonus: new NumberField({ required: true, integer: true, initial: 0 }),
       mpBonus: new NumberField({ required: true, integer: true, initial: 0 }),
       trainedSkillsBonus: new NumberField({ required: true, integer: true, initial: 0 }),
+      // How many Talent Tree picks this feature grants once unlocked
+      // (e.g. a class's "Talent (Level N)" row) — folded into
+      // system.talentPicksAvailable on the actor (see actor.mjs), and
+      // compared there against how many Talent items are actually
+      // embedded to produce a picked/available counter, same idea as
+      // Second Wind's uses-remaining display. The CHOICE of which
+      // talent to pick is still made by hand (drag the chosen Talent
+      // item onto the character) — only the count is automated.
+      talentPicksBonus: new NumberField({ required: true, integer: true, initial: 0 }),
 
       defenceBonus: new SchemaField(
         Object.keys(LAST_ARC.defences).reduce((obj, key) => {

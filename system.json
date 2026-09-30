@@ -2,7 +2,7 @@
   "id": "last-arc-tactics-analogue",
   "title": "Last Arc: Tactics Analogue",
   "description": "An unofficial Foundry VTT system for Last Arc: Tactics Analogue, a JRPG-inspired d20 tabletop RPG.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "compatibility": {
     "minimum": "14",
     "verified": "14",
@@ -17,7 +17,7 @@
     "module/last-arc-tactics-analogue.mjs"
   ],
   "styles": [
-    "css/last-arc.css"
+    "css/last-arc.css?v=0.1.1"
   ],
   "languages": [
     {
@@ -30,7 +30,8 @@
     "Actor": {
       "character": {},
       "npc": {},
-      "beast": {}
+      "beast": {},
+      "vehicle": {}
     },
     "Item": {
       "weapon": {},
@@ -58,7 +59,8 @@
       "naturalArmor": {},
       "temperament": {},
       "additionalTrait": {},
-      "creatureCategory": {}
+      "creatureCategory": {},
+      "artillery": {}
     }
   },
   "grid": {

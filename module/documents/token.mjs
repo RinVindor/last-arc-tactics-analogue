@@ -23,7 +23,19 @@ export default class LastArcTokenDocument extends TokenDocument {
     if (!this.actor) return;
 
     try {
-      const manualModes = (this.detectionModes ?? []).filter(m => !LAST_ARC_DETECTION_MODE_ID_SET.has(m.id));
+      // this.detectionModes is normally a plain array (TokenDocument's
+      // own ArrayField), but during ActorDelta materialization (see the
+      // _onDeltaMaterialized -> get actor -> reset() chain in the
+      // console warning this guards against) prepareDerivedData can run
+      // at a point mid-reset where it's still some other placeholder
+      // value rather than the finished array — Array.isArray guards
+      // against that directly instead of trusting "not null/undefined"
+      // (?? []) to mean "is an array". Worst case here is a harmless
+      // no-op pass: the very next normal prepareDerivedData call (right
+      // after the delta finishes materializing) rebuilds the full list
+      // correctly, same as the outer try/catch already assumed.
+      const currentModes = Array.isArray(this.detectionModes) ? this.detectionModes : [];
+      const manualModes = currentModes.filter(m => !LAST_ARC_DETECTION_MODE_ID_SET.has(m.id));
       this.detectionModes = [...manualModes, ...buildDetectionModeEntries(this.actor)];
     } catch (err) {
       // Never let a detection-mode sync failure break token/scene

@@ -27,6 +27,30 @@ LAST_ARC.attributeAbbreviations = {
 };
 
 /* -------------------------------------------- */
+/*  Movement                                     */
+/* -------------------------------------------- */
+
+// All five live together in the sheet header's Speed resource slot, each
+// its own narrow entry box (see the .movement-resource markup on every
+// actor sheet's header-row). Order here also sets display order wherever
+// this config is iterated.
+LAST_ARC.movementTypes = {
+  land: "LASTARC.MovementLand",
+  burrow: "LASTARC.MovementBurrow",
+  climb: "LASTARC.MovementClimb",
+  fly: "LASTARC.MovementFly",
+  swim: "LASTARC.MovementSwim"
+};
+
+LAST_ARC.movementAbbreviations = {
+  land: "LASTARC.MovementLandAbbr",
+  burrow: "LASTARC.MovementBurrowAbbr",
+  climb: "LASTARC.MovementClimbAbbr",
+  fly: "LASTARC.MovementFlyAbbr",
+  swim: "LASTARC.MovementSwimAbbr"
+};
+
+/* -------------------------------------------- */
 /*  Defences                                     */
 /* -------------------------------------------- */
 
@@ -85,6 +109,25 @@ LAST_ARC.weaponSkills = {
   lightWeapon: { label: "LASTARC.WeaponSkillLightWeapon", attribute: "agi" },
   ranged: { label: "LASTARC.WeaponSkillRanged", attribute: "agi" },
   unarmed: { label: "LASTARC.WeaponSkillUnarmed", attribute: "str" }
+};
+
+// Class-Skill lists (Chapter 16 Beast baseline, p.206; Chapter 15
+// Nonheroic Characters, p.191) — used only by
+// helpers/creature-category.mjs#resolveClassSkills to restrict which
+// Skills/Weapon Skills a Beast-type actor's Trained/Proficient checkbox
+// is mechanically effective for (see LAST_ARC.beastCreatureCategoryBenefitDefaults's
+// classSkills below). Every Beast "progresses as a beast" and so starts
+// from beastClassSkills; Beastkin and Giant instead use the class skills
+// "of a nonheroic character" per their own Chapter 16 entries.
+LAST_ARC.beastClassSkills = {
+  skills: ["acrobatics", "athletics", "deception", "disable", "lore", "perception", "persuasion", "stealth", "survival"],
+  weaponSkills: ["ranged", "unarmed"]
+};
+
+LAST_ARC.nonheroicClassSkills = {
+  // Every skill except Spellcraft (Chapter 15, p.191).
+  skills: ["acrobatics", "alchemy", "athletics", "deception", "disable", "lore", "medicine", "perception", "perform", "persuasion", "pilot", "ride", "smithing", "stealth", "survival"],
+  weaponSkills: ["oneHanded", "twoHanded", "lightWeapon", "ranged", "unarmed"]
 };
 
 // The flat penalty for attacking with a weapon skill you aren't
@@ -385,6 +428,28 @@ LAST_ARC.sizes = {
   colossal: "LASTARC.SizeColossal"
 };
 
+// Grid footprint (in grid squares) auto-applied to a token whenever the
+// "size" item dropped on its actor is created/changed/removed (see
+// applyActorTokenSize in last-arc-tactics-analogue.mjs), and whenever a
+// vehicle actor's own system.details.size field changes. This is a
+// standard d20-style space table (Fine/Diminutive round down to the
+// smallest practical token footprint; Medium and below stay 1x1;
+// Large-and-up grow both dimensions together) — the book gives no
+// grid-square table of its own, so this is a reasonable default a GM is
+// free to retune here if their table wants something different. It only
+// sets the token's width/height; it never touches scale/art.
+LAST_ARC.sizeTokenScale = {
+  fine: { width: 0.25, height: 0.25 },
+  diminutive: { width: 0.25, height: 0.25 },
+  tiny: { width: 0.5, height: 0.5 },
+  small: { width: 1, height: 1 },
+  medium: { width: 1, height: 1 },
+  large: { width: 2, height: 2 },
+  huge: { width: 3, height: 3 },
+  gargantuan: { width: 4, height: 4 },
+  colossal: { width: 6, height: 6 }
+};
+
 // Opposed grapple check bonus/penalty by size (Chapter 10). Smaller
 // creatures are penalised; larger creatures get a bonus — the opposite
 // sign convention from an object's size-based Reflex modifier below,
@@ -542,6 +607,201 @@ LAST_ARC.creatureCategories = {
 // this book's fiction) is treated as living for this purpose.
 LAST_ARC.nonLivingCreatureCategories = ["undead", "construct"];
 
+// Per-category mechanical benefits (Chapter 16) — see
+// helpers/creature-category.mjs's getCreatureCategoryBenefits, the
+// shared lookup every call site should use instead of reading this
+// object directly. That helper merges LAST_ARC.creatureCategoryBenefits'
+// per-category overrides onto ONE of two base sets of defaults:
+//  - LAST_ARC.creatureCategoryBenefitDefaults: the pure neutral set
+//    (every field off/null) — used for any non-Beast actor, or a Beast
+//    with no Creature Category item at all.
+//  - LAST_ARC.beastCreatureCategoryBenefitDefaults: the Beast baseline
+//    itself (Chapter 16, p.206 — "Beasts" is also one of the ten
+//    categories, and every other category's own entry below is written
+//    as "progresses as a beast, however...", i.e. as a delta against
+//    this same baseline) — used for every Beast-type actor, including
+//    one whose category is literally "beast" (which then has no further
+//    overrides at all).
+//  - attributePointsPerLevels/attributePointsAmount: "gain N attribute
+//    points every Xth level" — the GM assigns each earned point to a
+//    specific attribute on the Creature Category item itself (see
+//    data/item-creature-category.mjs's attributePointAllocations),
+//    which then feeds that attribute's total/mod exactly like a racial
+//    adjustment (LastArcActor#_prepareCharacterData). 0 means no points
+//    of this kind.
+//  - hpPerLevel(vitMod)/mpPerLevel(mndMod): when set, these REPLACE the
+//    normal per-class hitDie/manaDie formula entirely
+//    (LastArcActor#_prepareCharacterData) — HP/MP max becomes
+//    hpPerLevel/mpPerLevel(attribute modifier) × character level, same
+//    as a Class item's own hitDie.start+perLevel/manaDie.start+perLevel
+//    would otherwise sum to. miscMax/technick bonuses still apply on top
+//    either way. null means no override; HP/MP work as they do for
+//    anyone else (i.e. off the actor's Class items).
+//  - initiativeDie: replaces the primary Class item's own initiativeDie
+//    (still steppable by Improved Initiative like any other Initiative
+//    die). null/undefined means no override.
+//  - noHeroPoints: Beasts "do not gain hero points" — suppresses the
+//    normal level-based Hero Point formula entirely, leaving only
+//    whatever's entered in the manual misc field as a GM override/escape
+//    hatch (never hard-zeroed).
+//  - classSkills/classSkillsAdd: which Skills/Weapon Skills this
+//    actor's Trained/Proficient checkbox is mechanically effective for
+//    (Chapter 16's "class skills" restriction) — see
+//    helpers/creature-category.mjs#resolveClassSkills. "beast" resolves
+//    to LAST_ARC.beastClassSkills (the default for every category that
+//    doesn't override it); "nonheroic" resolves to
+//    LAST_ARC.nonheroicClassSkills (Beastkin/Giant); "all" lifts the
+//    restriction entirely (Celestial). classSkillsAdd unions in extra
+//    keys on top of whichever base list applies (e.g. Elemental/Fae/
+//    Infernal additionally treating Spellcraft as a class skill).
+//  - cannotBeProne: Elementals "cannot be knocked prone" — checked by
+//    helpers/status-immunity.mjs's isImmuneToStatus alongside the
+//    ordinary per-status immunity checkboxes.
+//  - proficientWithEquipped: "proficient with all equipment they
+//    equip" — every weapon/armour category this actor has an equipped
+//    item in effectively counts as proficient regardless of the manual
+//    checkbox (see effectiveProficient in _prepareCharacterData).
+//  - destroyedNoCorpse/destroyedTrigger: shows a reminder badge near
+//    HP/the Break Gauge once destroyedTrigger's condition is met,
+//    quoting the "destroyed, no corpse" rule — purely a GM reminder,
+//    same as this system's other death/dying handling (nothing is
+//    forced: no auto-defeated state, no deletion). destroyedTrigger is
+//    "hpOrGauge" (0 HP OR the bottom of the Break Gauge — the default,
+//    and every category's own wording except Construct's) or "hpOnly"
+//    (Constructs are "immediately destroyed when reduced to 0 HP",
+//    without the Break Gauge alternative the other categories get).
+//  - noTalents/noStartingTechnicks: Beasts get neither — kept here only
+//    as a documented reminder, since nothing in this system auto-grants
+//    either in the first place (both are always a manual GM/player
+//    item-drop), so there's nothing to suppress in code.
+LAST_ARC.creatureCategoryBenefitDefaults = {
+  hpPerLevel: null,
+  initiativeDie: null,
+  noHeroPoints: false,
+  attributePointsPerLevels: 0,
+  attributePointsAmount: 0,
+  mpPerLevel: null,
+  classSkills: null,
+  classSkillsAdd: [],
+  cannotBeProne: false,
+  proficientWithEquipped: false,
+  destroyedNoCorpse: false,
+  destroyedTrigger: "hpOrGauge",
+  noTalents: false,
+  noStartingTechnicks: false
+};
+
+// The Beast baseline itself (Chapter 16, p.206): "Beasts gain 5+Vit HP
+// each level... Beasts do not gain hero points, talents, or starting
+// technicks... Beasts gain 1 attribute point every 4th level... Beasts
+// use a d8 for initiative... Beasts are trained in the following class
+// skills: ...". Every category below is layered on top of this, per the
+// book's own "progresses as a beast, however..." phrasing for each.
+LAST_ARC.beastCreatureCategoryBenefitDefaults = {
+  ...LAST_ARC.creatureCategoryBenefitDefaults,
+  hpPerLevel: vitMod => 5 + vitMod,
+  initiativeDie: "d8",
+  noHeroPoints: true,
+  attributePointsPerLevels: 4,
+  attributePointsAmount: 1,
+  classSkills: "beast",
+  noTalents: true,
+  noStartingTechnicks: true
+};
+
+LAST_ARC.creatureCategoryBenefits = {
+  // beast: no entry — the baseline above already has zero deltas of its
+  // own, exactly matching "Beasts progress as beasts."
+  beastkin: {
+    // "Beastkin progress as beasts. However, they have the class skills
+    // of a nonheroic character." (p.227)
+    classSkills: "nonheroic"
+  },
+  celestial: {
+    // "Celestials progress as beasts. However, they gain an amount of
+    // MP equal to 3+ Mnd (minimum 1) at each level and always treat all
+    // skills as class skills. Additionally, celestials are always
+    // proficient with equipment they have equipped. When reduced to 0
+    // HP or moved to the bottom of the Break Gauge, celestials are
+    // destroyed, leaving no corpse behind." (p.232)
+    mpPerLevel: mndMod => Math.max(1, mndMod + 3),
+    classSkills: "all",
+    proficientWithEquipped: true,
+    destroyedNoCorpse: true
+  },
+  construct: {
+    // "Constructs progress as beasts. However, they are not living
+    // creatures and thus do not heal from potions. Additionally,
+    // constructs are immediately destroyed when reduced to 0 HP,
+    // leaving no corpse behind." (p.233) — the "not living"/no-potion-
+    // healing half is handled by helpers/creature-category.mjs's
+    // isLivingCreature (LAST_ARC.nonLivingCreatureCategories); this
+    // system has no automated potion-drinking flow to gate in the first
+    // place (a potion's HP restoration is always a manual GM/player
+    // call, same as any other healing entered by hand), so there's
+    // nothing further to enforce here beyond the destroyed-badge trigger.
+    destroyedNoCorpse: true,
+    destroyedTrigger: "hpOnly"
+  },
+  dragon: {
+    // "Dragons progress as beasts, however, they gain 2 attribute
+    // increases at every 4th level, as normal, and gain an amount of MP
+    // equal to 3+Mnd at each level." (p.237)
+    attributePointsPerLevels: 4,
+    attributePointsAmount: 2,
+    mpPerLevel: mndMod => mndMod + 3
+  },
+  elemental: {
+    // "Elementals progress as beasts. However, they gain an amount of
+    // MP equal to 3+ Mnd (minimum 1) at each level and always treat
+    // Spellcraft as a class skill. Additionally, elementals cannot be
+    // knocked prone. Lastly, when reduced to 0 HP or the bottom of the
+    // Break Gauge, elementals are destroyed, leaving no corpse behind."
+    // (p.239)
+    mpPerLevel: mndMod => Math.max(1, mndMod + 3),
+    classSkillsAdd: ["spellcraft"],
+    cannotBeProne: true,
+    destroyedNoCorpse: true
+  },
+  fae: {
+    // "Fae progress as beasts. However, they gain an amount of MP equal
+    // to 3+Mnd at each level and always treat Spellcraft as a class
+    // skill." (p.244) — no "(minimum 1)" floor in this category's own
+    // wording, unlike Celestial/Elemental/Infernal.
+    mpPerLevel: mndMod => mndMod + 3,
+    classSkillsAdd: ["spellcraft"]
+  },
+  giant: {
+    // "Giants progress as beasts. However, they have the class skills
+    // of a nonheroic character and gain 2 attribute points every 4th
+    // level, as normal." (p.248)
+    classSkills: "nonheroic",
+    attributePointsPerLevels: 4,
+    attributePointsAmount: 2
+  },
+  infernal: {
+    // "Infernals progress as beasts. However, they gain an amount of MP
+    // equal to 3 + Mnd (minimum 1), at each level and always treat
+    // Spellcraft as a class skill. Additionally, when reduced to 0 HP
+    // or moved to the bottom of the Break Gauge, infernals are
+    // destroyed, leaving no corpse behind." (p.251)
+    mpPerLevel: mndMod => Math.max(1, mndMod + 3),
+    classSkillsAdd: ["spellcraft"],
+    destroyedNoCorpse: true
+  },
+  undead: {
+    // "Undead progress as beasts. However, they are not living
+    // creatures and therefore do not heal from potions. Undead are
+    // immediately destroyed when reduced to 0 HP or the bottom of the
+    // Break Gauge, leaving no corpse behind. Undead are treated as
+    // proficient in any gear they equip." (p.254) — see Construct above
+    // for why the not-living/no-potion-healing half needs no further
+    // code beyond isLivingCreature.
+    destroyedNoCorpse: true,
+    proficientWithEquipped: true
+  }
+};
+
 // Additional Traits (Chapter 16): universal traits a Bestiary creature
 // may have. Blindsense/Lifesense/Scent/Tremorsense are wired into
 // dice.mjs's resolveAttackRoll (they blunt or ignore the Concealment
@@ -672,4 +932,68 @@ LAST_ARC.statusImmunityLabels = {
   toad: "LASTARC.ConditionToad",
   zombified: "LASTARC.ConditionZombified",
   poison: "LASTARC.RecurringKindPoison"
+};
+
+/* -------------------------------------------- */
+/* Chapter 11: Airships (naval/vehicle combat)   */
+/* -------------------------------------------- */
+
+// Vessel Sizes (Chapter 11, p.173): a vehicle's size sets the modifier
+// applied to its own Ref Defence (LastArcVehicleSheet stores the total
+// directly rather than deriving it — vehicles have no Attributes to
+// derive from — but this table drives both the "Attacking Single
+// Targets" size-difference attack penalty in rollArtilleryAttack and
+// the Ram/Collision Damage dice below) and to Pilot checks made while
+// piloting it (a GM/table reminder — this system's Pilot check roll
+// isn't itself automated, same as every other Skill check). Only these
+// three sizes have printed vessel stats; a GM homebrewing anything
+// smaller/bigger can still pick any of the nine standard sizes.
+LAST_ARC.vesselSizes = {
+  huge: { label: "LASTARC.SizeHuge", refDefenceModifier: -2, collisionDamage: "10d6", stealthModifier: -10 },
+  gargantuan: { label: "LASTARC.SizeGargantuan", refDefenceModifier: -5, collisionDamage: "15d6", stealthModifier: -15 },
+  colossal: { label: "LASTARC.SizeColossal", refDefenceModifier: -10, collisionDamage: "20d6", stealthModifier: -20 }
+};
+
+// Crew Quality (Chapter 11, p.174): lets a GM run naval battles without
+// a full NPC statblock for every gunner — picking a tier applies these
+// flat modifiers to the vehicle's own Attack/Damage rolls (see
+// dice.mjs's rollArtilleryAttack) and Skill/CR are GM-facing reminders
+// (Pilot checks made for the vessel, and the vessel's effective CR
+// adjustment) with no further automation hook in this system.
+LAST_ARC.crewQuality = {
+  untrained: { label: "LASTARC.CrewQualityUntrained", attack: 0, damage: 0, skill: 0, cr: -1 },
+  standard: { label: "LASTARC.CrewQualityStandard", attack: 5, damage: 2, skill: 5, cr: 0 },
+  skilled: { label: "LASTARC.CrewQualitySkilled", attack: 10, damage: 4, skill: 10, cr: 1 },
+  expert: { label: "LASTARC.CrewQualityExpert", attack: 15, damage: 6, skill: 15, cr: 2 },
+  master: { label: "LASTARC.CrewQualityMaster", attack: 20, damage: 8, skill: 20, cr: 4 }
+};
+
+// Airship Artillery (Chapter 11, p.174-175): the book's five named
+// pieces, each with a fixed damage type/capacity/special rule and its
+// own naval-scale range increment (reference only — this system has no
+// grid/range engine anywhere else either, so ranges are shown on the
+// item sheet purely for the GM to eyeball). "custom" lets a GM enter a
+// homebrew piece without following any of these presets.
+LAST_ARC.artilleryTypes = {
+  custom: { label: "LASTARC.ArtilleryCustom", range: null },
+  bombard: { label: "LASTARC.ArtilleryBombard", range: "0-1 / 2 / 3-4 / 5-8" },
+  carronade: { label: "LASTARC.ArtilleryCarronade", range: "0-2 / 3-4 / 5-10 / 11-20" },
+  culverin: { label: "LASTARC.ArtilleryCulverin", range: "0-3 / 4-6 / 7-15 / 16-30" },
+  gatlingGun: { label: "LASTARC.ArtilleryGatlingGun", range: "0-2 / 3-4 / 5-10 / 11-20" },
+  swivelGun: { label: "LASTARC.ArtillerySwivelGun", range: "0-1 / 2 / 3-5 / 6-10" }
+};
+
+LAST_ARC.artilleryFacing = {
+  forward: "LASTARC.ArtilleryFacingForward",
+  port: "LASTARC.ArtilleryFacingPort",
+  starboard: "LASTARC.ArtilleryFacingStarboard"
+};
+
+// Movement type shown next to a vehicle's Speed (Chapter 11 statblocks
+// print either "Fly N squares (hover)" for airships or a bare "N
+// squares" for surface vessels — "sail" covers any non-flying vessel,
+// naval or otherwise).
+LAST_ARC.vehicleMovementTypes = {
+  fly: "LASTARC.VehicleMovementFly",
+  sail: "LASTARC.VehicleMovementSail"
 };

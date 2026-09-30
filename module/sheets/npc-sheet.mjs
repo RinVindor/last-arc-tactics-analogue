@@ -33,8 +33,11 @@ export default class LastArcNpcSheet extends LastArcCharacterSheet {
   );
 
   /** @override */
+  // .sheet-tabs included alongside .sheet-body so the tab rail's own
+  // scroll position survives a re-render too — see the longer comment on
+  // LastArcCharacterSheet's own static PARTS for why this matters.
   static PARTS = {
-    sheet: { template: "systems/last-arc-tactics-analogue/templates/actor/npc-sheet.hbs", scrollable: [".sheet-body"] }
+    sheet: { template: "systems/last-arc-tactics-analogue/templates/actor/npc-sheet.hbs", scrollable: [".sheet-body", ".sheet-tabs"] }
   };
 
   /** The currently active primary tab (see LastArcCharacterSheet#tab). */

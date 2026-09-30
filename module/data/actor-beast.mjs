@@ -1,6 +1,6 @@
 import LastArcNpcData from "./actor-npc.mjs";
 
-const { SchemaField, NumberField, BooleanField } = foundry.data.fields;
+const { SchemaField, BooleanField } = foundry.data.fields;
 
 /**
  * DataModel for the "beast" Actor type — Chapter 16's Bestiary
@@ -19,11 +19,14 @@ const { SchemaField, NumberField, BooleanField } = foundry.data.fields;
  * _prepareCharacterData/dice.mjs for how each is read), same as Race/
  * Size/Ethos/Trait already are — this data model only keeps the handful
  * of things that are genuinely simple per-instance numbers/toggles
- * rather than droppable content of their own: Space/Reach and Swarm/
- * Pack/Horde. Loot/Steal are not modeled here at all — the existing
- * Inventory tab (items with quantity/price) already covers both
- * loot and stealable-item bookkeeping, so the book's percentage-roll
- * loot/steal tables were dropped as a duplicate mechanic.
+ * rather than droppable content of their own: Swarm/Pack/Horde. Space/
+ * Reach (Chapter 16's Offence-line reference numbers) were dropped
+ * entirely — this system has no grid/template engine tracking actual
+ * token footprint or melee reach, so they were reference-only text with
+ * nothing to hook into. Loot/Steal are not modeled here at all — the
+ * existing Inventory tab (items with quantity/price) already covers
+ * both loot and stealable-item bookkeeping, so the book's percentage-
+ * roll loot/steal tables were dropped as a duplicate mechanic.
  */
 export default class LastArcBeastData extends LastArcNpcData {
 
@@ -31,12 +34,6 @@ export default class LastArcBeastData extends LastArcNpcData {
     const schema = super.defineSchema();
 
     schema.beast = new SchemaField({
-      // Space/Reach (Chapter 16): shown on the Offence line of every
-      // statblock; reference only (this system has no grid/template
-      // engine tracking actual token footprint or melee reach).
-      space: new NumberField({ required: true, integer: true, initial: 1, min: 1 }),
-      reach: new NumberField({ required: true, integer: true, initial: 1, min: 1 }),
-
       // Swarms, Packs, and Hordes (Chapter 16): "make the following
       // adjustments: ...CR +2, size +1 category (not stats or reach),
       // double HP, melee hits all squares in reach, ranged becomes an

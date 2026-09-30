@@ -28,6 +28,8 @@ import LastArcNaturalArmorData from "./data/item-natural-armor.mjs";
 import LastArcTemperamentData from "./data/item-temperament.mjs";
 import LastArcAdditionalTraitData from "./data/item-additional-trait.mjs";
 import LastArcCreatureCategoryData from "./data/item-creature-category.mjs";
+import LastArcVehicleData from "./data/actor-vehicle.mjs";
+import LastArcArtilleryData from "./data/item-artillery.mjs";
 import LastArcTokenDocument from "./documents/token.mjs";
 import { registerDetectionModes } from "./helpers/detection-modes.mjs";
 
@@ -37,12 +39,14 @@ import LastArcItem from "./documents/item.mjs";
 import LastArcCharacterSheet from "./sheets/actor-sheet.mjs";
 import LastArcNpcSheet from "./sheets/npc-sheet.mjs";
 import LastArcBeastSheet from "./sheets/beast-sheet.mjs";
+import LastArcVehicleSheet from "./sheets/vehicle-sheet.mjs";
 import LastArcItemSheet from "./sheets/item-sheet.mjs";
 
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
 import { triggerRecurringEffect } from "./dice.mjs";
+import { registerItemPilesIntegration } from "./helpers/item-piles-integration.mjs";
 import {
   checkConfusionStartOfTurn,
   checkParalysisStartOfTurn,
@@ -189,6 +193,8 @@ Hooks.once("init", async () => {
   CONFIG.Item.dataModels.temperament = LastArcTemperamentData;
   CONFIG.Item.dataModels.additionalTrait = LastArcAdditionalTraitData;
   CONFIG.Item.dataModels.creatureCategory = LastArcCreatureCategoryData;
+  CONFIG.Actor.dataModels.vehicle = LastArcVehicleData;
+  CONFIG.Item.dataModels.artillery = LastArcArtilleryData;
 
   // ----- Sheets -----
   const DocumentSheetConfig = foundry.applications.apps.DocumentSheetConfig;
@@ -209,10 +215,15 @@ Hooks.once("init", async () => {
     makeDefault: true,
     label: "LASTARC.BeastSheet"
   });
+  DocumentSheetConfig.registerSheet(foundry.documents.Actor, game.system.id, LastArcVehicleSheet, {
+    types: ["vehicle"],
+    makeDefault: true,
+    label: "LASTARC.VehicleSheet"
+  });
 
   DocumentSheetConfig.unregisterSheet(foundry.documents.Item, "core", foundry.appv1.sheets.ItemSheet);
   DocumentSheetConfig.registerSheet(foundry.documents.Item, game.system.id, LastArcItemSheet, {
-    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait", "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory"],
+    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait", "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory", "artillery"],
     makeDefault: true,
     label: "LASTARC.ItemSheet"
   });
@@ -220,6 +231,7 @@ Hooks.once("init", async () => {
   // ----- Handlebars helpers -----
   Handlebars.registerHelper("eq", (a, b) => a === b);
   Handlebars.registerHelper("gt", (a, b) => Number(a) > Number(b));
+  Handlebars.registerHelper("lt", (a, b) => Number(a) < Number(b));
   Handlebars.registerHelper("or", (...args) => {
     const values = args.slice(0, -1); // drop Handlebars' trailing options object
     return values.some(v => !!v);
@@ -274,11 +286,13 @@ Hooks.once("init", async () => {
     }
   }
 
-  // Grabbed: speed 0; -2 to attacks except Unarmed/Light Weapon (Chapter 10).
-  // Also covers Grappled — the book gives Grappled no baseline penalty
-  // beyond also being Grabbed (it's really just a prerequisite flag other
-  // technicks check for), so rather than track it as a separate status,
-  // the Grapple action simply re-applies/confirms Grabbed.
+  // Grabbed: speed 0 (all movement types — a grabbed creature can't fly,
+  // swim, climb, or burrow its way free any more than it can walk); -2 to
+  // attacks except Unarmed/Light Weapon (Chapter 10). Also covers
+  // Grappled — the book gives Grappled no baseline penalty beyond also
+  // being Grabbed (it's really just a prerequisite flag other technicks
+  // check for), so rather than track it as a separate status, the
+  // Grapple action simply re-applies/confirms Grabbed.
   // Note: "can't fight, cast, or perform defensively" while grabbed isn't
   // enforced automatically — there's no action-blocking hook in this
   // system yet, so that part is a manual table reminder for now.
@@ -287,7 +301,11 @@ Hooks.once("init", async () => {
     name: "LASTARC.ConditionGrabbed",
     img: "icons/svg/net.svg",
     changes: [
-      { key: "system.speed", mode: OVERRIDE, value: "0" },
+      { key: "system.speed.land", mode: OVERRIDE, value: "0" },
+      { key: "system.speed.burrow", mode: OVERRIDE, value: "0" },
+      { key: "system.speed.climb", mode: OVERRIDE, value: "0" },
+      { key: "system.speed.fly", mode: OVERRIDE, value: "0" },
+      { key: "system.speed.swim", mode: OVERRIDE, value: "0" },
       { key: "system.weaponSkills.oneHanded.misc", mode: ADD, value: "-2" },
       { key: "system.weaponSkills.twoHanded.misc", mode: ADD, value: "-2" },
       { key: "system.weaponSkills.ranged.misc", mode: ADD, value: "-2" }
@@ -600,6 +618,12 @@ Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Ready");
 });
 
+// Item Piles (https://github.com/fantasycalendar/FoundryVTT-ItemPiles) —
+// see helpers/item-piles-integration.mjs for the full config; this only
+// registers a listener for a hook Item Piles fires itself once IT is
+// ready, so it's a no-op with the module not installed/active.
+registerItemPilesIntegration();
+
 /**
  * Combat Tracker integration (Chapter 10): automatically reset the
  * active combatant's action economy (Primary/Secondary/Minor) whenever
@@ -844,5 +868,107 @@ Hooks.on("deleteItem", async (item) => {
   // over.
   if (actor.system.damageAffinities?.[damageKey] === affinity) {
     await actor.update({ [`system.damageAffinities.${damageKey}`]: "normal" });
+  }
+});
+
+/**
+ * Token size auto-sync from Creature Size (Chapter 10).
+ * ---------------------------------------------------------------------
+ * Sizing a token by hand every time a Size item is dropped/changed/
+ * removed is exactly the kind of busywork the bestiary/vehicle macros
+ * already exist to avoid, so this mirrors that automation for the sheet
+ * itself: whenever a Character/NPC/Beast's singleton "size" Item is
+ * created, changed to a different sizeKey, or removed, and whenever a
+ * Vehicle's own system.details.size field changes, its token's grid
+ * footprint (LAST_ARC.sizeTokenScale) is applied automatically.
+ *
+ * Two things are updated, both best-effort (a permission error on
+ * either is swallowed rather than surfaced — the actor-level change
+ * itself, the part every owner can always do, has already gone through
+ * by the time either is attempted):
+ *  - The actor's prototype token (system.details.size/sizeKey lives on
+ *    the actor the owning player controls, so this part works for a
+ *    player resizing their own character, not just the GM).
+ *  - Any already-placed, actor-linked tokens for it, across every scene
+ *    (not just the currently-viewed one) — gated to the GM, since
+ *    resizing another scene's placed Token documents needs permissions
+ *    an ordinary player normally doesn't hold, and failing silently for
+ *    them would just be confusing. A player's own linked token on the
+ *    CURRENTLY VIEWED scene still resizes immediately even so, because
+ *    Foundry re-renders a linked, canvas-rendered token directly from
+ *    its prototype the moment the actor updates.
+ */
+function tokenScaleForSize(sizeKey) {
+  return LAST_ARC.sizeTokenScale[sizeKey] ?? LAST_ARC.sizeTokenScale.medium;
+}
+
+async function applyActorTokenSize(actor, sizeKey) {
+  if (!actor || !actor.isOwner) return;
+  const { width, height } = tokenScaleForSize(sizeKey);
+
+  if (actor.prototypeToken.width !== width || actor.prototypeToken.height !== height) {
+    try {
+      await actor.update({ "prototypeToken.width": width, "prototypeToken.height": height });
+    } catch (err) {
+      console.warn("Last Arc | Could not resize prototype token:", err);
+    }
+  }
+
+  if (!game.user.isGM) return;
+  for (const scene of game.scenes) {
+    const updates = scene.tokens
+      .filter(t => t.actorId === actor.id && t.actorLink && (t.width !== width || t.height !== height))
+      .map(t => ({ _id: t.id, width, height }));
+    if (!updates.length) continue;
+    try {
+      await scene.updateEmbeddedDocuments("Token", updates);
+    } catch (err) {
+      console.warn(`Last Arc | Could not resize placed token(s) on scene "${scene.name}":`, err);
+    }
+  }
+}
+
+async function syncTokenSizeFromSizeItem(item) {
+  if (item.type !== "size") return;
+  const actor = item.actor;
+  if (!actor || !["character", "npc", "beast"].includes(actor.type)) return;
+  await applyActorTokenSize(actor, item.system.sizeKey);
+}
+
+Hooks.on("createItem", (item) => { syncTokenSizeFromSizeItem(item); });
+Hooks.on("updateItem", (item) => { syncTokenSizeFromSizeItem(item); });
+Hooks.on("deleteItem", async (item) => {
+  if (item.type !== "size") return;
+  const actor = item.actor;
+  if (!actor || !["character", "npc", "beast"].includes(actor.type)) return;
+  // No Size item left at all reverts to Medium (this system's default),
+  // same as system.details.size itself falls back to when no size item
+  // is embedded (see LastArcActor's derived-data pass).
+  await applyActorTokenSize(actor, "medium");
+});
+
+Hooks.on("updateActor", (actor, changed) => {
+  if (actor.type !== "vehicle") return;
+  const newSize = foundry.utils.getProperty(changed, "system.details.size");
+  if (!newSize) return;
+  applyActorTokenSize(actor, newSize);
+});
+
+// Covers an actor created already-sized — a Vehicle's system.details.size
+// is a plain field set directly in its creation data (no updateActor fires
+// for that, only createActor), and a Character/NPC/Beast created with its
+// "size" Item already embedded (e.g. the bestiary/vehicle macros' own
+// Actor.createDocuments calls, each with items included inline) — so
+// this is deliberately redundant with the Item hooks above rather than a
+// replacement for them; applyActorTokenSize is a cheap no-op once the
+// token already matches.
+Hooks.on("createActor", (actor) => {
+  if (actor.type === "vehicle") {
+    if (actor.system.details.size) applyActorTokenSize(actor, actor.system.details.size);
+    return;
+  }
+  if (["character", "npc", "beast"].includes(actor.type)) {
+    const sizeItem = actor.items.find(i => i.type === "size");
+    if (sizeItem) applyActorTokenSize(actor, sizeItem.system.sizeKey);
   }
 });
