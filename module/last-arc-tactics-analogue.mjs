@@ -44,6 +44,7 @@ import LastArcItemSheet from "./sheets/item-sheet.mjs";
 
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
+import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets } from "./helpers/sheet-theme.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
 import { triggerRecurringEffect } from "./dice.mjs";
 import { registerItemPilesIntegration } from "./helpers/item-piles-integration.mjs";
@@ -133,6 +134,27 @@ Hooks.once("init", async () => {
     default: 0,
     range: { min: 0, max: 10, step: 0.01 },
     onChange: refreshBulkForCoinSettings
+  });
+
+  // ----- Sheet Theme (cosmetic only) -----
+  // Lets each player pick which color theme their own sheets render in —
+  // the current scheme ("default") or a classic SNES-era Final Fantasy
+  // navy-and-gold menu look ("ffBlue"). Deliberately scope:"client" (not
+  // "world"): this only swaps --la-* custom property values (see
+  // helpers/sheet-theme.mjs and the .last-arc.theme-ffblue block in
+  // last-arc.css) and changes nothing about anyone else's game, so it's a
+  // personal display preference each player sets for themselves, the same
+  // way Foundry's own "Interface > Color Scheme" setting works — not a
+  // GM-configured table-wide rule like Currencies/Coin Bulk above.
+  game.settings.register(game.system.id, SHEET_THEME_SETTING_KEY, {
+    name: "LASTARC.SettingSheetThemeName",
+    hint: "LASTARC.SettingSheetThemeHint",
+    scope: "client",
+    config: true,
+    type: String,
+    choices: SHEET_THEMES,
+    default: "default",
+    onChange: refreshSheetThemeForOpenSheets
   });
 
   // ----- Handlebars partials -----

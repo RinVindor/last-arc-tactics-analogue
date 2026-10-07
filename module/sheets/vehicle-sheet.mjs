@@ -1,4 +1,5 @@
 import { LAST_ARC } from "../helpers/config.mjs";
+import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -117,6 +118,17 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
       .sort((a, b) => (a.gunDeck - b.gunDeck) || a.facingLabel.localeCompare(b.facingLabel));
 
     return context;
+  }
+
+  /**
+   * Not built on LastArcCharacterSheet (see this class's own doc comment
+   * above), so unlike Character/NPC/Beast it doesn't pick up the sheet-
+   * theme toggle through inheritance — see helpers/sheet-theme.mjs.
+   * @override
+   */
+  _onRender(context, options) {
+    super._onRender(context, options);
+    applySheetTheme(this.element);
   }
 
   /**

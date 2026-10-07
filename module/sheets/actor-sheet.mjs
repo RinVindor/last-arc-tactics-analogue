@@ -3,6 +3,7 @@ import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "../documents/item.mjs";
 import { getCurrencyDefinitions, CURRENCY_PERSONAL_KEY } from "../helpers/currencies.mjs";
 import { RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
 import { tryRemoveRecurringEffect, triggerRecurringEffect } from "../dice.mjs";
+import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -788,6 +789,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    */
   _onRender(context, options) {
     super._onRender(context, options);
+
+    // Inherited by NPC/Beast sheets too (both extend this class), so this
+    // one call covers all three — see helpers/sheet-theme.mjs.
+    applySheetTheme(this.element);
 
     this.#dragDrop.forEach(d => d.bind(this.element));
 

@@ -52,6 +52,123 @@
   --la-drop-shadow: rgba(0, 0, 0, 0.5);
 }
 
+/* "Final Fantasy Blue" sheet theme — a per-client cosmetic preference
+   (the "sheetTheme" client setting, see helpers/sheet-theme.mjs) toggled
+   independently of Foundry's own light/dark Color Scheme above. A nod to
+   the classic SNES-era Final Fantasy menu box: deep navy-blue panels, a
+   pale lavender-white border, white body text, and silver accents/
+   highlights in place of this system's default maroon. Same mechanism
+   as .last-arc.theme-dark — re-pointing the shared --la-* custom
+   properties — so every rule elsewhere in this file that already reads
+   var(--la-*) picks this up automatically.
+
+   --la-bg is the one exception: every rule that reads it uses the plain
+   "background" property (never "background-color"), which accepts an
+   image value just as happily as a flat color — so it's set to a radial
+   gradient here instead, a soft navy glow fading darker toward the
+   window's own edges. --la-bg only ever paints the window's base layer
+   behind the (opaque, flat-color) panels, so that gradient shows through
+   precisely at the gaps around them: the padding at the window's outer
+   edge, and behind the overhanging tab rail (.sheet-tabs is deliberately
+   transparent — see its own rule below — for exactly this reason). */
+.last-arc.theme-ffblue {
+  --la-accent: #d5d5d5;
+  --la-accent-light: #ececec;
+  --la-bg: radial-gradient(ellipse at center, #2b2b61 0%, #131337 55%, #040414 100%);
+  --la-panel: #303078;
+  --la-panel-alt: #232359;
+  --la-border: #ececfb;
+  --la-text: #ffffff;
+  --la-text-muted: #b3b3dd;
+  --la-input-bg: #1e1e52;
+  --la-stripe: #34347c;
+  --la-stripe-hover: #434399;
+  --la-on-accent: #171733;
+  --la-remove: #ff6b6b;
+  --la-warning: #ffaa33;
+  --la-danger: #ff5555;
+  --la-success: #55eaa0;
+  --la-gauge-fill: #d5d5d5;
+  --la-broken-bg: #400020;
+  --la-drop-shadow: rgba(6, 6, 26, 0.6);
+}
+
+/* "Gilded Border" sheet theme (Option 3) — like .theme-ffblue above, it
+   re-points the shared --la-* palette (here: a soft, misty powder-blue
+   matched to a reference image the user supplied, paired with the same
+   gold as the frame below rather than this system's default maroon) —
+   but it ALSO wraps the window's own outer chrome — the ".application"
+   box Foundry itself draws, not this system's in-sheet ".sheet-header"
+   — in a thick rounded gold frame, matched to a second reference image:
+   a solid gold stroke with generous corner rounding around a plain
+   light panel. Applies to every last-arc window alike (actor AND item
+   sheets both carry the plain ".last-arc" class), so one rule each on
+   ".application.last-arc" / ".window-header" / ".window-content" covers
+   all of them without a per-sheet-type rule. !important is needed on
+   the outer box's properties because Foundry's own core CSS sets a
+   border/border-radius on ".application" with higher specificity (an
+   id-scoped rule) than anything in this file can reach normally.
+
+   One visual side-effect worth noting: Character/NPC/Beast/Vehicle
+   sheets relax their own overflow to let the vertical tab rail hang out
+   past the window's left edge (see ".application.last-arc.sheet.actor"
+   above) — overflow doesn't affect where a border paints, so with this
+   theme active that rail now hangs out *across* the gold frame rather
+   than past a plain edge. Left as-is since it still reads fine (the
+   frame doesn't clip it), rather than special-cased away.
+
+   box-sizing: border-box keeps the 8px border INSIDE the window's own
+   declared width/height rather than added on top of it — Foundry
+   positions/sizes ".application" (including the resize handle's bounds)
+   from that same width/height, so without this the border's extra 16px
+   of height silently extends past where Foundry thinks the window ends,
+   and the bottom edge only ever gets (re)painted correctly once the
+   browser is forced to redo its own layout pass — which a manual resize
+   does, but opening the sheet doesn't. applySheetTheme() in
+   helpers/sheet-theme.mjs also forces one such reflow right after
+   toggling this class on an already-open window, for the same reason:
+   Foundry positions windows with a CSS "transform" (for smooth GPU-
+   accelerated dragging), which can leave a border added via a plain
+   class swap stale on an already-composited window until something
+   forces a real layout recalculation. */
+.last-arc.theme-gilded {
+  --la-accent: #c9a227;
+  --la-accent-light: #e0c15a;
+  --la-bg: radial-gradient(ellipse at center, #eaf2f6 0%, #cfe1ea 55%, #aac7d4 100%);
+  --la-panel: #e4eff4;
+  --la-panel-alt: #d2e4ec;
+  --la-border: #a9c4d1;
+  --la-text: #203040;
+  --la-text-muted: #5c7686;
+  --la-input-bg: #f5fafc;
+  --la-stripe: #dbe9ef;
+  --la-stripe-hover: #c9dde6;
+  --la-on-accent: #2b1f06;
+  --la-remove: #b3261e;
+  --la-warning: #b5651d;
+  --la-danger: #b3261e;
+  --la-success: #2f7a3a;
+  --la-gauge-fill: #c9a227;
+  --la-broken-bg: #f7e6e6;
+  --la-drop-shadow: rgba(60, 90, 110, 0.25);
+}
+
+.application.last-arc.theme-gilded {
+  box-sizing: border-box !important;
+  border: 8px solid #c9a227 !important;
+  border-radius: 22px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55) inset, 0 4px 16px rgba(0, 0, 0, 0.3) !important;
+}
+
+.last-arc.theme-gilded .window-header {
+  border-radius: 14px 14px 0 0;
+  border-bottom: 2px solid #c9a227;
+}
+
+.last-arc.theme-gilded .window-content {
+  border-radius: 0 0 14px 14px;
+}
+
 /* Baseline reset so Foundry's own (typically dark) default theme for
    *unstyled* generic elements never bleeds through — tables, headings,
    and form controls get an explicit color/background here. Deliberately
@@ -111,6 +228,19 @@
   padding: 0;
 }
 
+/* Character/NPC/Beast/Vehicle sheets let their tab rail hang out past
+   the window's own left edge (see .last-arc-character .sheet-tabs
+   below) — Foundry clips a window's content to its rounded corners by
+   default via overflow: hidden on both the window frame itself and
+   this .window-content wrapper, so both have to be relaxed here for
+   that overhang to actually show instead of getting cut off at the
+   window border. Scoped to ".actor" specifically so Item sheets (which
+   have no rail, and still want ordinary corner-clipping) are untouched. */
+.application.last-arc.sheet.actor,
+.last-arc.sheet.actor .window-content {
+  overflow: visible;
+}
+
 .last-arc-item {
   display: flex;
   flex-direction: column;
@@ -121,16 +251,31 @@
 /* Character/NPC/Beast sheets use a 2x2 grid rather than a simple flex
    column, specifically to support the overhanging vertical tab rail
    below: header spans the full width on row 1, then row 2 splits into
-   the tab rail (a fixed-width left column) and the scrollable body. */
+   the tab rail and the scrollable body. The "tabs" column track itself
+   is 0-width — the rail doesn't actually occupy any of the window's own
+   horizontal space (so "body" gets the full window width, right up to
+   its left edge) — the rail is given its real 46px width directly on
+   ".sheet-tabs" and right-aligned against that 0-width track (see
+   below), which places its entire box out past x=0, i.e. past the
+   window's own left border, rather than reserving a chunk of the
+   window's interior for it. */
 .last-arc-character {
   display: grid;
-  grid-template-columns: 46px 1fr;
+  grid-template-columns: 0 1fr;
   grid-template-rows: auto 1fr;
   grid-template-areas:
     "header header"
     "tabs   body";
   height: 100%;
   min-height: 0;
+  /* .window-content (above) is a flex column and this form is its only
+     child — without an explicit flex-grow it only sizes to its own
+     content height rather than stretching to fill the window, which
+     left a gap of bare background below the body and made the window's
+     own resize handle (anchored to the window's true bottom-right
+     corner, not to this form) look like it was floating above the
+     sheet instead of sitting flush at its corner. */
+  flex: 1 1 auto;
 }
 
 /* ---------- Header ---------- */
@@ -444,20 +589,41 @@
   font-size: 1rem;
 }
 
-/* ---------- Tabs: overhanging vertical rail, dnd5e-style folder tabs
-   down the left edge. Each .tab-link is a rotated-text chip that reads
-   top-to-bottom; the active one shares the body's own background color
-   and pushes 3px further right so it visually "fuses" into the content
-   pane, reading as though it pokes out past the rail. ---------- */
+/* ---------- Tabs: overhanging vertical rail, Tidy5e-style folder tabs
+   hanging almost entirely past the window's own left border. Each
+   .tab-link is a rotated-text chip that reads top-to-bottom; the active
+   one shares the body's own background color and pushes 3px further
+   right so it visually "fuses" into the content pane, reading as
+   though it pokes out of the (mostly-external) rail and into the body.
+
+   The "tabs" grid track itself is 0-width (see .last-arc-character
+   above) — .sheet-tabs is given its real 46px width directly and right-
+   aligned against that 0-width track with "justify-self: end", which
+   places its ENTIRE box at x=[-46, 0], i.e. entirely past the window's
+   left edge, rather than reserving 46px of the window's own interior
+   for it the way a normal (non-overhanging) sidebar would. Only the
+   individual tabs' own -2px/-3px "fuse" margins (below) poke back
+   across x=0 into the body, which is what makes an ordinary tab read
+   as "mostly outside, connected by a sliver" instead of "mostly inside
+   with a sliver hanging out".
+
+   The container itself has NO background of its own (transparent) —
+   only each individual .tab-link paints its own chip-shaped pill below.
+   That's what makes the rail read as a column of floating tabs over the
+   canvas/scene behind the window (Tidy5e's look), rather than one solid
+   colored panel hanging off the window's edge; a solid container
+   background would fill that whole strip in one flat block regardless
+   of the gaps between chips. ---------- */
 
 .last-arc-character .sheet-tabs {
   grid-area: tabs;
+  width: 46px;
+  justify-self: end;
   display: flex;
   flex-direction: column;
   gap: 3px;
   padding: 6px 0;
-  background: var(--la-accent);
-  border-right: 2px solid var(--la-border);
+  background: transparent;
   /* Each tab gets a comfortable fixed min-height (below) rather than
      being force-stretched to divide the rail evenly — a sheet with
      more tabs (Beast has 10 vs Character's 9) just scrolls its own
@@ -466,6 +632,15 @@
      .tab-link.active) still visibly pokes past the rail's own edge. */
   overflow-x: visible;
   overflow-y: auto;
+  /* Scrolling itself (mouse wheel, drag) still works — this only hides
+     the scrollbar's own track/thumb, which had nowhere good to sit:
+     the rail floats outside the window with nothing to its left, and a
+     bar on its right would cut across the chips' own text. */
+  scrollbar-width: none;
+}
+
+.last-arc-character .sheet-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .last-arc-character .tab-link {
@@ -485,7 +660,14 @@
   text-transform: uppercase;
   color: var(--la-on-accent);
   background: var(--la-accent-light);
-  border-radius: 6px 0 0 6px;
+  /* Rounded on the box model's RIGHT side, not its left — this whole
+     chip is flipped 180deg (transform below) to read top-to-bottom, so
+     whatever's rounded here renders on the opposite side visually.
+     Rounding the box-model-right side here is what actually shows up
+     rounded on the chip's outer/hanging (visual-left) edge once
+     rotated, with the visual-right edge (the one touching/fusing into
+     the body) flat — the reverse of what it looks like unrotated. */
+  border-radius: 0 6px 6px 0;
   box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.25);
   transition: background 0.1s ease, color 0.1s ease, margin-right 0.1s ease;
 }
@@ -507,6 +689,16 @@
   padding: 10px;
   min-height: 0;
   overflow-y: auto;
+  /* Explicit, not just "leave it alone" — per the CSS overflow spec, an
+     element with only overflow-y set computes its UNSET overflow-x to
+     auto too (not the visible it looks like), not just "visible" as it
+     looks like it should. That stray auto is what put a horizontal
+     scrollbar at the window's bottom edge once the tab rail started
+     hanging outside the window and nudged the body's own available
+     width around — body content never actually needs to scroll
+     sideways, so this closes that off outright instead of just hiding
+     the bar cosmetically. */
+  overflow-x: hidden;
 }
 
 /* ---------- Resource bars (HP/MP): a colored fill drawn behind the
@@ -1599,6 +1791,45 @@
 .recovery-panel-header .recovery-config,
 .recovery-panel-header .recovery-hint {
   font-size: 0.68rem;
+}
+
+/* .recovery-panel-compact (Second Wind/Hero Points' header block only)
+   drops the old "Max/day (manual)"-style labels and hint text — now on
+   each control's own title tooltip instead — down to just the action
+   button, a compact counter badge, the reset icon-buttons, and bare
+   unlabeled config inputs. Each .recovery-block packs all of one
+   feature's controls (button + counter + resets + its own config
+   inputs) into a single tight row instead of spreading the config
+   inputs into their own separate flex items across the panel. */
+.recovery-panel-compact {
+  gap: 4px 10px;
+}
+
+.recovery-panel-compact .recovery-block {
+  gap: 4px;
+}
+
+.recovery-counter {
+  display: inline-block;
+  background: var(--la-accent);
+  color: var(--la-on-accent);
+  border-radius: 3px;
+  padding: 2px 6px;
+  font-weight: 700;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.recovery-panel-compact .narrow-input {
+  width: 32px;
+}
+
+.recovery-config-compact {
+  display: flex;
+  align-items: center;
+  color: var(--la-text-muted);
+  cursor: pointer;
+  font-size: 0.8rem;
 }
 
 /* ---------- Object Stats / Material Socket (item sheet) ---------- */

@@ -2,6 +2,7 @@ import { LAST_ARC } from "../helpers/config.mjs";
 import { EQUIPMENT_TYPES } from "../documents/item.mjs";
 import { getCategoryBenefitsForKey } from "../helpers/creature-category.mjs";
 import { playItemAnimation } from "../dice.mjs";
+import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -108,6 +109,7 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   /** @override */
   _onRender(context, options) {
     super._onRender(context, options);
+    applySheetTheme(this.element);
     this.#dragDrop.forEach(d => d.bind(this.element));
 
     const form = this.element.querySelector("form.last-arc-item");

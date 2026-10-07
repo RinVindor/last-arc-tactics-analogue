@@ -72,45 +72,31 @@
         </div>
       </div>
 
-      <div class="recovery-panel recovery-panel-header">
+      <div class="recovery-panel recovery-panel-header recovery-panel-compact">
         <div class="recovery-block">
-          <button type="button" class="roll-button" data-action="secondWind" {{#unless secondWind.canUse}}disabled{{/unless}}>
+          <button type="button" class="roll-button" data-action="secondWind" {{#unless secondWind.canUse}}disabled{{/unless}}
+                  title="{{localize 'LASTARC.SecondWindUsesLeft'}}: {{secondWind.dailyRemaining}} / {{secondWind.maxPerDayTotal}}{{#unless secondWind.effectiveUnlimitedPerEncounter}} · {{localize 'LASTARC.SecondWindEncounterUsed'}}: {{secondWind.usedThisEncounter}}{{/unless}}">
             {{localize "LASTARC.SecondWind"}}
           </button>
-          <span class="recovery-note">
-            {{localize "LASTARC.SecondWindUsesLeft"}}: {{secondWind.dailyRemaining}} / {{secondWind.maxPerDayTotal}}
-            {{#unless secondWind.effectiveUnlimitedPerEncounter}} · {{localize "LASTARC.SecondWindEncounterUsed"}}: {{secondWind.usedThisEncounter}}{{/unless}}
-          </span>
+          <span class="recovery-counter">{{secondWind.dailyRemaining}}/{{secondWind.maxPerDayTotal}}</span>
           <a data-action="resetSecondWindDay" title="{{localize 'LASTARC.SecondWindResetDay'}}"><i class="fa-solid fa-sun"></i></a>
           <a data-action="resetSecondWindEncounter" title="{{localize 'LASTARC.SecondWindResetEncounter'}}"><i class="fa-solid fa-shield-halved"></i></a>
+          <input type="number" name="system.secondWind.maxPerDay" value="{{system.secondWind.maxPerDay}}" min="0" class="narrow-input" title="{{localize 'LASTARC.SecondWindMaxPerDay'}} — {{localize 'LASTARC.SecondWindMaxPerDayHint'}}">
+          <input type="number" name="system.secondWind.bonusHp" value="{{system.secondWind.bonusHp}}" class="narrow-input" title="{{localize 'LASTARC.SecondWindBonusHp'}}">
+          <label class="recovery-config-compact" title="{{localize 'LASTARC.SecondWindUnlimitedPerEncounter'}} — {{localize 'LASTARC.SecondWindUnlimitedHint'}}">
+            <input type="checkbox" name="system.secondWind.unlimitedPerEncounter" {{#if system.secondWind.unlimitedPerEncounter}}checked{{/if}}>
+            <i class="fa-solid fa-infinity"></i>
+          </label>
         </div>
-        <label class="recovery-config">
-          {{localize "LASTARC.SecondWindMaxPerDay"}}
-          <input type="number" name="system.secondWind.maxPerDay" value="{{system.secondWind.maxPerDay}}" min="0" class="narrow-input">
-          <span class="recovery-hint">{{localize "LASTARC.SecondWindMaxPerDayHint"}}</span>
-        </label>
-        <label class="recovery-config">
-          {{localize "LASTARC.SecondWindBonusHp"}}
-          <input type="number" name="system.secondWind.bonusHp" value="{{system.secondWind.bonusHp}}" class="narrow-input">
-        </label>
-        <label class="recovery-config checkbox">
-          <input type="checkbox" name="system.secondWind.unlimitedPerEncounter" {{#if system.secondWind.unlimitedPerEncounter}}checked{{/if}}>
-          {{localize "LASTARC.SecondWindUnlimitedPerEncounter"}}
-          <span class="recovery-hint">{{localize "LASTARC.SecondWindUnlimitedHint"}}</span>
-        </label>
         <div class="recovery-block">
-          <button type="button" class="roll-button" data-action="spendHeroPoint" {{#unless heroPoints.remaining}}disabled{{/unless}}>
+          <button type="button" class="roll-button" data-action="spendHeroPoint" {{#unless heroPoints.remaining}}disabled{{/unless}}
+                  title="{{localize 'LASTARC.HeroPointsUsesLeft'}}: {{heroPoints.remaining}} / {{heroPoints.maxPerDay}}">
             {{localize "LASTARC.HeroPoints"}}
           </button>
-          <span class="recovery-note">
-            {{localize "LASTARC.HeroPointsUsesLeft"}}: {{heroPoints.remaining}} / {{heroPoints.maxPerDay}}
-          </span>
+          <span class="recovery-counter">{{heroPoints.remaining}}/{{heroPoints.maxPerDay}}</span>
           <a data-action="resetHeroPointsDay" title="{{localize 'LASTARC.SecondWindResetDay'}}"><i class="fa-solid fa-sun"></i></a>
+          <input type="number" name="system.heroPoints.misc" value="{{system.heroPoints.misc}}" class="narrow-input misc-input" title="{{localize 'LASTARC.HeroPointsMisc'}}">
         </div>
-        <label class="recovery-config">
-          {{localize "LASTARC.HeroPointsMisc"}}
-          <input type="number" name="system.heroPoints.misc" value="{{system.heroPoints.misc}}" class="narrow-input misc-input">
-        </label>
       </div>
     </div>
   </header>
