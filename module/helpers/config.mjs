@@ -197,9 +197,8 @@ LAST_ARC.breakGauge = [
 ];
 
 // Injury & Dismemberment chart (Chapter 10, p.164): "Roll a d%, rolling
-// the % shown, or less, will impose the listed effect." Every row whose
-// chance is at or above the roll applies, so a low roll can stack more
-// than one. Applied as ActiveEffects by helpers/injuries.mjs; the
+// the % shown, or less, will impose the listed effect." Only the most
+// severe row the roll qualifies for applies (smallest chance wins). Applied as ActiveEffects by helpers/injuries.mjs; the
 // mechanical fields below are read back by getInjurySummary().
 //  - persistentSteps: persistent Break Gauge steps (the gauge can't be
 //    recovered above this many steps down while the injury remains).

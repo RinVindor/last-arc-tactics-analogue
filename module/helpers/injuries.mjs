@@ -19,8 +19,8 @@
  *     (or the GM). Clicking one clears the pending flag first, so a
  *     second click — on this client or any other — does nothing.
  *  3. Spending a Hero Point: HP 0, bottom of the Break Gauge,
- *     Unconscious + Prone, then the d% roll. Each chart row whose % is
- *     at or above the roll becomes its own ActiveEffect on the actor
+ *     Unconscious + Prone, then the d% roll. The most severe chart row
+ *     whose % is at or above the roll becomes an ActiveEffect on the actor
  *     (flagged `injury: <key>`), so it shows up on the Effects tab and
  *     "intensive care" is simply deleting that effect.
  *  4. Accepting death applies the core Defeated status and marks the
@@ -141,14 +141,19 @@ export async function preventDeathWithHeroPoint(actor) {
 }
 
 /**
- * Roll a d% on the Injury & Dismemberment chart and apply every row
- * whose % is at or above the result as its own ActiveEffect.
+ * Roll a d% on the Injury & Dismemberment chart and apply the most
+ * severe row whose % is at or above the result as an ActiveEffect.
  * @param {Actor} actor
  * @returns {Promise<{roll: Roll, results: object[]}>}
  */
 export async function rollInjuryAndDismemberment(actor) {
   const roll = await new Roll("1d100").evaluate();
-  const results = LAST_ARC.injuryTable.filter(row => roll.total <= row.chance);
+  // Only the most severe matching row applies (the one with the
+  // smallest chance the roll still meets).
+  const worst = LAST_ARC.injuryTable
+    .filter(row => roll.total <= row.chance)
+    .sort((a, b) => a.chance - b.chance)[0];
+  const results = worst ? [worst] : [];
 
   if (results.length) {
     await actor.createEmbeddedDocuments("ActiveEffect", results.map(row => ({

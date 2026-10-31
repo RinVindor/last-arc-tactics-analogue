@@ -326,9 +326,9 @@ as the foundation for everything else:
   Its owner (or the GM) picks **Spend Hero Point** (only offered while
   one is left today) or **Accept Death**. Spending one drops the
   character to 0 HP at the bottom of the Break Gauge, Unconscious and
-  Prone, then rolls a d% on the Injury & Dismemberment chart. Every row
-  whose % is at or above the roll is applied (so a very low roll can
-  stack), each as its own Active Effect on the Effects tab:
+  Prone, then rolls a d% on the Injury & Dismemberment chart. Only the
+  most severe row the roll qualifies for is applied, as an Active
+  Effect on the Effects tab:
   - **Injury**: one persistent Break Gauge step; recovery can't climb
     past it until the effect is deleted (intensive care).
   - **Severed Leg**: -5 on Agi checks and Agi skills, speed and max
