@@ -65,6 +65,19 @@ export default class LastArcEquipmentBaseData extends LastArcItemBaseData {
     // "Alchemy: DC ##(materials)" lines) — see shared-fields.mjs.
     schema.crafting = craftingSchema();
 
+    // Aetheryte Shard infusions (Chapter 17, p.362-363): how many
+    // shards of each kind have been infused into this item. Stellar and
+    // Solar are the item's skill/attack and damage bonus (+1 to +5; "does
+    // not stack with existing +1 bonuses", so the higher of this and a
+    // Material's bonus applies). Lunar counts +2 DR steps, capped at the
+    // armour category's maximum DR. Applied in LastArcItem#
+    // prepareDerivedData only while the optional rule is on.
+    schema.infusion = new SchemaField({
+      stellar: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 }),
+      solar: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 }),
+      lunar: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 })
+    });
+
     return schema;
   }
 }

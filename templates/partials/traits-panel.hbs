@@ -37,6 +37,23 @@
       <span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>
       {{/if}}
     </div>
+
+    {{! Zodiac System (Chapter 17 optional rule) — shown while the rule
+        is on, or while the actor still has a sign from before it was
+        turned off. }}
+    {{#if showStarSign}}
+    <div class="trait-slot">
+      <span class="trait-slot-label">{{localize "TYPES.Item.starSign"}}</span>
+      {{#if starSignItem}}
+      <span class="trait-chip" data-item-id="{{starSignItem.id}}" title="{{starSignItem.system.epithet}}">
+        <span class="trait-chip-name" data-action="itemEdit">{{starSignItem.name}}</span>
+        <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+      </span>
+      {{else}}
+      <span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>
+      {{/if}}
+    </div>
+    {{/if}}
   </div>
 
   <div class="trait-row">

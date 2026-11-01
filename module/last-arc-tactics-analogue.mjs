@@ -20,6 +20,8 @@ import LastArcRaceData from "./data/item-race.mjs";
 import LastArcClassData from "./data/item-class.mjs";
 import LastArcClassFeatureData from "./data/item-class-feature.mjs";
 import LastArcTalentData from "./data/item-talent.mjs";
+import LastArcLastResortData from "./data/item-last-resort.mjs";
+import LastArcStarSignData from "./data/item-star-sign.mjs";
 import LastArcSizeData from "./data/item-size.mjs";
 import LastArcEthosData from "./data/item-ethos.mjs";
 import LastArcTraitData from "./data/item-trait.mjs";
@@ -44,6 +46,7 @@ import LastArcItemSheet from "./sheets/item-sheet.mjs";
 
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
 import { registerRollOptionsSetting } from "./apps/roll-options-dialog.mjs";
+import { registerOptionalRuleSettings, optionalRuleEnabled } from "./helpers/optional-rules.mjs";
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
 import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets } from "./helpers/sheet-theme.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
@@ -165,6 +168,11 @@ Hooks.once("init", async () => {
   // some players would rather always shift-click past it.
   registerRollOptionsSetting();
 
+  // ----- Optional Rules (Chapter 17) -----
+  // Aetheryte Shards, Last Resorts and the Zodiac System, each a world
+  // setting that's off until a GM turns it on.
+  registerOptionalRuleSettings();
+
   // ----- Handlebars partials -----
   // The "which Bag is this in?" dropdown is identical across every
   // physical item section on the character sheet (Weapons, Armour,
@@ -180,7 +188,7 @@ Hooks.once("init", async () => {
     lastArcSummoningPanel: "systems/last-arc-tactics-analogue/templates/partials/summoning-panel.hbs"
   });
 
-  game.lastArc = { config: LAST_ARC, summoning: summoningApi };
+  game.lastArc = { config: LAST_ARC, summoning: summoningApi, optionalRuleEnabled };
   CONFIG.LASTARC = LAST_ARC;
 
   // ----- Document classes -----
@@ -226,6 +234,9 @@ Hooks.once("init", async () => {
   CONFIG.Item.dataModels.creatureCategory = LastArcCreatureCategoryData;
   CONFIG.Actor.dataModels.vehicle = LastArcVehicleData;
   CONFIG.Item.dataModels.artillery = LastArcArtilleryData;
+  // Chapter 17 optional rules — see helpers/optional-rules.mjs.
+  CONFIG.Item.dataModels.lastResort = LastArcLastResortData;
+  CONFIG.Item.dataModels.starSign = LastArcStarSignData;
 
   // ----- Sheets -----
   const DocumentSheetConfig = foundry.applications.apps.DocumentSheetConfig;

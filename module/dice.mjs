@@ -2,6 +2,7 @@ import { LAST_ARC } from "./helpers/config.mjs";
 import { RECURRING_FLAG, buildRecurringEffectData, applyRecurringEffect } from "./helpers/recurring-effects.mjs";
 import { hasAdditionalTrait } from "./helpers/additional-traits.mjs";
 import { getRollOptions, rollOptionNotesHtml } from "./apps/roll-options-dialog.mjs";
+import { zodiacRollMode, singleTarget } from "./helpers/zodiac.mjs";
 
 // Chapter 7: "a poison fades if it fails to beat the target's Fortitude
 // Defence 2 turns in a row" — every book poison uses this same
@@ -75,14 +76,22 @@ export async function playItemAnimation(item, target = null) {
  * @param {string} formula
  * @param {object} [data]
  * @param {Actor|null} [actor]
+ * @param {object} [options]
+ * @param {boolean} [options.zodiac]  Apply the Zodiac System's roll-twice rule
+ *   against the user's single target (helpers/zodiac.mjs) — set by the
+ *   attack, spell and performance rolls.
  * @returns {Promise<Roll>} The kept roll (whichever of the one or two
  *   evaluated rolls applies).
  */
-export async function rollD20Contested(formula, data = {}, actor = null) {
+export async function rollD20Contested(formula, data = {}, actor = null, { zodiac = false } = {}) {
   const first = await new Roll(formula, data).evaluate();
-  if (!actor?.statuses?.has("cursedMisfortune")) return first;
+  const misfortune = !!actor?.statuses?.has("cursedMisfortune");
+  const zodiacMode = zodiac ? (zodiacRollMode(actor, singleTarget())?.mode ?? null) : null;
+  if (!misfortune && !zodiacMode) return first;
 
   const second = await new Roll(formula, data).evaluate();
+  // Misfortune's "cannot reroll d20 results" outranks a Zodiac keep-higher.
+  if (!misfortune && zodiacMode === "higher") return second.total >= first.total ? second : first;
   return second.total <= first.total ? second : first;
 }
 
@@ -200,7 +209,7 @@ async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, f
     concealmentPenalty = Math.max(concealmentPenalty, -2);
   }
 
-  const roll = await rollD20Contested("1d20 + @total + @modifier", { total: skillTotal, modifier: modifier + concealmentPenalty }, actor);
+  const roll = await rollD20Contested("1d20 + @total + @modifier", { total: skillTotal, modifier: modifier + concealmentPenalty }, actor, { zodiac: true });
   const natural = roll.dice[0]?.total ?? null;
 
   const realDefence = targetActor?.system?.defences?.reflex?.total ?? null;
@@ -372,7 +381,7 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     if (system.handedness === "two") attrMod *= 2;
   }
   const damageBonus = (actor ? (actor.system.damageBonus ?? 0) : 0)
-    + (system.materialDamageBonus ?? 0)
+    + (system.totalDamageBonus ?? system.materialDamageBonus ?? 0)
     + (ammo?.system.damageBonus ?? 0);
 
   let formula = system.damage.formula;
@@ -871,7 +880,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const { roll, outcome, targetDefence, target, concealmentPenalty } = await resolveAttackRoll({
     actor,
     skillTotal: (skill?.total ?? 0) + categoryPenalty + dualWieldPenalty + mountedPenalty,
-    modifier: (weapon.system.materialAtkBonus ?? 0) + rollOptions.modifier,
+    modifier: (weapon.system.totalAtkBonus ?? weapon.system.materialAtkBonus ?? 0) + rollOptions.modifier,
     attackerName: actor.name,
     isRanged: !!weapon.system.ranged
   });
@@ -1330,7 +1339,7 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
   // Spellcraft is a real named Skill check (LAST_ARC.skills.spellcraft),
   // so it's in-scope for Curse: Misfortune's automatic reroll-keep-lower,
   // same as rollSkill.
-  const roll = await rollD20Contested("1d20 + @total", { total: spellcraftTotal }, actor);
+  const roll = await rollD20Contested("1d20 + @total", { total: spellcraftTotal }, actor, { zodiac: true });
 
   const target = Array.from(game.user.targets)[0];
   const targetActor = target?.actor;
@@ -1519,7 +1528,7 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
   if (system.method === "instrument") {
     const instrument = actor.items.find(i => i.type === "instrument" && i.system.equipped);
     if (instrument) {
-      instrumentBonus = instrument.system.performBonus ?? 0;
+      instrumentBonus = instrument.system.totalPerformBonus ?? instrument.system.performBonus ?? 0;
       instrumentName = instrument.name;
     }
   }
@@ -1536,7 +1545,7 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
     total: skill?.total ?? 0,
     instrument: instrumentBonus,
     defensive: performDefensivePenalty
-  }, actor);
+  }, actor, { zodiac: true });
 
   const target = Array.from(game.user.targets)[0];
   const targetActor = target?.actor;

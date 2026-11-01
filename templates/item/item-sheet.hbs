@@ -110,6 +110,20 @@
       <label>Qty</label>
       <input type="number" name="system.crafting.material3.quantity" value="{{system.crafting.material3.quantity}}" min="1">
     </div>
+
+    {{#if aetheryteEnabled}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>{{localize "LASTARC.ShardInfusions"}}</label>
+    </div>
+    <div class="field-row" title="{{localize 'LASTARC.ShardInfusionsHint'}}">
+      <label>{{localize "LASTARC.ShardStellar"}}</label>
+      <input type="number" class="narrow-input" name="system.infusion.stellar" value="{{system.infusion.stellar}}" min="0" max="5">
+      <label>{{localize "LASTARC.ShardSolar"}}</label>
+      <input type="number" class="narrow-input" name="system.infusion.solar" value="{{system.infusion.solar}}" min="0" max="5">
+      <label>{{localize "LASTARC.ShardLunar"}}</label>
+      <input type="number" class="narrow-input" name="system.infusion.lunar" value="{{system.infusion.lunar}}" min="0" max="5">
+    </div>
+    {{/if}}
     {{/if}}
 
     {{#if (eq item.type "weapon")}}
@@ -527,6 +541,112 @@
       <input type="number" name="system.area.size" value="{{system.area.size}}" min="0" title="No range is printed for Inhaled poisons in the book, so this defaults to a 1-square burst at the point placed — edit as needed.">
     </div>
     {{/if}}
+
+    {{#if (eq system.category "aetheryteShard")}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>{{localize "LASTARC.ShardHint"}}</label>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.ShardKind"}}</label>
+      <select name="system.shard.kind">
+        <option value="" {{#unless system.shard.kind}}selected{{/unless}}></option>
+        {{#each shardKindOptions as |k|}}
+        <option value="{{k.key}}" {{#if (eq k.key ../system.shard.kind)}}selected{{/if}}>{{k.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.ShardTier"}}</label>
+      <input type="number" class="narrow-input" name="system.shard.tier" value="{{system.shard.tier}}" min="0" max="5">
+      <label>{{localize "LASTARC.ShardInfusionDC"}}</label>
+      <input type="number" class="narrow-input" name="system.shard.infusionDC" value="{{system.shard.infusionDC}}" min="0">
+    </div>
+    {{/if}}
+
+    {{#if (eq system.category "relic")}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>{{localize "LASTARC.RelicHint"}}</label>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.LastResort"}}</label>
+      <input type="text" name="system.relic.lastResort" value="{{system.relic.lastResort}}" placeholder="e.g. Great Revelation">
+      <label>{{localize "LASTARC.TalentTree"}}</label>
+      <input type="text" name="system.relic.talentTree" value="{{system.relic.talentTree}}" placeholder="e.g. Academic">
+    </div>
+    {{/if}}
+    {{/if}}
+
+    {{#if (eq item.type "lastResort")}}
+    <div class="field-row description">
+      <label>{{localize "LASTARC.LastResortHint"}}</label>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.TalentTree"}}</label>
+      <input type="text" name="system.talentTree" value="{{system.talentTree}}" placeholder="e.g. Academic">
+      <label>{{localize "LASTARC.Relic"}}</label>
+      <input type="text" name="system.relic" value="{{system.relic}}" placeholder="e.g. Academic's Memoire">
+      <label>Action</label>
+      <select name="system.actionType">
+        {{#each actionCategoryOptions as |a|}}
+        <option value="{{a.key}}" {{#if (eq a.key ../system.actionType)}}selected{{/if}}>{{a.label}}</option>
+        {{/each}}
+        <option value="passive" {{#if (eq system.actionType "passive")}}selected{{/if}}>Passive</option>
+      </select>
+    </div>
+    <div class="field-row" title="{{localize 'LASTARC.LastResortDamageHint'}}">
+      <label>{{localize "LASTARC.LastResortDamageBase"}}</label>
+      <input type="text" name="system.damage.base" value="{{system.damage.base}}" placeholder="e.g. 4d6">
+      <label>{{localize "LASTARC.LastResortDamage10"}}</label>
+      <input type="text" name="system.damage.level10" value="{{system.damage.level10}}" placeholder="e.g. 6d6">
+      <label>{{localize "LASTARC.LastResortDamage15"}}</label>
+      <input type="text" name="system.damage.level15" value="{{system.damage.level15}}" placeholder="e.g. 8d6">
+    </div>
+    <div class="field-row">
+      <label>Damage Type</label>
+      <select name="system.damage.type">
+        <option value="" {{#unless system.damage.type}}selected{{/unless}}></option>
+        {{#each damageTypeOptions as |d|}}
+        <option value="{{d.key}}" {{#if (eq d.key ../system.damage.type)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.LastResortExplodeDice"}}</label>
+      <input type="number" class="narrow-input" name="system.damage.explodeExtraDice" value="{{system.damage.explodeExtraDice}}" min="1">
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "starSign")}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.StarSignEpithet"}}</label>
+      <input type="text" name="system.epithet" value="{{system.epithet}}" placeholder="e.g. The Artisan">
+      <label>{{localize "LASTARC.StarSignChart"}}</label>
+      <input type="number" class="narrow-input" name="system.chartNumber" value="{{system.chartNumber}}" min="0" max="12" title="{{localize 'LASTARC.StarSignChartHint'}}">
+      <label>{{localize "LASTARC.StarSignMonth"}}</label>
+      <input type="text" name="system.month" value="{{system.month}}">
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.StarSignPatron"}}</label>
+      <input type="text" name="system.patron" value="{{system.patron}}" placeholder="e.g. Sirius, primal of flame">
+    </div>
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>{{localize "LASTARC.StarSignSkills"}}</label>
+    </div>
+    <div class="proficiency-grid">
+      {{#each starSignSkills as |s|}}
+      <label class="proficiency-box">
+        <input type="checkbox" name="system.skills.{{s.key}}" {{#if s.checked}}checked{{/if}}> {{s.label}}
+      </label>
+      {{/each}}
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.StarSignLoreFocus"}}</label>
+      <input type="text" name="system.loreFocus" value="{{system.loreFocus}}" placeholder="e.g. terrestrial">
+    </div>
+    <div class="field-row" title="{{localize 'LASTARC.StarSignCompatHint'}}">
+      <label>{{localize "LASTARC.ZodiacCompatible"}}</label>
+      <input type="text" name="system.compatible" value="{{system.compatible}}" placeholder="e.g. Leo, Sagittarius">
+    </div>
+    <div class="field-row" title="{{localize 'LASTARC.StarSignCompatHint'}}">
+      <label>{{localize "LASTARC.ZodiacIncompatible"}}</label>
+      <input type="text" name="system.incompatible" value="{{system.incompatible}}" placeholder="e.g. Cancer, Capricorn, Libra">
+    </div>
     {{/if}}
 
     {{#if (eq item.type "spell")}}

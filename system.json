@@ -60,7 +60,9 @@
       "temperament": {},
       "additionalTrait": {},
       "creatureCategory": {},
-      "artillery": {}
+      "artillery": {},
+      "lastResort": {},
+      "starSign": {}
     }
   },
   "grid": {
