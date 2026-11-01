@@ -4,6 +4,7 @@ import { getCurrencyDefinitions, CURRENCY_PERSONAL_KEY } from "../helpers/curren
 import { RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
 import { tryRemoveRecurringEffect, triggerRecurringEffect } from "../dice.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
+import { getSummoningContext, summonAeon, summonElemental, commandSummon, unsummon, resetSummonDaily } from "../helpers/summoning.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -72,7 +73,13 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       addDivider: LastArcCharacterSheet.#onAddDivider,
       renameDivider: LastArcCharacterSheet.#onRenameDivider,
       deleteDivider: LastArcCharacterSheet.#onDeleteDivider,
-      toggleSheetLock: LastArcCharacterSheet.#onToggleSheetLock
+      toggleSheetLock: LastArcCharacterSheet.#onToggleSheetLock,
+      summonAeon: LastArcCharacterSheet.#onSummonAeon,
+      summonElemental: LastArcCharacterSheet.#onSummonElemental,
+      commandSummon: LastArcCharacterSheet.#onCommandSummon,
+      unsummon: LastArcCharacterSheet.#onUnsummon,
+      resetSummonDaily: LastArcCharacterSheet.#onResetSummonDaily,
+      openSummon: LastArcCharacterSheet.#onOpenSummon
     },
     // Unlike the earlier attempts in this file, this doesn't lean on any
     // assumed "ActorSheetV2 wires drag-drop for me automatically"
@@ -704,6 +711,11 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
         inactiveLabel: "LASTARC.ConditionToggleFallProne"
       }
     ];
+
+    // Summoning panel (Summon Elemental / Summon Aeon — see
+    // helpers/summoning.mjs): null, and hidden, for anyone who can't
+    // summon and has nothing summoned.
+    context.summoning = getSummoningContext(this.actor);
 
     // Break Gauge track (6 steps, 0 = Normal ... 5 = Broken)
     context.breakGaugeSteps = LAST_ARC.breakGauge.map((step, index) => ({
@@ -1351,6 +1363,31 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   static #onResetActions() {
     this.actor.resetActions();
+  }
+
+  static #onSummonAeon(event, target) {
+    summonAeon(this.actor, target.dataset.aeon || null);
+  }
+
+  static #onSummonElemental() {
+    summonElemental(this.actor);
+  }
+
+  static #onCommandSummon() {
+    commandSummon(this.actor);
+  }
+
+  static #onUnsummon() {
+    unsummon(this.actor);
+  }
+
+  static #onResetSummonDaily() {
+    resetSummonDaily(this.actor);
+  }
+
+  static #onOpenSummon() {
+    const actorId = this.actor.getFlag(game.system.id, "summon")?.actorId;
+    game.actors.get(actorId)?.sheet?.render(true);
   }
 
   /**

@@ -1,0 +1,47 @@
+{{!-- Summoning (Summon Elemental p.43 / Summon Aeon p.210) — see helpers/summoning.mjs. --}}
+{{#if summoning}}
+<div class="summoning-panel">
+  <div class="summoning-header">
+    <strong>{{localize "LASTARC.Summoning"}}</strong>
+    {{#if summoning.canSummonAeon}}
+    <span class="summoning-meta">
+      {{localize "LASTARC.SummonerLevelShort"}} {{summoning.classLevel}} ·
+      {{summoning.aeonMpCost}} MP ·
+      {{summoning.durationTurns}} {{localize "LASTARC.SummonTurns"}} ·
+      {{localize "LASTARC.AstralConduit"}} {{summoning.conduitRemaining}}/{{summoning.conduitMax}}
+      {{#if summoning.hasAstralFlow}} · {{localize "LASTARC.AstralFlow"}}: {{#if summoning.astralFlowUsed}}{{localize "LASTARC.ActionUsed"}}{{else}}{{localize "LASTARC.ActionAvailable"}}{{/if}}{{/if}}
+    </span>
+    {{/if}}
+  </div>
+
+  {{#if summoning.active}}
+  <div class="summoning-active">
+    <a data-action="openSummon" title="{{localize 'LASTARC.SummonOpenSheet'}}"><i class="fa-solid fa-dragon"></i> {{summoning.active.name}}</a>
+    {{#if summoning.active.hasDuration}}
+      <span class="summoning-meta">{{#if summoning.active.final}}{{localize "LASTARC.SummonFinalTurn"}}{{else}}{{summoning.active.turnsRemaining}} {{localize "LASTARC.SummonMoreTurns"}}{{/if}}</span>
+    {{/if}}
+    <button type="button" class="roll-button" data-action="commandSummon" title="{{localize 'LASTARC.SummonCommandTooltip'}}">
+      {{localize "LASTARC.SummonCommand"}} ({{summoning.commandCostLabel}})
+    </button>
+    <button type="button" class="roll-button" data-action="unsummon">{{localize "LASTARC.Unsummon"}}</button>
+  </div>
+  {{else}}
+  <div class="summoning-buttons">
+    {{#if summoning.canSummonAeon}}
+      {{#each summoning.aeons as |a|}}
+      <button type="button" class="roll-button {{#if a.usedToday}}used-today{{/if}}" data-action="summonAeon" data-aeon="{{a.key}}"
+              title="{{#if a.usedToday}}{{localize 'LASTARC.SummonUsesConduit'}}{{else}}{{localize 'LASTARC.SummonAeon'}}{{/if}}">
+        {{a.name}}
+      </button>
+      {{else}}
+      <span class="summoning-meta">{{localize "LASTARC.SummonNoIdolsHint"}}</span>
+      {{/each}}
+    {{/if}}
+    {{#if summoning.canSummonElemental}}
+    <button type="button" class="roll-button" data-action="summonElemental">{{localize "LASTARC.SummonElemental"}}</button>
+    {{/if}}
+  </div>
+  {{/if}}
+  <a class="summoning-reset" data-action="resetSummonDaily" title="{{localize 'LASTARC.SummonResetDailyTooltip'}}"><i class="fa-solid fa-rotate-left"></i> {{localize "LASTARC.SummonResetDaily"}}</a>
+</div>
+{{/if}}

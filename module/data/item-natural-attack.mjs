@@ -34,6 +34,17 @@ export default class LastArcNaturalAttackData extends foundry.abstract.TypeDataM
       count: new NumberField({ required: true, integer: true, initial: 1, min: 1 }),
       misc: new NumberField({ required: true, integer: true, initial: 0 }),
 
+      // Optional overrides for a creature whose statblock prints its own
+      // attack numbers rather than following the by-size table — e.g. the
+      // Aeons (Chapter 13), whose "Attack +22, 2d12+12 (B)" don't come
+      // from Unarmed + a Slam's size die. attackMisc is added to the
+      // Unarmed skill on the attack roll; damageFormula (when set)
+      // replaces the size-table die; damageType (when set) replaces the
+      // attack type's default damage type. All default to "no change".
+      attackMisc: new NumberField({ required: true, integer: true, initial: 0 }),
+      damageFormula: new StringField({ required: true, blank: true, initial: "" }),
+      damageType: new StringField({ required: true, blank: true, initial: "", choices: ["", ...Object.keys(LAST_ARC.damageTypes)] }),
+
       // JB2A animation (see shared-fields.mjs) — plays automatically
       // when this attack resolves (dice.mjs#rollNaturalAttack).
       animation: animationSchema()

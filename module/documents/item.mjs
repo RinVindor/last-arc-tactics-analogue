@@ -10,6 +10,7 @@ import {
   rollArtilleryAttack
 } from "../dice.mjs";
 import { placeAreaTemplate } from "../helpers/area-template.mjs";
+import { useAeonUltimate } from "../helpers/summoning.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 
 // Physical equipment types that track Object Statistics (Chapter 10:
@@ -422,6 +423,9 @@ export default class LastArcItem extends Item {
   async useAction() {
     if (this.type !== "action") return;
     if (!this.actor) return;
+    // An Aeon's Ultimate (Chapter 13) resolves its own area attack and
+    // unsummons the Aeon — see helpers/summoning.mjs.
+    if (this.getFlag(game.system.id, "aeonUltimate")) return useAeonUltimate(this);
     return useCombatAction(this);
   }
 

@@ -1609,6 +1609,43 @@
   border-color: var(--la-accent);
 }
 
+/* Summoning panel (helpers/summoning.mjs) */
+.summoning-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--la-panel);
+  border: 1px solid var(--la-border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.summoning-header,
+.summoning-active,
+.summoning-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.summoning-meta {
+  font-size: 0.8rem;
+  color: var(--la-text-muted);
+}
+
+.summoning-buttons .used-today {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.summoning-reset {
+  align-self: flex-end;
+  font-size: 0.75rem;
+  color: var(--la-text-muted);
+}
+
 .action-economy-panel {
   display: flex;
   flex-wrap: wrap;
