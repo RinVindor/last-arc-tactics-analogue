@@ -469,6 +469,17 @@ as the foundation for everything else:
   and lets you change the damage (falling distance). Secondary effects
   are listed on the chat card for the GM to apply.
 
+- **NPC Codex and the rest of the Bestiary** (Chapters 15-16). Two
+  macros add the 34 NPC Codex characters and the 33 v.04 creatures the
+  original bestiary macro didn't have. Both call
+  `game.lastArc.createStatBlockActors`, which matches each actor's race,
+  affliction, technicks, talents, class features, gear, spells and
+  performances by name against the world's Items (skipping, never
+  inventing, anything missing), then calibrates HP, MP, Defences, Break
+  Threshold, DR, skills, weapon damage and natural attacks to the
+  printed stat block. Creature abilities are reference Action items in
+  rules shorthand; descriptions and flavour text aren't included.
+
 ### Not yet built (candidates for the next pass)
 
 - "Can't fight, cast, or perform defensively while Grabbed" isn't
@@ -542,6 +553,8 @@ macros/create-aetheryte-shards.js  Paste into a Foundry Macro to bulk-create the
 macros/create-last-resorts.js  Paste into a Foundry Macro to bulk-create the 52 Chapter 17 Last Resorts and the 52 Relics that teach them, filed into a Last Resorts folder
 macros/create-zodiac.js  Paste into a Foundry Macro to bulk-create the 13 Chapter 17 Star Signs (the 1d12 chart plus Ophiuchus), filed into a Zodiac folder
 macros/create-afflictions.js  Paste into a Foundry Macro to bulk-create the 3 Chapter 15 Afflictions, their 12 talents, and the Dark Reliquary, filed into an Afflictions folder
+macros/create-npc-codex.js  Paste into a Foundry Macro to create the 34 Chapter 15 NPC Codex characters as NPC actors, calibrated to their printed stat blocks, in an NPC Codex folder (run the other content macros first)
+macros/create-bestiary-v04.js  Paste into a Foundry Macro to create the 33 v.04 Bestiary creatures missing from create-bestiary-actors.js, calibrated to their printed stat blocks, in the Bestiary folders
 macros/create-traps-hazards.js  Paste into a Foundry Macro to bulk-create the 15 Chapter 14 example traps and the natural hazards (heat, cold, fire, smoke, storms, falling), filed into a Traps and Hazards folder
 ```
 

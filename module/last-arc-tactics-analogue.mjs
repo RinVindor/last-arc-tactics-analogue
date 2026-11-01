@@ -48,6 +48,8 @@ import LastArcItemSheet from "./sheets/item-sheet.mjs";
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
 import { registerRollOptionsSetting } from "./apps/roll-options-dialog.mjs";
 import { registerOptionalRuleSettings, optionalRuleEnabled } from "./helpers/optional-rules.mjs";
+import { calibrateToPrinted } from "./helpers/calibrate.mjs";
+import { createStatBlockActors, postStatBlockReport } from "./helpers/statblocks.mjs";
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
 import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets } from "./helpers/sheet-theme.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
@@ -189,7 +191,7 @@ Hooks.once("init", async () => {
     lastArcSummoningPanel: "systems/last-arc-tactics-analogue/templates/partials/summoning-panel.hbs"
   });
 
-  game.lastArc = { config: LAST_ARC, summoning: summoningApi, optionalRuleEnabled };
+  game.lastArc = { config: LAST_ARC, summoning: summoningApi, optionalRuleEnabled, calibrateToPrinted, createStatBlockActors, postStatBlockReport };
   CONFIG.LASTARC = LAST_ARC;
 
   // ----- Document classes -----
