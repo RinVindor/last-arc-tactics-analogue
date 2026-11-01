@@ -404,6 +404,13 @@ export async function resetSummonDaily(actor) {
   await actor.unsetFlag(SYS(), "summonDaily");
 }
 
+// CONFIG.statusEffects is an array in v13 but an id-keyed object in v14.
+function statusLabel(id) {
+  const effects = CONFIG.statusEffects;
+  const entry = Array.isArray(effects) ? effects.find(e => e.id === id) : effects?.[id];
+  return t(entry?.name ?? id);
+}
+
 /* -------------------------------------------- */
 /*  Aeon Ultimate                                */
 /* -------------------------------------------- */
@@ -519,7 +526,7 @@ export async function useAeonUltimate(item) {
       try {
         for (const id of statuses) {
           const res = await target.toggleStatusEffect(id, { active: true });
-          if (res !== undefined) applied.push(t(CONFIG.statusEffects.find(e => e.id === id)?.name ?? id));
+          if (res !== undefined) applied.push(statusLabel(id));
         }
         if (poison) {
           const eff = await applyRecurringEffect(target, buildRecurringEffectData({
