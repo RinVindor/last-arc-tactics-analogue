@@ -67,7 +67,7 @@ const ENTRIES = [
   ["Mantrap", "trap", 3, 10, "reflex", "2d4", "unaspected", true, 1, 15,
     "Moves -1 persistent step on the Break Gauge (nothing on miss), and moves at half speed until that condition is removed.", ""],
   ["Net Trap", "trap", 2, 10, "reflex", "", "", false, 1, 15,
-    "Pinned (nothing on miss).", "Free yourself with a DC 25 Athletics check or a DC 10 Str check. (p.244 prints this escape rule on its own at the top of a column; it's placed here as the Net's.)"],
+    "Pinned (nothing on miss).", "Free yourself with a DC 25 Athletics check or a DC 10 Str check."],
 
   // ----- Natural Hazards (p.244-245) -----
   ["Extreme Heat", "hazard", 0, 5, "fortitude", "2d6", "fire", false, 1, null,
