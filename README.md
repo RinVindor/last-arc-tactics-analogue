@@ -1,7 +1,7 @@
 # Last Arc: Tactics Analogue (Unofficial Foundry VTT System)
 
 An **unofficial**, fan-made Foundry Virtual Tabletop system for *Last Arc: Tactics
-Analogue* by Old World Studios. Built for Foundry **v13–v14**.
+Analogue* by Old World Studios. Built for Foundry **v14**.
 
 This is not affiliated with, endorsed by, or sponsored by Old World Studios Inc.
 or Succubus Publishing. All game content, terminology, and rules belong to their
@@ -109,13 +109,10 @@ as the foundation for everything else:
   more than one square take +1 die of damage"). Spells aren't attacks,
   so casting doesn't get the natural-20/1 auto-success/fail treatment
   weapon attacks do, matching the book's "Spells are not attacks" rule.
-  `macros/create-spell-compendium.js` bulk-creates the **full 74-spell
-  catalog** from Chapter 8 (Black 13, Blue 13, Green 14, Red 16, White
-  18) as world Items — see the comment at the top of that file for how
-  to get them into an actual Compendium (this sandbox has no network
-  access to run Foundry's own compendium-compiler CLI, so the macro
-  gets you to the same place through Foundry's supported drag-into-
-  compendium workflow instead). Most spells map cleanly onto the tier/
+  `macros/create-magic-macro.js` bulk-creates the **full 76-spell
+  catalog** from Chapter 8 as world Items, filed by school; the
+  system's **Spells & Performances** compendium ships the same spells
+  once the packs are built (see Compendium packs below). Most spells map cleanly onto the tier/
   vs.-Defence model; a handful of the book's more complex ones (dual
   Ref-then-Fort checks, area effects that scale by radius) have their
   secondary condition folded into the tier's own label text rather than
@@ -529,6 +526,24 @@ as the foundation for everything else:
 2. Restart Foundry (or refresh the Setup screen).
 3. Create a new World and select **Last Arc: Tactics Analogue** as its system.
 
+## Compendium packs
+
+The system declares 11 compendium packs, grouped in the Compendium
+sidebar under **Last Arc: Rules** (Races & Sizes; Classes, Features &
+Talents; Technicks & Actions; Spells & Performances; Equipment; Optional
+Rules) and **Last Arc: Gamemaster** (Bestiary; NPC Codex; Vehicles;
+Afflictions, Traps & Hazards; Bestiary Building Blocks). Once built, a
+GM drags content straight in, with no macros to run.
+
+The packs are filled from the content macros with
+`macros/build-compendiums.js`: in a scratch world, run the content
+macros (the order is in that file's header), then run it. It empties
+each pack and copies the matching world folders in, keeping folder
+structure and IDs. With the system folder linked to this repository,
+the packs land in `packs/`; close Foundry, then commit them. The
+individual macros still work on their own for adding content straight
+to a world.
+
 ## Project layout
 
 ```
@@ -543,7 +558,6 @@ templates/                      Handlebars templates
 lang/en.json                    Localization strings
 css/last-arc.css                Sheet styling
 macros/create-starter-actions.js  Paste into a Foundry Macro to bulk-create starter Action items
-macros/create-spell-compendium.js  Paste into a Foundry Macro to bulk-create the full 74-spell catalog
 macros/create-bestiary-items.js  Paste into a Foundry Macro to bulk-create the Chapter 16 Bestiary item library (Temperaments, Creature Categories, Additional Traits, Natural Attacks, Natural Armour), nested under a Bestiary folder
 macros/create-summoner.js  Paste into a Foundry Macro to create the Summoner Advanced Class, the Evoker talent tree, and the 8 Aeon Idols
 macros/create-advanced-classes.js  Paste into a Foundry Macro to create the other 17 Rules Cyclopedia Advanced Classes (Chapter 12) with their class features and talent trees
@@ -553,6 +567,7 @@ macros/create-aetheryte-shards.js  Paste into a Foundry Macro to bulk-create the
 macros/create-last-resorts.js  Paste into a Foundry Macro to bulk-create the 52 Chapter 17 Last Resorts and the 52 Relics that teach them, filed into a Last Resorts folder
 macros/create-zodiac.js  Paste into a Foundry Macro to bulk-create the 13 Chapter 17 Star Signs (the 1d12 chart plus Ophiuchus), filed into a Zodiac folder
 macros/create-afflictions.js  Paste into a Foundry Macro to bulk-create the 3 Chapter 15 Afflictions, their 12 talents, and the Dark Reliquary, filed into an Afflictions folder
+macros/build-compendiums.js  Maintainer tool: copies the content the other macros create in a world into this system's compendium packs, keeping folders and IDs
 macros/create-npc-codex.js  Paste into a Foundry Macro to create the 34 Chapter 15 NPC Codex characters as NPC actors, calibrated to their printed stat blocks, in an NPC Codex folder (run the other content macros first)
 macros/create-bestiary-v04.js  Paste into a Foundry Macro to create the 33 v.04 Bestiary creatures missing from create-bestiary-actors.js, calibrated to their printed stat blocks, in the Bestiary folders
 macros/create-traps-hazards.js  Paste into a Foundry Macro to bulk-create the 15 Chapter 14 example traps and the natural hazards (heat, cold, fire, smoke, storms, falling), filed into a Traps and Hazards folder
