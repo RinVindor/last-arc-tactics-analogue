@@ -510,11 +510,12 @@ export async function rollNaturalAttack(naturalAttackItem) {
 
   const damageTable = LAST_ARC.naturalAttackDamage[attackType];
   const size = actor.system.details.size;
-  const skill = actor.system.weaponSkills.unarmed;
+  // attackMisc: a statblock's own printed attack bonus above Unarmed (Aeons).
+  const skill = { total: (actor.system.weaponSkills.unarmed?.total ?? 0) + (attackConfig.attackMisc ?? 0) };
 
   const { roll, outcome, targetDefence, target, concealmentPenalty } = await resolveAttackRoll({
     actor,
-    skillTotal: (skill?.total ?? 0) + (attackConfig.attackMisc ?? 0),
+    skillTotal: skill?.total ?? 0,
     attackerName: actor.name,
     isRanged: false
   });
