@@ -445,7 +445,6 @@ as the foundation for everything else:
   each affected creature by hand. Scoped for a future pass: auto-target
   every token inside a placed template, with the template placed after
   a successful Spellcraft check.
-- Talent trees / Advanced Classes (Chapter 12).
 - Performances (Bard, Chapter 9) and Technicks beyond a basic item type.
 - Compendium packs for equipment, technicks, and a bestiary (spells now
   have their own — see above — but these others don't yet).
@@ -488,6 +487,7 @@ macros/create-starter-actions.js  Paste into a Foundry Macro to bulk-create star
 macros/create-spell-compendium.js  Paste into a Foundry Macro to bulk-create the full 74-spell catalog
 macros/create-bestiary-items.js  Paste into a Foundry Macro to bulk-create the Chapter 16 Bestiary item library (Temperaments, Creature Categories, Additional Traits, Natural Attacks, Natural Armour), nested under a Bestiary folder
 macros/create-summoner.js  Paste into a Foundry Macro to create the Summoner Advanced Class, the Evoker talent tree, and the 8 Aeon Idols
+macros/create-advanced-classes.js  Paste into a Foundry Macro to create the other 17 Rules Cyclopedia Advanced Classes (Chapter 12) with their class features and talent trees
 macros/create-size-items.js  Paste into a Foundry Macro to bulk-create the 9 Chapter 10 Size items (Fine through Colossal), filed into a Sizes folder
 ```
 
