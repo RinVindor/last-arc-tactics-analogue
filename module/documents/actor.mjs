@@ -206,23 +206,21 @@ export default class LastArcActor extends Actor {
     else if (hasTechnick("Dual Wield I")) dualWieldPenalty = -5;
     system.dualWieldPenalty = dualWieldPenalty;
 
-    // Casting/Performing in a threatened area (Chapter 8, p.140) — see
-    // actor-character.mjs's threateningEnemies/actingDefensively for why
-    // the enemy count and the defensively-or-not choice stay manual.
-    // Disruptive doubles both base penalties; Combat Casting caps
-    // casting's total at one instance rather than one per creature (the
-    // book states this as a flat -5, which is Disruptive's own -10 case
-    // undercutting it — RAW as written, Combat Casting's cap always
-    // wins over stacking regardless of Disruptive).
-    const technickHasDisruptive = hasTechnick("Disruptive");
-    const technickHasCombatCasting = hasTechnick("Combat Casting");
+    // Casting/Performing in a threatened area (Chapter 8, p.140) — the
+    // sheet's tooltip preview for the manual threateningEnemies count.
+    // The real roll-time penalty is worked out by the Roll Options dialog
+    // (apps/roll-options-dialog.mjs + helpers/threat.mjs), which counts
+    // threatening tokens on the canvas. Disruptive belongs to the
+    // THREATENING creature ("increase the penalty to casting or
+    // performing within your threatened area"), so it's applied per
+    // threatener there, not from the caster's own technicks here.
+    // Combat Casting caps casting at a single -5.
     const threatCount = system.threateningEnemies ?? 0;
-    const castingPenaltyPerCreature = technickHasDisruptive ? -10 : -5;
-    const performPenaltyPerCreature = technickHasDisruptive ? -5 : -2;
     system.castingDefensivePenalty = threatCount <= 0
       ? 0
-      : (technickHasCombatCasting ? castingPenaltyPerCreature : castingPenaltyPerCreature * threatCount);
-    system.performDefensivePenalty = threatCount <= 0 ? 0 : performPenaltyPerCreature * threatCount;
+      : (hasTechnick("Combat Casting") ? -5 : -5 * threatCount);
+    // Dance/Oratory rate; Perform Instrument is -5 per creature.
+    system.performDefensivePenalty = threatCount <= 0 ? 0 : -2 * threatCount;
 
     // Ranged attack into melee (Chapter 10) — removed by Precise Shot.
     system.rangedIntoMeleePenalty = hasTechnick("Precise Shot") ? 0 : -5;

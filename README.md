@@ -319,6 +319,39 @@ as the foundation for everything else:
   through, it's almost always a permissions issue (you need edit access
   to both characters) rather than a bug — you'll get a notification
   either way.
+- **Roll Options dialog** (Rules Cyclopedia: Spells in Melee p.140,
+  Performing in Melee p.156, Threatened Area p.162, Reach and Shooting
+  into Melee p.171, Grabbed under the Grab action p.161). Weapon attacks,
+  natural attacks, spell casts, and performances now open a small
+  dialog before rolling, with:
+  - a **situational modifier** for anything the GM calls for (cover,
+    flanking, a spell's effect), shown on the chat card;
+  - **Cast / Perform defensively**, with the number of **threatening
+    creatures counted from the scene**: every active enemy (Friendly vs
+    Hostile disposition; Neutral and hidden tokens never count) that is
+    wielding an equipped melee weapon, has a natural attack, or has
+    Brawler I, and whose reach covers your token. Reach is 1, or the
+    "reach N" written on an equipped melee weapon, or the creature's own
+    footprint for larger creatures (a 2x2 creature has reach 2). The
+    count is editable. The penalty is -5 per threatener for Spellcraft,
+    and -5 (Instrument) or -2 (Dance/Oratory) for Perform. A threatener
+    with **Disruptive** raises its own share to -10 (or -5), and the
+    caster's **Combat Casting** turns the total into a single penalty
+    (the worst one any one threatener imposes). The option is pre-checked
+    whenever something threatens you; leaving it unchecked posts a
+    "provokes a counterattack" reminder naming the threateners instead.
+    **Grabbed** creatures can't pick it (Chapter 10).
+  - **Shooting into melee** (ranged weapons only), pre-checked when one
+    of your allies is standing next to your target. Precise Shot still
+    removes the penalty.
+
+  The dialog opens before any action or Mana is spent, so cancelling
+  costs nothing. **Shift-click** a roll button to skip it and roll with
+  the defaults it would have shown, or turn it off per player under
+  Configure Settings > "Roll Options Dialog". With no token on the
+  scene, the sheet's manual "Enemies Threatening Me" count and the
+  Casting/Performing Defensively and Ranged Into Melee toggles are used
+  as the defaults instead.
 
 - **Death, the Hero Point save, and Injury & Dismemberment** (Chapter
   10, p.164/170). When a hit beats a character's Break Threshold while
@@ -355,10 +388,10 @@ as the foundation for everything else:
 - There's no "object" entity in Foundry to attack automatically — Attack
   an Object still needs its Ref Defence entered manually (reference table
   in the action's description), same as Break an Object's DC.
-- "Cast defensively" (a -5 penalty per threatening creature, to avoid
-  provoking a counterattack) isn't automated — there's no roll-time
-  options dialog anywhere in this system yet, so this is a manual
-  adjustment for now.
+- The counterattack a non-defensive cast or performance provokes is a
+  chat reminder only; the threateners still roll it by hand. Artillery
+  attacks keep their own dialog and don't get the situational modifier
+  field yet.
 - Area-of-effect targeting (cones/circles/lines) isn't built — spells
   marked "area effect" or "cone" above still need you to target/apply
   each affected creature by hand. Scoped for a future pass: auto-target

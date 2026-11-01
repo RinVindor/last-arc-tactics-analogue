@@ -1114,7 +1114,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // dropdown (bows), if it has one — nothing persists this selection,
     // it's just read fresh at the moment of firing.
     const ammoUuid = li?.querySelector(".ammo-select")?.value || null;
-    this.actor.items.get(itemId)?.rollAttack(ammoUuid);
+    // Shift-click skips the Roll Options dialog.
+    this.actor.items.get(itemId)?.rollAttack(ammoUuid, { skipDialog: event.shiftKey });
   }
 
   static #onItemRollDamage(event, target) {
@@ -1200,12 +1201,12 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   static #onItemRollCast(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
-    this.actor.items.get(itemId)?.rollCast();
+    this.actor.items.get(itemId)?.rollCast({ skipDialog: event.shiftKey });
   }
 
   static #onItemRollPerform(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
-    this.actor.items.get(itemId)?.rollPerform();
+    this.actor.items.get(itemId)?.rollPerform({ skipDialog: event.shiftKey });
   }
 
   static #onItemPlaceTemplate(event, target) {

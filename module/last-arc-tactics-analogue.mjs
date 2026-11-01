@@ -43,6 +43,7 @@ import LastArcVehicleSheet from "./sheets/vehicle-sheet.mjs";
 import LastArcItemSheet from "./sheets/item-sheet.mjs";
 
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
+import { registerRollOptionsSetting } from "./apps/roll-options-dialog.mjs";
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
 import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets } from "./helpers/sheet-theme.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
@@ -157,6 +158,11 @@ Hooks.once("init", async () => {
     default: "default",
     onChange: refreshSheetThemeForOpenSheets
   });
+
+  // ----- Roll Options dialog (situational modifier, cast/perform
+  // defensively, shooting into melee) — a per-player preference, since
+  // some players would rather always shift-click past it.
+  registerRollOptionsSetting();
 
   // ----- Handlebars partials -----
   // The "which Bag is this in?" dropdown is identical across every

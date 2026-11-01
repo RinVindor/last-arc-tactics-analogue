@@ -258,26 +258,18 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
     // LastArcActor#rollWeaponAttack while this is on.
     schema.dualWielding = new BooleanField({ required: true, initial: false });
 
-    // Casting/Performing in a threatened area (Chapter 8, p.140): "-5
-    // penalty to your Spellcraft check for each creature threatening
-    // you" while casting defensively (Perform uses the same shape at a
-    // lower base — see LAST_ARC in config.mjs... actually these two
-    // base values live directly in LastArcActor#_prepareCharacterData
-    // since they're a fixed rule, not configurable per-world). Manual,
-    // same reasoning as dualWielding — this system has no grid/threat
-    // detection: set threateningEnemies to how many currently threaten
-    // you, and flip actingDefensively on while you're casting/
-    // performing defensively rather than risking the counterattack.
-    // Disruptive (doubles the per-creature penalty) and Combat Casting
-    // (caps casting's total at a single instance instead of stacking
-    // per creature) are both applied automatically on top.
+    // Casting/Performing in a threatened area (Chapter 8, p.140): the
+    // Roll Options dialog (apps/roll-options-dialog.mjs) counts
+    // threatening tokens on the canvas and asks whether to act
+    // defensively. These two fields are its fallback defaults: the count
+    // is used when the actor has no token on the scene, and
+    // actingDefensively pre-checks the defensive option every time.
     schema.threateningEnemies = new NumberField({ required: true, integer: true, initial: 0, min: 0 });
     schema.actingDefensively = new BooleanField({ required: true, initial: false });
 
-    // Ranged attack into an enemy's melee threatened area (Chapter 10):
-    // a flat -5 unless Precise Shot is owned. Manual for the same
-    // no-grid-detection reason as above; applied only to ranged weapon
-    // attacks while this is on (LastArcActor#rollWeaponAttack).
+    // Shooting into melee (Chapter 10): pre-checks the option in the Roll
+    // Options dialog, which also pre-checks it on its own when an ally
+    // stands next to the target. Precise Shot makes the penalty 0.
     schema.rangedIntoMelee = new BooleanField({ required: true, initial: false });
 
     // Mounted state (Chapter 6's Mounted Archery): manual, since this

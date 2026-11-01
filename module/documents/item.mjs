@@ -239,13 +239,15 @@ export default class LastArcItem extends Item {
    * on a hit (see module/dice.mjs for the full resolution logic).
    * @param {string|null} [ammoUuid]  UUID of the Ammunition selected for
    *   this shot (bows only — capacity weapons use their loaded ammo).
+   * @param {object} [options]
+   * @param {boolean} [options.skipDialog]  Skip the Roll Options dialog (shift-click).
    */
-  async rollAttack(ammoUuid = null) {
-    if (this.type === "naturalAttack") return rollNaturalAttack(this);
+  async rollAttack(ammoUuid = null, { skipDialog = false } = {}) {
+    if (this.type === "naturalAttack") return rollNaturalAttack(this, { skipDialog });
     if (this.type === "artillery") return rollArtilleryAttack(this);
     if (this.type !== "weapon") return;
     if (!this.actor) return;
-    return rollWeaponAttack(this, { ammoUuid });
+    return rollWeaponAttack(this, { ammoUuid, skipDialog });
   }
 
   /**
@@ -263,10 +265,10 @@ export default class LastArcItem extends Item {
    * Cast this spell: spends its Mana Point cost, rolls a Spellcraft
    * check, and rolls damage if the spell has a damage formula set.
    */
-  async rollCast() {
+  async rollCast({ skipDialog = false } = {}) {
     if (this.type !== "spell") return;
     if (!this.actor) return;
-    return rollSpellCast(this);
+    return rollSpellCast(this, { skipDialog });
   }
 
   /**
@@ -274,10 +276,10 @@ export default class LastArcItem extends Item {
    * Perform check, and rolls/applies its damage or MP-drain tier if the
    * performance has one.
    */
-  async rollPerform() {
+  async rollPerform({ skipDialog = false } = {}) {
     if (this.type !== "performance") return;
     if (!this.actor) return;
-    return rollPerformanceUse(this);
+    return rollPerformanceUse(this, { skipDialog });
   }
 
   /**
