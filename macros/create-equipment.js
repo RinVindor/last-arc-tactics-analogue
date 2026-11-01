@@ -162,6 +162,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -231,6 +232,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -300,6 +302,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -369,6 +372,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -438,6 +442,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -507,6 +512,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -576,6 +582,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -645,6 +652,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -714,6 +722,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -783,6 +792,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -852,6 +862,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -921,6 +932,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -990,6 +1002,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1059,6 +1072,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -1128,6 +1142,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1197,6 +1212,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1266,6 +1282,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -1335,6 +1352,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1404,6 +1422,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1473,6 +1492,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1542,6 +1562,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -1611,6 +1632,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1680,6 +1702,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1749,6 +1772,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -1818,6 +1842,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1887,6 +1912,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1956,6 +1982,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2025,6 +2052,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -2094,6 +2122,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -2163,6 +2192,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2232,6 +2262,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2301,6 +2332,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2370,6 +2402,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2439,6 +2472,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2508,6 +2542,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -2577,6 +2612,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2646,6 +2682,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2715,6 +2752,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2784,6 +2822,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2853,6 +2892,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2922,6 +2962,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2991,6 +3032,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3060,6 +3102,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3129,6 +3172,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3198,6 +3242,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3267,6 +3312,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3336,6 +3382,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3405,6 +3452,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3474,6 +3522,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3543,6 +3592,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3612,6 +3662,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3681,6 +3732,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3750,6 +3802,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -3819,6 +3872,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -3888,6 +3942,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -3957,6 +4012,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -4026,6 +4082,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4095,6 +4152,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4164,6 +4222,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -4233,6 +4292,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4302,6 +4362,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4371,6 +4432,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4440,6 +4502,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4509,6 +4572,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -4578,6 +4642,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4647,6 +4712,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4716,6 +4782,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -4785,6 +4852,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4854,6 +4922,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4923,6 +4992,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4992,6 +5062,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5061,6 +5132,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5130,6 +5202,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5199,6 +5272,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5268,6 +5342,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -5337,6 +5412,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5406,6 +5482,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5475,6 +5552,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5544,6 +5622,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5613,6 +5692,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -5682,6 +5762,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5751,6 +5832,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5820,6 +5902,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5889,6 +5972,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5958,6 +6042,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -6027,6 +6112,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -6096,6 +6182,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6165,6 +6252,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6234,6 +6322,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6303,6 +6392,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6372,6 +6462,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -6441,6 +6532,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6510,6 +6602,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6579,6 +6672,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6648,6 +6742,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6717,6 +6812,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6786,6 +6882,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6855,6 +6952,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6924,6 +7022,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -6993,6 +7092,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7062,6 +7162,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7131,6 +7232,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7200,6 +7302,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7269,6 +7372,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7338,6 +7442,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -7407,6 +7512,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -7476,6 +7582,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -7545,6 +7652,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -7614,6 +7722,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7683,6 +7792,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7752,6 +7862,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -7821,6 +7932,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7890,6 +8002,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -7959,6 +8072,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8028,6 +8142,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8097,6 +8212,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8166,6 +8282,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8235,6 +8352,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8304,6 +8422,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8373,6 +8492,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8442,6 +8562,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8511,6 +8632,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8580,6 +8702,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8649,6 +8772,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8718,6 +8842,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8787,6 +8912,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8856,6 +8982,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -8925,6 +9052,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -8994,6 +9122,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9063,6 +9192,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9132,6 +9262,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9201,6 +9332,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9270,6 +9402,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9339,6 +9472,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9408,6 +9542,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9477,6 +9612,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9546,6 +9682,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9615,6 +9752,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9684,6 +9822,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9753,6 +9892,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9822,6 +9962,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9891,6 +10032,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9960,6 +10102,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10029,6 +10172,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10098,6 +10242,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10167,6 +10312,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 1,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10236,6 +10382,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 1,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10305,6 +10452,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 2,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10374,6 +10522,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 2,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10443,6 +10592,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10512,6 +10662,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10581,6 +10732,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10650,6 +10802,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 4,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10719,6 +10872,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 4,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10788,6 +10942,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10857,6 +11012,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -11597,6 +11753,7 @@
         "availability": "common",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 0,
           "dc": 15,
           "material1": {
             "name": "",
@@ -11646,6 +11803,7 @@
         "availability": "common",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 0,
           "dc": 15,
           "material1": {
             "name": "",
@@ -11695,6 +11853,7 @@
         "availability": "uncommon",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 0,
           "dc": 20,
           "material1": {
             "name": "",
@@ -11744,6 +11903,7 @@
         "availability": "common",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 1,
           "dc": 20,
           "material1": {
             "name": "Beast Horn",
@@ -11793,6 +11953,7 @@
         "availability": "rare",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 1,
           "dc": 20,
           "material1": {
             "name": "Orichalcum",
@@ -11842,6 +12003,7 @@
         "availability": "uncommon",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 1,
           "dc": 25,
           "material1": {
             "name": "",
@@ -11891,6 +12053,7 @@
         "availability": "uncommon",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 2,
           "dc": 25,
           "material1": {
             "name": "Mythril",
@@ -11940,6 +12103,7 @@
         "availability": "common",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 2,
           "dc": 25,
           "material1": {
             "name": "",
@@ -11989,6 +12153,7 @@
         "availability": "uncommon",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 2,
           "dc": 25,
           "material1": {
             "name": "Adamantite",
@@ -12038,6 +12203,7 @@
         "availability": "epic",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 2,
           "dc": 30,
           "material1": {
             "name": "Cursed Bone",
@@ -12087,6 +12253,7 @@
         "availability": "rare",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 3,
           "dc": 30,
           "material1": {
             "name": "Ice Crystal",
@@ -12136,6 +12303,7 @@
         "availability": "rare",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 3,
           "dc": 30,
           "material1": {
             "name": "Storm Crystal",
@@ -12185,6 +12353,7 @@
         "availability": "rare",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 3,
           "dc": 30,
           "material1": {
             "name": "Fire Crystal",
@@ -12234,6 +12403,7 @@
         "availability": "exotic",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 4,
           "dc": 35,
           "material1": {
             "name": "Mythril",
@@ -12283,6 +12453,7 @@
         "availability": "exotic",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 4,
           "dc": 35,
           "material1": {
             "name": "Giant Hide",
@@ -12332,6 +12503,7 @@
         "availability": "epic",
         "crafting": {
           "skill": "smithing",
+          "blockBonus": 4,
           "dc": 40,
           "material1": {
             "name": "Daemon Flesh",
@@ -12381,6 +12553,7 @@
         "availability": "legendary",
         "crafting": {
           "skill": "",
+          "blockBonus": 5,
           "dc": null,
           "material1": {
             "name": "",
@@ -12430,6 +12603,7 @@
         "availability": "legendary",
         "crafting": {
           "skill": "",
+          "blockBonus": 5,
           "dc": null,
           "material1": {
             "name": "",
@@ -12902,6 +13076,7 @@
     "item": {
       "name": "Metal Jerkin",
       "type": "armor",
+      "effects": [{"name":"Metal Jerkin","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.breakThreshold.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>This chain coat offers a great deal of protection for light armour. You gain a +2 bonus to your Break Threshold.</p>",
         "quantity": 1,
@@ -13000,6 +13175,7 @@
     "item": {
       "name": "Black Garb",
       "type": "armor",
+      "effects": [{"name":"Black Garb","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.skills.stealth.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>This shadowed leather armour is favoured by assassins and spies. You gain a +2 bonus to Stealth checks.</p>",
         "quantity": 1,
@@ -14176,6 +14352,7 @@
     "item": {
       "name": "Mage’s Habit",
       "type": "armor",
+      "effects": [{"name":"Mage’s Habit","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.defences.reflex.misc","mode":2,"value":"1"},{"key":"system.defences.fortitude.misc","mode":2,"value":"1"},{"key":"system.defences.will.misc","mode":2,"value":"1"}]}],
       "system": {
         "description": "<p>Simple robes bolstered by minor protective magick. You gain a +1 bonus to all defences.</p>",
         "quantity": 1,
@@ -15519,6 +15696,7 @@
     "item": {
       "name": "Blessed Ankh",
       "type": "accessory",
+      "effects": [{"name":"Blessed Ankh","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.resources.hp.miscMax","mode":2,"value":"10"}]}],
       "system": {
         "description": "<p>These old charms are oft given to soldiers by their loved ones before heading to war—in hopes they will safely return. Increases your maximum HP by +10.</p>",
         "quantity": 1,
@@ -15561,6 +15739,7 @@
     "item": {
       "name": "Battle Harness",
       "type": "accessory",
+      "effects": [{"name":"Battle Harness","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.breakThreshold.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>Oft seen among low-ranking soldiers and mercenaries, the harness fortifies the wearer against heavy blows. You gain a +2 bonus to your Break Threshold.</p>",
         "quantity": 1,
@@ -15645,6 +15824,7 @@
     "item": {
       "name": "Scholar’s Specs",
       "type": "accessory",
+      "effects": [{"name":"Scholar’s Specs","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.skills.lore.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>These magick spectacles allow the wearer to glean more information from their surroundings. You gain a +2 bonus to Lore checks.</p>",
         "quantity": 1,
@@ -16359,6 +16539,7 @@
     "item": {
       "name": "Aerialist Belt",
       "type": "accessory",
+      "effects": [{"name":"Aerialist Belt","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.skills.acrobatics.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>These stylish belts are famously used by the acrobats of the Moltivan Circus. You gain a +2 bonus to Acrobatics checks.</p>",
         "quantity": 1,
@@ -16527,6 +16708,7 @@
     "item": {
       "name": "Talisman of Wisdom",
       "type": "accessory",
+      "effects": [{"name":"Talisman of Wisdom","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.resources.mp.miscMax","mode":2,"value":"15"}]}],
       "system": {
         "description": "<p>A magickal talisman of great power, it is oft seen as a symbol of status among the Aetherion Society. Increases your maximum MP by +15.</p>",
         "quantity": 1,
@@ -16737,6 +16919,7 @@
     "item": {
       "name": "Pugilist Gloves",
       "type": "accessory",
+      "effects": [{"name":"Pugilist Gloves","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.weaponSkills.unarmed.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>These gloves are designed for hand-to-hand combat. You gain a +2 bonus on unarmed skill checks and attack rolls.</p>",
         "quantity": 1,
@@ -17451,6 +17634,7 @@
     "item": {
       "name": "Seven-League Boots",
       "type": "accessory",
+      "effects": [{"name":"Seven-League Boots","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.speed.land","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>A special pair of enchanted boots that allow the wearer to achieve tremendous feats of speed. Your movement speed is increased by 2 squares.</p>",
         "quantity": 1,

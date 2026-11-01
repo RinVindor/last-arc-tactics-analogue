@@ -46,9 +46,11 @@ export function applyInfusionBonuses(item) {
   const lunar = infusion.lunar ?? 0;
 
   if (item.type === "weapon") {
-    const atk = system.materialAtkBonus ?? 0;
+    // The weapon's own Atk Bonus is the "existing bonus" a Stellar shard
+    // doesn't stack with; a socketed Material's bonus adds on top.
+    const own = system.attackBonus ?? 0;
     const dmg = system.materialDamageBonus ?? 0;
-    system.totalAtkBonus = stellar > 0 ? Math.max(atk, stellar) : atk;
+    system.totalAtkBonus = (stellar > 0 ? Math.max(own, stellar) : own) + (system.materialAtkBonus ?? 0);
     system.totalDamageBonus = solar > 0 ? Math.max(dmg, solar) : dmg;
   }
 

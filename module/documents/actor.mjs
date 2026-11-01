@@ -425,6 +425,8 @@ export default class LastArcActor extends Actor {
     let equippedShieldSkill = equippedShield?.system.skill || null;
     if (equippedShieldSkill === "twoHanded" && system.attributes.str.total >= 15) equippedShieldSkill = "oneHanded";
     system.equippedShieldSkill = equippedShieldSkill;
+    // The shield's own bonus column (Chapter 7), added to Block rolls.
+    system.equippedShieldBlockBonus = equippedShield?.system.blockBonus ?? 0;
 
     // Armour Training ("treat the max Agi bonus of light armour as 1
     // higher... If you are not proficient in the armour you are

@@ -44,6 +44,7 @@ import LastArcNpcSheet from "./sheets/npc-sheet.mjs";
 import LastArcBeastSheet from "./sheets/beast-sheet.mjs";
 import LastArcVehicleSheet from "./sheets/vehicle-sheet.mjs";
 import LastArcItemSheet from "./sheets/item-sheet.mjs";
+import LastArcActiveEffect from "./documents/active-effect.mjs";
 
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
 import { registerRollOptionsSetting } from "./apps/roll-options-dialog.mjs";
@@ -198,6 +199,7 @@ Hooks.once("init", async () => {
   CONFIG.Actor.documentClass = LastArcActor;
   CONFIG.Item.documentClass = LastArcItem;
   CONFIG.Token.documentClass = LastArcTokenDocument;
+  CONFIG.ActiveEffect.documentClass = LastArcActiveEffect;
 
   // Chapter 16 detection-based Additional Traits (Blindsense/Lifesense/
   // Scent/Tremorsense) — see helpers/detection-modes.mjs and

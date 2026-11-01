@@ -1834,7 +1834,7 @@ async function rollActionCheck(action) {
     const result = await resolveAttackRoll({
       actor,
       skillTotal: skill?.total ?? 0,
-      modifier: (system.checkModifier ?? 0) + (actor.system.shieldSkillCheckPenalty ?? 0) + (blocksUsed * (actor.system.blockPenaltyStep ?? -10)),
+      modifier: (system.checkModifier ?? 0) + (actor.system.shieldSkillCheckPenalty ?? 0) + (actor.system.equippedShieldBlockBonus ?? 0) + (blocksUsed * (actor.system.blockPenaltyStep ?? -10)),
       fixedDefence: incoming.total
     });
     await actor.setFlag(game.system.id, "blocksThisRound", blocksUsed + 1);

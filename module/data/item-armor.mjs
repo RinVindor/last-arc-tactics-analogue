@@ -25,6 +25,11 @@ export default class LastArcArmorData extends LastArcEquipmentBaseData {
     // field doesn't apply to.
     schema.skill = new StringField({ required: false, initial: "", blank: true, choices: ["", ...Object.keys(LAST_ARC.weaponSkills)] });
 
+    // Only meaningful on a "shield": the shield table's own bonus column
+    // (Chapter 7), added to Block rolls made with it — see dice.mjs's
+    // "block" rollType.
+    schema.blockBonus = new NumberField({ required: true, integer: true, initial: 0 });
+
     // Flat bonus this piece of armour grants to Reflex/Fortitude Defence.
     schema.defenceBonus = new SchemaField({
       reflex: new NumberField({ required: true, integer: true, initial: 0 }),
