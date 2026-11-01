@@ -1,7 +1,9 @@
 /**
- * Threatened-area detection on the canvas (Chapter 8 "Spells in Melee",
- * Chapter 9 "Performing in Melee", Chapter 10 "Threatened Area" and
- * "Shooting or Throwing into Melee").
+ * Threatened-area detection on the canvas. Page numbers are from the
+ * Rules Cyclopedia: "Spells in Melee" p.140, "Performing in Melee"
+ * p.156, "Threatened Area" p.162, "Reach" and "Shooting or Throwing into
+ * Melee" p.171, and the Disruptive / Combat Casting / Precise Shot
+ * technicks in Chapter 6 (p.79-81).
  *
  * The book's rules this reads from the scene:
  *  - A creature wielding a melee weapon threatens every square within

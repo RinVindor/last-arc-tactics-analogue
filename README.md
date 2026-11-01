@@ -319,7 +319,9 @@ as the foundation for everything else:
   through, it's almost always a permissions issue (you need edit access
   to both characters) rather than a bug — you'll get a notification
   either way.
-- **Roll Options dialog** (Chapters 8, 9, and 10). Weapon attacks,
+- **Roll Options dialog** (Rules Cyclopedia: Spells in Melee p.140,
+  Performing in Melee p.156, Threatened Area p.162, Reach and Shooting
+  into Melee p.171, Grabbed under the Grab action p.161). Weapon attacks,
   natural attacks, spell casts, and performances now open a small
   dialog before rolling, with:
   - a **situational modifier** for anything the GM calls for (cover,

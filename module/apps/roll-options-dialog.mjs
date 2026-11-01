@@ -2,8 +2,8 @@
  * Roll Options dialog: shown before weapon attacks, natural attacks,
  * spell casts, and performances so the player can add a situational
  * modifier and make the in-the-moment choices the book asks for —
- * casting/performing defensively (Chapter 8 p.140, Chapter 9), and
- * shooting into melee (Chapter 10) — with the threatening creatures and
+ * casting/performing defensively (Rules Cyclopedia p.140 and p.156), and
+ * shooting into melee (p.171) — with the threatening creatures and
  * adjacent allies already counted from the canvas (helpers/threat.mjs).
  *
  * Shift-click a roll button, or turn off the "Roll Options Dialog"
@@ -63,7 +63,7 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
   const detected = casting ? findThreateningTokens(token) : [];
   // No token on the scene: fall back to the sheet's manual count.
   const defaultCount = token ? detected.length : (actor.system.threateningEnemies ?? 0);
-  // Grabbed (Chapter 10): "can't fight, cast, or perform defensively".
+  // Grabbed (Grab action, p.161): "cannot fight, cast, or perform defensively".
   const grabbed = actor.statuses?.has("grabbed") ?? false;
   const defaultDefensively = !grabbed && (!!actor.system.actingDefensively || defaultCount > 0);
 
