@@ -10,10 +10,9 @@
  * it, and drag a second (or third...) class on top for multiclassing;
  * unlike Race/Size/Ethos, Class items don't replace each other.
  *
- * This system doesn't include Chapter 12's Advanced Classes in its
- * source material, so there's no equivalent "starter Advanced Classes"
- * set here — create those by hand (Items sidebar > Create Item > type
- * "Advanced Class") once your table has its own Chapter 12 numbers.
+ * Chapter 12's Advanced Classes come from their own macros:
+ * create-advanced-classes.js (17 classes) and create-summoner.js
+ * (Summoner).
  *
  * None of the six come with their real Chapter 3 level-by-level
  * features (Talents, Bonus Technicks, etc.) built in yet — those aren't
