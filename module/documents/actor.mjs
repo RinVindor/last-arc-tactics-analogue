@@ -86,6 +86,9 @@ export default class LastArcActor extends Actor {
     const classItems = this.items.filter(i => i.type === "class" || i.type === "advancedClass");
     const sizeItem = this.items.find(i => i.type === "size") ?? null;
     const ethosItem = this.items.find(i => i.type === "ethos") ?? null;
+    // Affliction (Chapter 15): +attributes that also raise the caps, and
+    // natural DR by character level — see item-affliction.mjs.
+    const afflictionItem = this.items.find(i => i.type === "affliction") ?? null;
     // Chapter 16 per-category mechanical benefits (Dragon/Celestial so
     // far — see LAST_ARC.creatureCategoryBenefits): categoryBenefits is
     // always fully populated with defaults, so every use below is safe
@@ -344,10 +347,12 @@ export default class LastArcActor extends Actor {
       // categoryAttributePoints below). 0 for every other category and
       // for any actor without a Creature Category item at all.
       const categoryAdjustment = categoryItem?.system.attributePointAllocations?.[key] ?? 0;
-      const racial = raceAdjustment + sizeAdjustment + categoryAdjustment;
+      const afflictionAdjustment = afflictionItem?.system.adjustments?.[key] ?? 0;
+      const racial = raceAdjustment + sizeAdjustment + categoryAdjustment + afflictionAdjustment;
       let total = attr.value + racial;
       const cap = raceSystem?.caps?.[key];
-      if (typeof cap === "number") total = Math.min(total, cap);
+      // "These adjustments increase the normal racial attribute caps."
+      if (typeof cap === "number") total = Math.min(total, cap + afflictionAdjustment);
       // raceAdjustment/sizeAdjustment are kept separately (as well as
       // summed into racial, still used below) so the sheet can show them
       // as their own Racial/Size columns next to Score — see
@@ -358,6 +363,7 @@ export default class LastArcActor extends Actor {
       attr.raceAdjustment = raceAdjustment;
       attr.sizeAdjustment = sizeAdjustment;
       attr.categoryAdjustment = categoryAdjustment;
+      attr.afflictionAdjustment = afflictionAdjustment;
       attr.racial = racial;
       attr.total = total;
       attr.mod = Math.floor((total - 10) / 2);
@@ -509,6 +515,12 @@ export default class LastArcActor extends Actor {
         const tier = LAST_ARC.beastNaturalArmorByLevel.find(t => level >= t.level);
         naturalArmorDR = tier?.dr ?? 0;
       }
+    }
+    // Liches, werewolves and vampyres (Chapter 15) "gain natural DR,
+    // treating their character level as their beast level".
+    if (afflictionItem?.system.naturalDR) {
+      const tier = LAST_ARC.beastNaturalArmorByLevel.find(t => level >= t.level);
+      naturalArmorDR = Math.max(naturalArmorDR, tier?.dr ?? 0);
     }
     system.damageReduction.total = Math.max(0, Math.max(armorDR, naturalArmorDR) + (system.damageReduction.misc ?? 0));
 

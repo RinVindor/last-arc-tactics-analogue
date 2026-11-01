@@ -99,6 +99,25 @@ export default class LastArcGearData extends LastArcItemBaseData {
       talentTree: new StringField({ required: false, initial: "" })
     });
 
+    // ----- Traps and Hazards (Chapter 14, p.242-245) -----
+    // Only meaningful for category "trap" or "hazard": the attack the
+    // trap/hazard makes against every targeted token and the damage it
+    // deals — see helpers/traps.mjs#triggerTrap. `autoHit` covers the
+    // "Attack: Automatic Success" traps (pits, crushing room).
+    schema.trap = new SchemaField({
+      cr: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+      attackBonus: new NumberField({ required: true, integer: true, initial: 0 }),
+      defence: new StringField({ required: true, initial: "reflex", choices: ["reflex", "fortitude", "will"] }),
+      autoHit: new BooleanField({ required: true, initial: false }),
+      damageFormula: new StringField({ required: false, initial: "" }),
+      damageType: new StringField({ required: false, blank: true, initial: "" }),
+      halfOnMiss: new BooleanField({ required: true, initial: true }),
+      ignoreDR: new BooleanField({ required: true, initial: false }),
+      explodeExtraDice: new NumberField({ required: true, integer: true, initial: 1, min: 1 }),
+      detectDC: new NumberField({ required: false, integer: true, nullable: true, initial: null, min: 0 }),
+      onHit: new StringField({ required: false, initial: "" })
+    });
+
     return schema;
   }
 }

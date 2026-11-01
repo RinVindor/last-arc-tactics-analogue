@@ -38,6 +38,19 @@
       {{/if}}
     </div>
 
+    {{! Affliction (Chapter 15): Lichdom, Lycanthropy or Vampyrism — one per actor. }}
+    <div class="trait-slot">
+      <span class="trait-slot-label">{{localize "TYPES.Item.affliction"}}</span>
+      {{#if afflictionItem}}
+      <span class="trait-chip" data-item-id="{{afflictionItem.id}}">
+        <span class="trait-chip-name" data-action="itemEdit">{{afflictionItem.name}}</span>
+        <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-xmark"></i></a>
+      </span>
+      {{else}}
+      <span class="trait-slot-hint">{{localize "LASTARC.DropItemHint"}}</span>
+      {{/if}}
+    </div>
+
     {{! Zodiac System (Chapter 17 optional rule) — shown while the rule
         is on, or while the actor still has a sign from before it was
         turned off. }}

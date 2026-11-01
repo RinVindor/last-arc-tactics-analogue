@@ -449,6 +449,26 @@ as the foundation for everything else:
     disposition), noted on the chat card. NPC attitudes are left to the
     GM.
 
+- **Afflictions** (Chapter 15, p.249-255). Lichdom, Lycanthropy and
+  Vampyrism are an Affliction item, one per actor, in a slot on
+  character and NPC sheets. It adds its attribute bonuses (raising the
+  racial caps by the same amount) and, for liches and vampyres, natural
+  DR from the Beast table by character level. Immunities, weaknesses
+  and immunity to both curses come from the item's Active Effects.
+  Manifestations, aspects and gifts are Talents in the Lichdom,
+  Lycanthropy and Vampyrism trees, so the Chapter 17 relics for those
+  trees pass their talent check. Transformation, Drain Blood,
+  Transpiritation and the like are in the descriptions, not automated.
+
+- **Traps and Hazards** (Chapter 14, p.242-245). Traps and hazards are
+  Gear items with a **Trigger** button. It rolls the attack against
+  each targeted token's Defence (or hits automatically), rolls damage
+  once with the right exploding-dice rule, and applies full damage, or
+  half on a miss where the book says so. The dialog takes an extra
+  attack bonus (consecutive turns in a hazard, a flat-footed target)
+  and lets you change the damage (falling distance). Secondary effects
+  are listed on the chat card for the GM to apply.
+
 ### Not yet built (candidates for the next pass)
 
 - "Can't fight, cast, or perform defensively while Grabbed" isn't
@@ -521,6 +541,8 @@ macros/create-races.js  Paste into a Foundry Macro to bulk-create the 15 Chapter
 macros/create-aetheryte-shards.js  Paste into a Foundry Macro to bulk-create the 15 Chapter 17 Aetheryte Shards (Stellar/Solar/Lunar, five tiers each), filed into an Aetheryte Shards folder
 macros/create-last-resorts.js  Paste into a Foundry Macro to bulk-create the 52 Chapter 17 Last Resorts and the 52 Relics that teach them, filed into a Last Resorts folder
 macros/create-zodiac.js  Paste into a Foundry Macro to bulk-create the 13 Chapter 17 Star Signs (the 1d12 chart plus Ophiuchus), filed into a Zodiac folder
+macros/create-afflictions.js  Paste into a Foundry Macro to bulk-create the 3 Chapter 15 Afflictions, their 12 talents, and the Dark Reliquary, filed into an Afflictions folder
+macros/create-traps-hazards.js  Paste into a Foundry Macro to bulk-create the 15 Chapter 14 example traps and the natural hazards (heat, cold, fire, smoke, storms, falling), filed into a Traps and Hazards folder
 ```
 
 ## Extending this system
