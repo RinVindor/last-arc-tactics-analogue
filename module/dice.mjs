@@ -1,6 +1,7 @@
 import { LAST_ARC } from "./helpers/config.mjs";
 import { RECURRING_FLAG, buildRecurringEffectData, applyRecurringEffect } from "./helpers/recurring-effects.mjs";
 import { hasAdditionalTrait } from "./helpers/additional-traits.mjs";
+import { getRollOptions, rollOptionNotesHtml } from "./apps/roll-options-dialog.mjs";
 
 // Chapter 7: "a poison fades if it fails to beat the target's Fortitude
 // Defence 2 turns in a row" — every book poison uses this same
@@ -497,7 +498,7 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
  * @param {Item} naturalAttackItem  A "naturalAttack" type Item, embedded on a Beast actor.
  * @returns {Promise<Roll|null>}
  */
-export async function rollNaturalAttack(naturalAttackItem) {
+export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false } = {}) {
   const actor = naturalAttackItem?.actor;
   if (!actor || actor.type !== "beast") return null;
 
@@ -512,9 +513,13 @@ export async function rollNaturalAttack(naturalAttackItem) {
   const size = actor.system.details.size;
   const skill = actor.system.weaponSkills.unarmed;
 
+  const rollOptions = await getRollOptions({ actor, kind: "attack", title: naturalAttackItem.name, isRanged: false, skipDialog });
+  if (!rollOptions) return null;
+
   const { roll, outcome, targetDefence, target, concealmentPenalty } = await resolveAttackRoll({
     actor,
     skillTotal: skill?.total ?? 0,
+    modifier: rollOptions.modifier,
     attackerName: actor.name,
     isRanged: false
   });
@@ -522,6 +527,7 @@ export async function rollNaturalAttack(naturalAttackItem) {
   const label = naturalAttackItem.name || game.i18n.localize(LAST_ARC.naturalAttackTypes[attackType] ?? attackType);
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${actor.name}</strong> — ${label}`);
+  lines.push(rollOptionNotesHtml(rollOptions));
   if (target) {
     lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.AttackVsTarget", {
       target: target.name,
@@ -796,9 +802,10 @@ export async function rollArtilleryAttack(artilleryItem) {
  * @param {Item} weapon  The weapon Item being used.
  * @param {object} [options]
  * @param {string|null} [options.ammoUuid]  UUID of the Ammunition item selected for this shot (ignored for capacity weapons, which use their loaded ammo instead).
+ * @param {boolean} [options.skipDialog]  Skip the Roll Options dialog and use its defaults (shift-click).
  * @returns {Promise<Roll>}  The attack roll.
  */
-export async function rollWeaponAttack(weapon, { ammoUuid = null } = {}) {
+export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = false } = {}) {
   const actor = weapon.actor;
   if (!actor) return null;
 
@@ -835,12 +842,18 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null } = {}) {
   // actor-character.mjs's dualWielding field for why this stays manual.
   const dualWieldPenalty = actor.system.dualWielding ? (actor.system.dualWieldPenalty ?? 0) : 0;
 
-  // Ranged attack into melee (Chapter 10) — only for ranged weapons,
-  // only while the actor's per-turn "Ranged Into Melee" toggle is on
-  // (see actor-character.mjs's rangedIntoMelee); removed by Precise Shot.
-  const rangedIntoMeleePenalty = (weapon.system.ranged && actor.system.rangedIntoMelee)
-    ? (actor.system.rangedIntoMeleePenalty ?? 0)
-    : 0;
+  // Situational modifier and shooting into melee (Chapter 10) come from
+  // the Roll Options dialog, which pre-checks "into melee" when an ally
+  // of the attacker stands next to the target (or the sheet's Ranged
+  // Into Melee toggle is on). Precise Shot makes that penalty 0.
+  const rollOptions = await getRollOptions({
+    actor,
+    kind: "attack",
+    title: weapon.name,
+    isRanged: !!weapon.system.ranged,
+    skipDialog
+  });
+  if (!rollOptions) return null;
 
   // Mounted Archery (Chapter 6) — only for ranged weapons, only while
   // the actor's "mounted" toggle is on (see actor-character.mjs).
@@ -850,8 +863,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null } = {}) {
 
   const { roll, outcome, targetDefence, target, concealmentPenalty } = await resolveAttackRoll({
     actor,
-    skillTotal: (skill?.total ?? 0) + categoryPenalty + dualWieldPenalty + rangedIntoMeleePenalty + mountedPenalty,
-    modifier: weapon.system.materialAtkBonus ?? 0,
+    skillTotal: (skill?.total ?? 0) + categoryPenalty + dualWieldPenalty + mountedPenalty,
+    modifier: (weapon.system.materialAtkBonus ?? 0) + rollOptions.modifier,
     attackerName: actor.name,
     isRanged: !!weapon.system.ranged
   });
@@ -879,6 +892,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null } = {}) {
   if (concealmentPenalty) {
     lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.ConcealmentPenaltyApplied", { penalty: concealmentPenalty })}</div>`);
   }
+  lines.push(rollOptionNotesHtml(rollOptions));
 
   const outcomeLabels = {
     critical: "LASTARC.OutcomeCriticalHit",
@@ -1252,7 +1266,7 @@ export async function tryRemoveRecurringEffect(actor, effectId) {
  * @param {Item} spell  The spell Item being cast.
  * @returns {Promise<Roll|null>}  The Spellcraft roll, or null if uncastable.
  */
-export async function rollSpellCast(spell) {
+export async function rollSpellCast(spell, { skipDialog = false } = {}) {
   const actor = spell.actor;
   if (!actor) return null;
 
@@ -1279,6 +1293,11 @@ export async function rollSpellCast(spell) {
     return null;
   }
 
+  // Situational modifier and casting defensively (Chapter 8, p.140):
+  // asked before anything is spent, so cancelling costs no action or MP.
+  const rollOptions = await getRollOptions({ actor, kind: "spell", title: spell.name, skipDialog });
+  if (!rollOptions) return null;
+
   const spent = await actor.spendAction(system.castingTime);
   if (!spent) {
     ui.notifications?.warn(
@@ -1299,9 +1318,8 @@ export async function rollSpellCast(spell) {
   let spellcraftTotal = (activeKey === "adamant")
     ? (skill?.total ?? 0) - (actor.system.breakGauge?.penalty ?? 0)
     : (skill?.total ?? 0);
-  // Casting defensively in a threatened area (Chapter 8) — see
-  // actor-character.mjs's actingDefensively/threateningEnemies.
-  if (actor.system.actingDefensively) spellcraftTotal += (actor.system.castingDefensivePenalty ?? 0);
+  // Situational modifier + casting defensively (from the dialog above).
+  spellcraftTotal += rollOptions.modifier;
   // Spellcraft is a real named Skill check (LAST_ARC.skills.spellcraft),
   // so it's in-scope for Curse: Misfortune's automatic reroll-keep-lower,
   // same as rollSkill.
@@ -1338,6 +1356,7 @@ export async function rollSpellCast(spell) {
       defence: targetDefence
     })}</div>`);
   }
+  lines.push(rollOptionNotesHtml(rollOptions));
   if (system.defenceType !== "none") {
     lines.push(`<div class="attack-outcome outcome-${outcome}">${game.i18n.localize(outcomeLabels[outcome])}</div>`);
   }
@@ -1447,7 +1466,7 @@ export async function rollSpellCast(spell) {
  * @param {Item} performance  The performance Item being used.
  * @returns {Promise<Roll|null>}
  */
-export async function rollPerformanceUse(performance) {
+export async function rollPerformanceUse(performance, { skipDialog = false } = {}) {
   const actor = performance.actor;
   if (!actor) return null;
 
@@ -1460,6 +1479,11 @@ export async function rollPerformanceUse(performance) {
     ui.notifications?.warn(game.i18n.format("LASTARC.SilencedCannotPerform", { name: actor.name }));
     return null;
   }
+
+  // Situational modifier and performing defensively (Chapter 9): asked
+  // before the action is spent, so cancelling costs nothing.
+  const rollOptions = await getRollOptions({ actor, kind: "perform", title: performance.name, method: system.method, skipDialog });
+  if (!rollOptions) return null;
 
   const spent = await actor.spendAction(system.performTime);
   if (!spent) {
@@ -1486,9 +1510,8 @@ export async function rollPerformanceUse(performance) {
     }
   }
 
-  // Performing defensively in a threatened area (Chapter 8) — see
-  // actor-character.mjs's actingDefensively/threateningEnemies.
-  const performDefensivePenalty = actor.system.actingDefensively ? (actor.system.performDefensivePenalty ?? 0) : 0;
+  // Situational modifier + performing defensively (from the dialog above).
+  const performDefensivePenalty = rollOptions.modifier;
 
   // Perform is a real named Skill check (LAST_ARC.skills.perform), so
   // it's in-scope for Curse: Misfortune's automatic reroll-keep-lower —
@@ -1535,12 +1558,9 @@ export async function rollPerformanceUse(performance) {
   if (reachedTier) {
     lines.push(`<div class="attack-note"><strong>${reachedTier.label}</strong></div>`);
   }
-  // Performing in Melee (Chapter 9): a chat-card reminder only — this
-  // system doesn't track threatened areas, so the penalty per occupied
-  // threatened square is left for the table to apply by hand.
-  lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.PerformMeleeReminder", {
-    penalty: LAST_ARC.performMethods[system.method]?.meleePenalty ?? -5
-  })}</div>`);
+  // Performing in Melee (Chapter 9): threats and the defensive penalty
+  // are counted by the Roll Options dialog above.
+  lines.push(rollOptionNotesHtml(rollOptions));
   if (system.special) {
     lines.push(`<div class="attack-note">${system.special}</div>`);
   }

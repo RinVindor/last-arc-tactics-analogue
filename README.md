@@ -319,16 +319,48 @@ as the foundation for everything else:
   through, it's almost always a permissions issue (you need edit access
   to both characters) rather than a bug — you'll get a notification
   either way.
+- **Roll Options dialog** (Chapters 8, 9, and 10). Weapon attacks,
+  natural attacks, spell casts, and performances now open a small
+  dialog before rolling, with:
+  - a **situational modifier** for anything the GM calls for (cover,
+    flanking, a spell's effect), shown on the chat card;
+  - **Cast / Perform defensively**, with the number of **threatening
+    creatures counted from the scene**: every active enemy (Friendly vs
+    Hostile disposition; Neutral and hidden tokens never count) that is
+    wielding an equipped melee weapon, has a natural attack, or has
+    Brawler I, and whose reach covers your token. Reach is 1, or the
+    "reach N" written on an equipped melee weapon, or the creature's own
+    footprint for larger creatures (a 2x2 creature has reach 2). The
+    count is editable. The penalty is -5 per threatener for Spellcraft,
+    and -5 (Instrument) or -2 (Dance/Oratory) for Perform. A threatener
+    with **Disruptive** raises its own share to -10 (or -5), and the
+    caster's **Combat Casting** turns the total into a single penalty
+    (the worst one any one threatener imposes). The option is pre-checked
+    whenever something threatens you; leaving it unchecked posts a
+    "provokes a counterattack" reminder naming the threateners instead.
+    **Grabbed** creatures can't pick it (Chapter 10).
+  - **Shooting into melee** (ranged weapons only), pre-checked when one
+    of your allies is standing next to your target. Precise Shot still
+    removes the penalty.
+
+  The dialog opens before any action or Mana is spent, so cancelling
+  costs nothing. **Shift-click** a roll button to skip it and roll with
+  the defaults it would have shown, or turn it off per player under
+  Configure Settings > "Roll Options Dialog". With no token on the
+  scene, the sheet's manual "Enemies Threatening Me" count and the
+  Casting/Performing Defensively and Ranged Into Melee toggles are used
+  as the defaults instead.
 
 ### Not yet built (candidates for the next pass)
 
 - Hero Point death-save and the Injury & Dismemberment table (page 170)
   aren't automated — flagged in chat as a manual prompt when a hit both
   beats the Break Threshold and lands at/brings a target to 0 HP.
-- "Can't fight, cast, or perform defensively while Grabbed" isn't
-  enforced — there's no action-blocking hook in this system, so a
-  Grabbed character can still technically use any action; this is a
-  manual table reminder for now. Fall Prone is also still reference-only
+- "Can't fight, cast, or perform defensively while Grabbed" is only
+  enforced for casting and performing (the Roll Options dialog disables
+  the defensive option). Fight Defensively (-5 to attacks, +2 Ref until
+  your next turn) isn't automated at all yet, since it needs a Ref bonus
+  that lasts until your next turn. Fall Prone is also still reference-only
   (self-targeted, no roll/target to hook the automatic status-application
   onto) — toggle Prone on your own token via the Token HUD after using it.
 - The various conditions spells can inflict (blinded, silenced,
@@ -338,10 +370,10 @@ as the foundation for everything else:
 - There's no "object" entity in Foundry to attack automatically — Attack
   an Object still needs its Ref Defence entered manually (reference table
   in the action's description), same as Break an Object's DC.
-- "Cast defensively" (a -5 penalty per threatening creature, to avoid
-  provoking a counterattack) isn't automated — there's no roll-time
-  options dialog anywhere in this system yet, so this is a manual
-  adjustment for now.
+- The counterattack a non-defensive cast or performance provokes is a
+  chat reminder only; the threateners still roll it by hand. Artillery
+  attacks keep their own dialog and don't get the situational modifier
+  field yet.
 - Area-of-effect targeting (cones/circles/lines) isn't built — spells
   marked "area effect" or "cone" above still need you to target/apply
   each affected creature by hand. Scoped for a future pass: auto-target

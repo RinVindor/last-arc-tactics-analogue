@@ -1,0 +1,228 @@
+/**
+ * Roll Options dialog: shown before weapon attacks, natural attacks,
+ * spell casts, and performances so the player can add a situational
+ * modifier and make the in-the-moment choices the book asks for —
+ * casting/performing defensively (Chapter 8 p.140, Chapter 9), and
+ * shooting into melee (Chapter 10) — with the threatening creatures and
+ * adjacent allies already counted from the canvas (helpers/threat.mjs).
+ *
+ * Shift-click a roll button, or turn off the "Roll Options Dialog"
+ * client setting, to skip the dialog and roll with the defaults it would
+ * have shown.
+ */
+
+import {
+  getActorToken,
+  findThreateningTokens,
+  alliesAdjacentToTarget,
+  defensivePenalty
+} from "../helpers/threat.mjs";
+
+export const ROLL_OPTIONS_SETTING_KEY = "rollOptionsDialog";
+
+export function registerRollOptionsSetting() {
+  game.settings.register(game.system.id, ROLL_OPTIONS_SETTING_KEY, {
+    name: "LASTARC.SettingRollOptionsName",
+    hint: "LASTARC.SettingRollOptionsHint",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true
+  });
+}
+
+const escape = (s) => (foundry.utils.escapeHTML ? foundry.utils.escapeHTML(String(s ?? "")) : String(s ?? ""));
+const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
+
+/** Detected threats trimmed or padded to a count the player typed in. */
+function threatsForCount(detected, count) {
+  if (count <= detected.length) return detected.slice(0, count);
+  return [...detected, ...Array.from({ length: count - detected.length }, () => ({ name: "", disruptive: false }))];
+}
+
+/**
+ * Work out the defaults for a roll, optionally show the dialog, and
+ * return what to apply.
+ *
+ * @param {object} options
+ * @param {Actor}  options.actor
+ * @param {"attack"|"spell"|"perform"} options.kind
+ * @param {string} options.title          Dialog title (usually the item name).
+ * @param {boolean} [options.isRanged]    Attack only: offer the shooting-into-melee option.
+ * @param {string} [options.method]       Perform only: instrument/dance/oratory.
+ * @param {boolean} [options.skipDialog]  Roll with the defaults, no dialog.
+ * @returns {Promise<null|{modifier: number, situational: number, defensively: boolean,
+ *   defensivePenalty: number, threatCount: number, intoMelee: boolean, intoMeleePenalty: number,
+ *   provokes: boolean, notes: string[]}>}  null if the player cancelled.
+ */
+export async function getRollOptions({ actor, kind, title = "", isRanged = false, method = "instrument", skipDialog = false } = {}) {
+  const token = getActorToken(actor);
+  const casting = kind === "spell" || kind === "perform";
+
+  // ----- Defaults read from the scene and the sheet -----
+  const detected = casting ? findThreateningTokens(token) : [];
+  // No token on the scene: fall back to the sheet's manual count.
+  const defaultCount = token ? detected.length : (actor.system.threateningEnemies ?? 0);
+  // Grabbed (Chapter 10): "can't fight, cast, or perform defensively".
+  const grabbed = actor.statuses?.has("grabbed") ?? false;
+  const defaultDefensively = !grabbed && (!!actor.system.actingDefensively || defaultCount > 0);
+
+  const target = Array.from(game.user.targets)[0] ?? null;
+  const adjacentAllies = (kind === "attack" && isRanged) ? alliesAdjacentToTarget(token, target) : [];
+  const defaultIntoMelee = kind === "attack" && isRanged && (!!actor.system.rangedIntoMelee || adjacentAllies.length > 0);
+  const intoMeleeValue = actor.system.rangedIntoMeleePenalty ?? -5;
+
+  const penaltyFor = (count) => defensivePenalty({ actor, kind, method, threats: threatsForCount(detected, count) });
+
+  let choice = {
+    situational: 0,
+    defensively: defaultDefensively,
+    threatCount: defaultCount,
+    intoMelee: defaultIntoMelee
+  };
+
+  const showDialog = !skipDialog && game.settings.get(game.system.id, ROLL_OPTIONS_SETTING_KEY);
+  if (showDialog) {
+    const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
+    const rows = [];
+    rows.push(`
+      <div class="form-group">
+        <label>${i18n("LASTARC.RollOptionsSituational")}</label>
+        <input type="number" name="situational" value="0" step="1" autofocus>
+        <p class="hint">${i18n("LASTARC.RollOptionsSituationalHint")}</p>
+      </div>`);
+
+    if (casting) {
+      const names = detected.map(t => escape(t.name) + (t.disruptive ? ` (${i18n("LASTARC.RollOptionsDisruptive")})` : "")).join(", ");
+      const detectedLine = token
+        ? (detected.length ? i18n("LASTARC.RollOptionsThreatsDetected", { names }) : i18n("LASTARC.RollOptionsNoThreatsDetected"))
+        : i18n("LASTARC.RollOptionsNoToken");
+      rows.push(`
+        <div class="form-group">
+          <label>${i18n("LASTARC.RollOptionsThreatCount")}</label>
+          <input type="number" name="threatCount" value="${defaultCount}" min="0" step="1">
+          <p class="hint">${detectedLine}</p>
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" name="defensively" ${defaultDefensively ? "checked" : ""} ${grabbed ? "disabled" : ""}>
+            ${i18n(kind === "spell" ? "LASTARC.RollOptionsCastDefensively" : "LASTARC.RollOptionsPerformDefensively")}</label>
+          <p class="hint" data-role="defensive-preview"></p>
+          ${grabbed ? `<p class="hint">${i18n("LASTARC.RollOptionsGrabbedNoDefensive")}</p>` : ""}
+        </div>`);
+    }
+
+    if (kind === "attack" && isRanged) {
+      const allyLine = adjacentAllies.length
+        ? i18n("LASTARC.RollOptionsAlliesAdjacent", { names: adjacentAllies.map(t => escape(t.name)).join(", ") })
+        : i18n(target ? "LASTARC.RollOptionsNoAlliesAdjacent" : "LASTARC.RollOptionsNoTarget");
+      rows.push(`
+        <div class="form-group">
+          <label><input type="checkbox" name="intoMelee" ${defaultIntoMelee ? "checked" : ""}>
+            ${i18n("LASTARC.RollOptionsIntoMelee", { penalty: signed(intoMeleeValue) })}</label>
+          <p class="hint">${allyLine}</p>
+        </div>`);
+    }
+
+    const result = await foundry.applications.api.DialogV2.wait({
+      window: { title: i18n("LASTARC.RollOptionsTitle", { name: title }) },
+      classes: ["last-arc-roll-options"],
+      content: `<div class="last-arc-roll-options-body">${rows.join("")}</div>`,
+      rejectClose: false,
+      buttons: [
+        {
+          action: "roll",
+          label: i18n("LASTARC.RollOptionsRoll"),
+          icon: "fa-solid fa-dice-d20",
+          default: true,
+          callback: (event, button) => {
+            const els = button.form.elements;
+            return {
+              situational: parseInt(els.situational?.value, 10) || 0,
+              defensively: !!els.defensively?.checked && !grabbed,
+              threatCount: Math.max(0, parseInt(els.threatCount?.value, 10) || 0),
+              intoMelee: !!els.intoMelee?.checked
+            };
+          }
+        },
+        { action: "cancel", label: i18n("Cancel"), icon: "fa-solid fa-xmark" }
+      ],
+      // Live preview of the defensive penalty as the count/checkbox change.
+      render: (event, dialog) => {
+        const root = dialog?.element ?? event?.target?.element;
+        const form = root?.querySelector("form") ?? root;
+        const preview = form?.querySelector("[data-role='defensive-preview']");
+        if (!preview) return;
+        const update = () => {
+          const count = Math.max(0, parseInt(form.querySelector("[name='threatCount']")?.value, 10) || 0);
+          const on = !!form.querySelector("[name='defensively']")?.checked && !grabbed;
+          if (count === 0) preview.textContent = i18n("LASTARC.RollOptionsNotThreatened");
+          else if (on) preview.textContent = i18n("LASTARC.RollOptionsDefensivePreview", { penalty: signed(penaltyFor(count)) });
+          else preview.textContent = i18n("LASTARC.RollOptionsProvokesPreview");
+        };
+        form.addEventListener("input", update);
+        form.addEventListener("change", update);
+        update();
+      }
+    });
+    if (!result || result === "cancel") return null;
+    choice = result;
+  }
+
+  // ----- Resolve into numbers and chat-card notes -----
+  const notes = [];
+  let modifier = 0;
+
+  if (choice.situational) {
+    modifier += choice.situational;
+    notes.push(game.i18n.format("LASTARC.RollNoteSituational", { value: signed(choice.situational) }));
+  }
+
+  let appliedDefensive = 0;
+  let provokes = false;
+  if (casting && choice.threatCount > 0) {
+    const threats = threatsForCount(detected, choice.threatCount);
+    const names = threats.map(t => t.name).filter(Boolean).map(escape).join(", ");
+    if (choice.defensively) {
+      appliedDefensive = defensivePenalty({ actor, kind, method, threats });
+      modifier += appliedDefensive;
+      notes.push(game.i18n.format(kind === "spell" ? "LASTARC.RollNoteCastDefensively" : "LASTARC.RollNotePerformDefensively", {
+        penalty: signed(appliedDefensive),
+        count: choice.threatCount,
+        names: names ? ` (${names})` : ""
+      }));
+    } else {
+      provokes = true;
+      notes.push(game.i18n.format("LASTARC.RollNoteProvokes", {
+        count: choice.threatCount,
+        names: names ? ` (${names})` : ""
+      }));
+    }
+  }
+
+  let appliedIntoMelee = 0;
+  if (kind === "attack" && isRanged && choice.intoMelee) {
+    appliedIntoMelee = intoMeleeValue;
+    modifier += appliedIntoMelee;
+    notes.push(appliedIntoMelee
+      ? game.i18n.format("LASTARC.RollNoteIntoMelee", { penalty: signed(appliedIntoMelee) })
+      : game.i18n.localize("LASTARC.RollNoteIntoMeleePreciseShot"));
+  }
+
+  return {
+    modifier,
+    situational: choice.situational,
+    defensively: casting && choice.defensively,
+    defensivePenalty: appliedDefensive,
+    threatCount: choice.threatCount,
+    intoMelee: appliedIntoMelee !== 0 || (kind === "attack" && isRanged && choice.intoMelee),
+    intoMeleePenalty: appliedIntoMelee,
+    provokes,
+    notes
+  };
+}
+
+/** Chat-card HTML for the notes getRollOptions returned. */
+export function rollOptionNotesHtml(options) {
+  return (options?.notes ?? []).map(n => `<div class="attack-note">${n}</div>`).join("");
+}
+
