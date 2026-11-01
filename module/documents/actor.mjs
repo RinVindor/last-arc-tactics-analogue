@@ -113,6 +113,7 @@ export default class LastArcActor extends Actor {
         }
         return {
           name: i.name,
+          type: i.type,
           ...i.system,
           featureHpBonus: unlocked.reduce((sum, f) => sum + (f.system.hpBonus ?? 0), 0),
           featureMpBonus: unlocked.reduce((sum, f) => sum + (f.system.mpBonus ?? 0), 0),
@@ -128,10 +129,12 @@ export default class LastArcActor extends Actor {
       : "";
 
     const level = classEntries.reduce((sum, c) => sum + (c.level ?? 1), 0) || 1;
-    // Initiative die comes from whichever class-type item is currently
-    // the character's highest-level one (first found wins a tie) — the
-    // class they've most invested in is the one shaping their reflexes.
-    const primaryClass = classEntries.reduce((best, c) => (c.level ?? 1) > (best.level ?? 1) ? c : best, classEntries[0]);
+    // Multiclassing (Rules Cyclopedia, Levelling Up p.54): only the
+    // starting class grants its starting HP/MP; every other class grants
+    // its per-level amount for each of its levels. The starting class is
+    // the first base Class item added to the actor (embedded items keep
+    // creation order) — Advanced Classes can't be taken at 1st level.
+    const startingClass = classEntries.find(c => c.type !== "advancedClass") ?? classEntries[0];
     system.details.level = level;
 
     // ----- Technicks (Chapter 6) — Tier 1 & 2 automation: technicks
@@ -235,7 +238,7 @@ export default class LastArcActor extends Actor {
     // ----- Hero Points (Chapter 10, p.171): 1/day base, +1 at level 6,
     // 11, and 16 (capped at 4 from level alone), plus the Heroic
     // technick's +1 and the manual misc field. -----
-    // Beasts (Chapter 16, p.206) "do not gain hero points" —
+    // Beasts (Chapter 16, p.277) "do not gain hero points" —
     // categoryBenefits.noHeroPoints suppresses the level-based formula
     // entirely, leaving only the manual misc field as a GM override/
     // escape hatch (never hard-zeroed, same non-destructive philosophy
@@ -460,11 +463,12 @@ export default class LastArcActor extends Actor {
       let attrMod = system.attributes[def.attribute].mod;
       if (key === "reflex" && maxAgiBonusCap !== null) attrMod = Math.min(attrMod, maxAgiBonusCap);
       if (key === "reflex" && isFlatFooted) attrMod = Math.min(attrMod, 0);
-      // Every class-type item's own Defence bonus stacks flatly — a
-      // multiclassed character adds each class's (and each Advanced
-      // Class's) bonus together, same as HP/MP below. Any unlocked Class
-      // Feature's own defenceBonus (see above) stacks in the same way.
-      const classBonus = classEntries.reduce((sum, c) => sum + (c.defenceBonus?.[key] ?? 0) + (c.featureDefenceBonus?.[key] ?? 0), 0);
+      // Class Defence bonuses don't stack when multiclassing (p.54): use
+      // the highest bonus any one class (base or Advanced) grants to this
+      // Defence. Unlocked Class Features' own defenceBonus (see above)
+      // are separate grants, so those still add on top.
+      const classBonus = Math.max(0, ...classEntries.map(c => c.defenceBonus?.[key] ?? 0))
+        + classEntries.reduce((sum, c) => sum + (c.featureDefenceBonus?.[key] ?? 0), 0);
       target.attribute = def.attribute;
       target.classBonus = classBonus;
       // Beast Size Modifiers (Chapter 16): "All beasts apply a size
@@ -511,7 +515,7 @@ export default class LastArcActor extends Actor {
     // level beyond its own first, same as a standard d20 multiclass
     // table — summed across every class the character has taken. -----
     // A category with its own hpPerLevel formula (Beast baseline's
-    // 5+Vit/level, p.206 — see LAST_ARC.creatureCategoryBenefits)
+    // 5+Vit/level, p.277 — see LAST_ARC.creatureCategoryBenefits)
     // replaces the normal per-class hitDie summation entirely, same
     // pattern as mpPerLevel below: HP max becomes that formula's result
     // times the actor's total level, ignoring whatever Class items would
@@ -521,7 +525,11 @@ export default class LastArcActor extends Actor {
       ? categoryBenefits.hpPerLevel(vitMod) * level
       : classEntries.reduce((sum, c) => {
         const lvl = c.level ?? 1;
-        return sum + c.hitDie.start + vitMod + (c.hitDie.perLevel + vitMod) * (lvl - 1) + (c.featureHpBonus ?? 0);
+        const perLevel = Math.max(1, c.hitDie.perLevel + vitMod);
+        const hp = c === startingClass
+          ? c.hitDie.start + vitMod + perLevel * (lvl - 1)
+          : perLevel * lvl;
+        return sum + hp + (c.featureHpBonus ?? 0);
       }, 0);
     hpMax += (system.resources.hp.miscMax ?? 0) + technickHpBonus;
     // Swarm/Pack "double the base creature's HP" / Horde "double these
@@ -586,7 +594,11 @@ export default class LastArcActor extends Actor {
       ? categoryBenefits.mpPerLevel(mndMod) * level
       : classEntries.reduce((sum, c) => {
         const lvl = c.level ?? 1;
-        return sum + c.manaDie.start + mndMod + (c.manaDie.perLevel + mndMod) * (lvl - 1) + (c.featureMpBonus ?? 0);
+        const perLevel = Math.max(1, c.manaDie.perLevel + mndMod);
+        const mp = c === startingClass
+          ? c.manaDie.start + mndMod + perLevel * (lvl - 1)
+          : perLevel * lvl;
+        return sum + mp + (c.featureMpBonus ?? 0);
       }, 0);
     system.resources.mp.max = Math.max(0, mpMax + (system.resources.mp.miscMax ?? 0) + technickMpBonus);
 
@@ -670,7 +682,7 @@ export default class LastArcActor extends Actor {
       ? "overencumbered"
       : (system.bulkCarried.total > system.bulkCarried.max ? "encumbered" : "normal");
 
-    // Class-Skill restriction (Chapter 16 Beast baseline, p.206, plus
+    // Class-Skill restriction (Chapter 16 Beast baseline, p.277, plus
     // each category's own classSkills/classSkillsAdd override — see
     // LAST_ARC.creatureCategoryBenefits): resolves to null/null (every
     // key eligible) for anything that isn't a restricted Beast, so the
@@ -703,7 +715,9 @@ export default class LastArcActor extends Actor {
       // doesn't match "attribute mod + trained + misc" at a glance — see
       // context.skills in actor-sheet.mjs.
       target.sizeBonus = beastStealthMod;
-      target.total = attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty + armourPenalty + beastStealthMod + swarmSkillBonus
+      // Skill check = d20 + 1/2 character level + attribute + trained +
+      // misc (Chapter 5, p.58).
+      target.total = system.levelBonus + attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty + armourPenalty + beastStealthMod + swarmSkillBonus
         + (injuries.checkPenalty[skill.attribute] ?? 0);
     }
 
@@ -719,17 +733,30 @@ export default class LastArcActor extends Actor {
       const proficiencyPenalty = (target.proficient && isClassSkill) ? 0 : LAST_ARC.nonProficientWeaponPenalty;
       target.attribute = weaponSkill.attribute;
       target.isClassSkill = isClassSkill;
-      target.total = attrMod + proficiencyPenalty + (target.misc ?? 0) + system.breakGauge.penalty + armorCheckPenalty;
+      // Weapon Skills "follow the same rules as any other skill" (p.77),
+      // half character level included.
+      target.total = system.levelBonus + attrMod + proficiencyPenalty + (target.misc ?? 0) + system.breakGauge.penalty + armorCheckPenalty;
     }
 
     // ----- Initiative & damage bonus -----
     // Improved Initiative (Chapter 6) steps the die down one notch per
     // owned copy (d12 -> d10 -> d8 -> d6 -> d4 -> d3), never past d3.
     // A category with its own initiativeDie (Beast baseline's flat d8,
-    // p.206) replaces the primary Class item's own initiativeDie before
+    // p.277) replaces the classes' initiative die (below) before
     // any Improved Initiative stepping is applied.
+    // A multiclassed character takes the higher of their base classes'
+    // initiative dice (p.54 — Rogue d4 + Ranger d8 rolls d8). Advanced
+    // Classes have no initiative die of their own in Chapter 12, so
+    // they're left out.
     const INITIATIVE_DIE_STEPS = ["d12", "d10", "d8", "d6", "d4", "d3"];
-    let initiativeDieIndex = INITIATIVE_DIE_STEPS.indexOf(categoryBenefits.initiativeDie ?? primaryClass.initiativeDie);
+    const classInitiativeIndices = classEntries
+      .filter(c => c.type !== "advancedClass")
+      .map(c => INITIATIVE_DIE_STEPS.indexOf(c.initiativeDie))
+      .filter(i => i !== -1);
+    const classInitiativeDie = classInitiativeIndices.length
+      ? INITIATIVE_DIE_STEPS[Math.min(...classInitiativeIndices)]
+      : DEFAULT_CLASS.initiativeDie;
+    let initiativeDieIndex = INITIATIVE_DIE_STEPS.indexOf(categoryBenefits.initiativeDie ?? classInitiativeDie);
     if (initiativeDieIndex === -1) initiativeDieIndex = INITIATIVE_DIE_STEPS.indexOf("d10");
     initiativeDieIndex = Math.min(INITIATIVE_DIE_STEPS.length - 1, initiativeDieIndex + technickInitiativeStepDown);
     system.initiative.die = INITIATIVE_DIE_STEPS[initiativeDieIndex];

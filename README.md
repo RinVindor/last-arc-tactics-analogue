@@ -489,6 +489,7 @@ macros/create-bestiary-items.js  Paste into a Foundry Macro to bulk-create the C
 macros/create-summoner.js  Paste into a Foundry Macro to create the Summoner Advanced Class, the Evoker talent tree, and the 8 Aeon Idols
 macros/create-advanced-classes.js  Paste into a Foundry Macro to create the other 17 Rules Cyclopedia Advanced Classes (Chapter 12) with their class features and talent trees
 macros/create-size-items.js  Paste into a Foundry Macro to bulk-create the 9 Chapter 10 Size items (Fine through Colossal), filed into a Sizes folder
+macros/create-races.js  Paste into a Foundry Macro to bulk-create the 15 Chapter 2 Race items (Rules Cyclopedia v.04), with flat racial Defence/Stealth bonuses as Active Effects, filed into a Races folder
 ```
 
 ## Extending this system

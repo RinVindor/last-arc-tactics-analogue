@@ -111,8 +111,8 @@ LAST_ARC.weaponSkills = {
   unarmed: { label: "LASTARC.WeaponSkillUnarmed", attribute: "str" }
 };
 
-// Class-Skill lists (Chapter 16 Beast baseline, p.206; Chapter 15
-// Nonheroic Characters, p.191) — used only by
+// Class-Skill lists (Chapter 16 Beast baseline, p.277; Chapter 15
+// Nonheroic Characters, p.249) — used only by
 // helpers/creature-category.mjs#resolveClassSkills to restrict which
 // Skills/Weapon Skills a Beast-type actor's Trained/Proficient checkbox
 // is mechanically effective for (see LAST_ARC.beastCreatureCategoryBenefitDefaults's
@@ -125,7 +125,7 @@ LAST_ARC.beastClassSkills = {
 };
 
 LAST_ARC.nonheroicClassSkills = {
-  // Every skill except Spellcraft (Chapter 15, p.191).
+  // Every skill except Spellcraft (Chapter 15, p.249).
   skills: ["acrobatics", "alchemy", "athletics", "deception", "disable", "lore", "medicine", "perception", "perform", "persuasion", "pilot", "ride", "smithing", "stealth", "survival"],
   weaponSkills: ["oneHanded", "twoHanded", "lightWeapon", "ranged", "unarmed"]
 };
@@ -175,9 +175,10 @@ LAST_ARC.armorCheckPenalty = {
   mystic: -2
 };
 
-// Chapter 5's skill table "Use Armour Check Penalty?" column — every
-// Weapon Skill, plus this subset of the general Skills list.
-LAST_ARC.armorCheckPenaltySkills = ["acrobatics", "athletics", "pilot", "ride", "stealth", "survival"];
+// Chapter 5's skill table "Armour Check Penalty?" column (Rules
+// Cyclopedia v.04, p.60) — every Weapon Skill, plus this subset of the
+// general Skills list.
+LAST_ARC.armorCheckPenaltySkills = ["acrobatics", "alchemy", "athletics", "disable", "perform", "pilot", "ride", "smithing", "spellcraft", "stealth"];
 
 /* -------------------------------------------- */
 /*  Break Gauge (Chapter 10: Combat)             */
@@ -633,7 +634,7 @@ LAST_ARC.nonLivingCreatureCategories = ["undead", "construct"];
 //    (every field off/null) — used for any non-Beast actor, or a Beast
 //    with no Creature Category item at all.
 //  - LAST_ARC.beastCreatureCategoryBenefitDefaults: the Beast baseline
-//    itself (Chapter 16, p.206 — "Beasts" is also one of the ten
+//    itself (Chapter 16, p.277 — "Beasts" is also one of the ten
 //    categories, and every other category's own entry below is written
 //    as "progresses as a beast, however...", i.e. as a delta against
 //    this same baseline) — used for every Beast-type actor, including
@@ -708,7 +709,7 @@ LAST_ARC.creatureCategoryBenefitDefaults = {
   noStartingTechnicks: false
 };
 
-// The Beast baseline itself (Chapter 16, p.206): "Beasts gain 5+Vit HP
+// The Beast baseline itself (Chapter 16, p.277): "Beasts gain 5+Vit HP
 // each level... Beasts do not gain hero points, talents, or starting
 // technicks... Beasts gain 1 attribute point every 4th level... Beasts
 // use a d8 for initiative... Beasts are trained in the following class

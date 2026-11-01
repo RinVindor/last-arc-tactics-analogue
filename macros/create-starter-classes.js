@@ -35,54 +35,75 @@
  *  4. Drag any of them onto a character or NPC sheet to add that class.
  */
 
+// Numbers per Rules Cyclopedia v.04, Chapter 3 (p.34-54). classSkills
+// and startingGold are reference text in the description — the class
+// item has no fields for them.
 const CLASSES = [
   {
     name: "Bard",
+    page: 36,
     hitDie: { start: 24, perLevel: 5 },
     manaDie: { start: 6, perLevel: 2 },
     initiativeDie: "d6",
     defenceBonus: { reflex: 2, fortitude: 0, will: 1 },
-    trainedSkills: 6
+    trainedSkills: 6,
+    startingGold: 750,
+    classSkills: "1-Handed, 2-Handed, Acrobatics, Alchemy, Athletics, Deception, Light Weapon, Lore (taken individually), Perception, Perform (taken individually), Persuasion, Pilot, Ranged, Ride, Smithing, Stealth, Survival, Unarmed"
   },
   {
     name: "Initiate",
+    page: 39,
     hitDie: { start: 18, perLevel: 4 },
     manaDie: { start: 12, perLevel: 3 },
     initiativeDie: "d12",
     defenceBonus: { reflex: 0, fortitude: 1, will: 2 },
-    trainedSkills: 4
+    trainedSkills: 4,
+    startingGold: 500,
+    classSkills: "1-Handed, 2-Handed, Alchemy, Athletics, Deception, Light Weapon, Lore (taken individually), Medicine, Perception, Persuasion, Ranged, Ride, Smithing, Spellcraft, Survival, Unarmed"
   },
   {
     name: "Mage",
+    page: 42,
     hitDie: { start: 18, perLevel: 4 },
     manaDie: { start: 12, perLevel: 3 },
     initiativeDie: "d12",
     defenceBonus: { reflex: 1, fortitude: 0, will: 2 },
-    trainedSkills: 4
+    trainedSkills: 4,
+    startingGold: 500,
+    classSkills: "1-Handed, 2-Handed, Alchemy, Light Weapon, Lore (taken individually), Perception, Persuasion, Ranged, Ride, Smithing, Spellcraft, Unarmed"
   },
   {
     name: "Ranger",
+    page: 45,
     hitDie: { start: 30, perLevel: 6 },
     manaDie: { start: 6, perLevel: 2 },
     initiativeDie: "d8",
     defenceBonus: { reflex: 1, fortitude: 2, will: 0 },
-    trainedSkills: 6
+    trainedSkills: 6,
+    startingGold: 750,
+    classSkills: "1-Handed, 2-Handed, Acrobatics, Alchemy, Athletics, Disable, Light Weapon, Lore (taken individually), Medicine, Perception, Persuasion, Pilot, Ranged, Ride, Smithing, Stealth, Survival, Unarmed"
   },
   {
     name: "Rogue",
+    page: 48,
     hitDie: { start: 24, perLevel: 5 },
     manaDie: { start: 6, perLevel: 2 },
     initiativeDie: "d4",
     defenceBonus: { reflex: 2, fortitude: 1, will: 0 },
-    trainedSkills: 8
+    trainedSkills: 8,
+    startingGold: 750,
+    classSkills: "1-Handed, 2-Handed, Acrobatics, Alchemy, Athletics, Deception, Disable, Light Weapon, Lore (taken individually), Perception, Persuasion, Pilot, Ranged, Ride, Smithing, Stealth, Unarmed"
   },
   {
     name: "Warrior",
+    page: 51,
     hitDie: { start: 30, perLevel: 6 },
     manaDie: { start: 6, perLevel: 2 },
     initiativeDie: "d10",
     defenceBonus: { reflex: 0, fortitude: 2, will: 1 },
-    trainedSkills: 6
+    trainedSkills: 6,
+    startingGold: 1000,
+    classSkills: "1-Handed, 2-Handed, Acrobatics, Alchemy, Athletics, Light Weapon, Lore (taken individually), Perception, Persuasion, Pilot, Ranged, Ride, Smithing, Survival, Unarmed"
   }
 ];
 
@@ -116,7 +137,9 @@ const CLASSES = [
       type: "class",
       folder: classesFolder.id,
       system: {
-        description: "",
+        description: `<p><strong>Class Skills</strong> (trained in ${c.trainedSkills} + Int modifier): ${c.classSkills}.</p>`
+          + `<p><strong>Starting Gold:</strong> ${c.startingGold.toLocaleString("en-US")} gp. A character starting above 1st level adds half their current level's total XP.</p>`
+          + `<p><em>Rules Cyclopedia, ${c.name} (p.${c.page}).</em></p>`,
         level: 1,
         hitDie: c.hitDie,
         manaDie: c.manaDie,

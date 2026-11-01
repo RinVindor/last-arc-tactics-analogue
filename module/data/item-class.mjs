@@ -21,13 +21,13 @@ const { HTMLField, StringField, NumberField, SchemaField, ArrayField } = foundry
  * each leveled independently via its own `level` field below (see the
  * Classes tab in actor-sheet.mjs/character-sheet.hbs/npc-sheet.hbs).
  * LastArcActor#_prepareCharacterData sums every class-type item's own
- * `level` into the character's total level, and sums each item's own
- * hitDie/manaDie/defenceBonus contribution (scaled by that item's own
- * level) into HP/MP/Defences — same idea as a standard d20 multiclass
- * table, just without a shared class-level cross-reference chart, since
- * Chapter 12's own Advanced Class tables aren't in this system's source
- * material yet. initiativeDie is read from whichever class-type item
- * currently has the highest level (ties keep whichever was found first).
+ * `level` into the character's total level and follows the Rules
+ * Cyclopedia's multiclassing rules (Levelling Up, p.54): only the
+ * starting class (the first base Class added) grants its hitDie/manaDie
+ * `start`, every other class grants `perLevel` (minimum 1) for each of
+ * its levels; each Defence uses the highest defenceBonus of any one
+ * class rather than a sum; and initiativeDie is the highest of the base
+ * classes' dice (Advanced Classes have none).
  *
  * The item's own sheet (item-sheet.mjs/item-sheet.hbs) splits this data
  * across two tabs: General (description + a Features drop zone — drag
