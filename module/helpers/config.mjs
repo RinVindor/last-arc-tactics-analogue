@@ -196,6 +196,23 @@ LAST_ARC.breakGauge = [
   { label: "LASTARC.BreakGaugeStep5", penalty: -10, broken: true }
 ];
 
+// Injury & Dismemberment chart (Chapter 10, p.164): "Roll a d%, rolling
+// the % shown, or less, will impose the listed effect." Only the most
+// severe row the roll qualifies for applies (smallest chance wins). Applied as ActiveEffects by helpers/injuries.mjs; the
+// mechanical fields below are read back by getInjurySummary().
+//  - persistentSteps: persistent Break Gauge steps (the gauge can't be
+//    recovered above this many steps down while the injury remains).
+//  - checkPenalty: flat penalty to attribute checks and skill checks
+//    tied to that attribute.
+//  - halveSpeed / halveMaxBulk (severed leg), noTwoHanded /
+//    slowerReload (severed arm) are applied directly where those
+//    numbers are computed.
+LAST_ARC.injuryTable = [
+  { key: "injury", chance: 90, label: "LASTARC.InjuryInjury", hint: "LASTARC.InjuryInjuryHint", img: "icons/svg/blood.svg", persistentSteps: 1 },
+  { key: "severedLeg", chance: 10, label: "LASTARC.InjurySeveredLeg", hint: "LASTARC.InjurySeveredLegHint", img: "icons/svg/bones.svg", checkPenalty: { agi: -5 }, halveSpeed: true, halveMaxBulk: true },
+  { key: "severedArm", chance: 5, label: "LASTARC.InjurySeveredArm", hint: "LASTARC.InjurySeveredArmHint", img: "icons/svg/bones.svg", checkPenalty: { str: -5, agi: -5 }, noTwoHanded: true, slowerReload: true }
+];
+
 /* -------------------------------------------- */
 /*  Base Classes                                 */
 /* -------------------------------------------- */
