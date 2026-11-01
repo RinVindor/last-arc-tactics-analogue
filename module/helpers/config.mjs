@@ -918,7 +918,10 @@ LAST_ARC.statusImmunityIds = [
   "blinded", "confused", "cursedAgony", "cursedExhaustion", "cursedMisfortune",
   "cursedWithering", "cursedDim", "cursedDoom", "diseased", "drenched", "oiled",
   "paralysed", "petrified", "silenced", "asleep", "slowed", "toad", "zombified",
-  "poison"
+  "poison",
+  // Afflictions (Chapter 15): liches, and anyone whose curse has become
+  // the full affliction, are immune to both curses.
+  "cursedLycanthropy", "cursedVampyrism"
 ];
 
 // Localization keys for each of the ids above — deliberately its own
@@ -949,7 +952,9 @@ LAST_ARC.statusImmunityLabels = {
   slowed: "LASTARC.ConditionSlowed",
   toad: "LASTARC.ConditionToad",
   zombified: "LASTARC.ConditionZombified",
-  poison: "LASTARC.RecurringKindPoison"
+  poison: "LASTARC.RecurringKindPoison",
+  cursedLycanthropy: "LASTARC.ConditionCurseLycanthropy",
+  cursedVampyrism: "LASTARC.ConditionCurseVampyrism"
 };
 
 /* -------------------------------------------- */

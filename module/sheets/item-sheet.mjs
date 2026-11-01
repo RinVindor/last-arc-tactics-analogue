@@ -23,6 +23,8 @@ const CONCEPTUAL_TYPES = [
   // Chapter 17 optional rules: a learned ability and a birth sign, not
   // possessions (the Relic that teaches a Last Resort is a Gear item).
   "lastResort", "starSign",
+  // Chapter 15: a condition of the body and soul, not a possession.
+  "affliction",
   // A permanent ship fixture, not a tradeable possession with its own
   // Bulk/Price — see item-artillery.mjs's own header comment.
   "artillery"
@@ -418,6 +420,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     // Chapter 17 optional rules (see helpers/optional-rules.mjs).
     context.aetheryteEnabled = optionalRuleEnabled("aetheryteShards");
     context.shardKindOptions = Object.entries(SHARD_KINDS).map(([key, label]) => ({ key, label: game.i18n.localize(label) }));
+    context.afflictionAttributes = Object.entries(LAST_ARC.attributes).map(([key, label]) => ({
+      key, label: game.i18n.localize(label), value: this.item.system.adjustments?.[key] ?? 0
+    }));
     context.starSignSkills = Object.entries(LAST_ARC.skills).map(([key, s]) => ({
       key, label: game.i18n.localize(s.label), checked: !!this.item.system.skills?.[key]
     }));

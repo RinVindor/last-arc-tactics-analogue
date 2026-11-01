@@ -27,3 +27,7 @@
 {{#if (eq item.system.category "relic")}}
 <a data-action="itemStudyRelic" title="{{localize 'LASTARC.RelicStudy'}}"><i class="fa-solid fa-book-open"></i></a>
 {{/if}}
+{{! Traps and Hazards (Chapter 14): rolls against every targeted token. }}
+{{#if (or (eq item.system.category "trap") (eq item.system.category "hazard"))}}
+<a data-action="itemTriggerTrap" title="{{localize 'LASTARC.TrapTrigger'}}"><i class="fa-solid fa-burst"></i></a>
+{{/if}}

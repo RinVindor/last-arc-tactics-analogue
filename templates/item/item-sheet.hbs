@@ -561,6 +561,51 @@
     </div>
     {{/if}}
 
+    {{#if (or (eq system.category "trap") (eq system.category "hazard"))}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>{{localize "LASTARC.TrapHint"}}</label>
+    </div>
+    <div class="field-row">
+      <label>CR</label>
+      <input type="number" class="narrow-input" name="system.trap.cr" value="{{system.trap.cr}}" min="0">
+      <label>{{localize "LASTARC.TrapAutoHitLabel"}}</label>
+      <input type="checkbox" name="system.trap.autoHit" {{#if system.trap.autoHit}}checked{{/if}}>
+      <label>{{localize "LASTARC.TrapAttackBonus"}}</label>
+      <input type="number" class="narrow-input" name="system.trap.attackBonus" value="{{system.trap.attackBonus}}">
+      <label>vs</label>
+      <select name="system.trap.defence">
+        {{#each defenceOptions as |d|}}
+        <option value="{{d.key}}" {{#if (eq d.key ../system.trap.defence)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.TrapDamageFormula"}}</label>
+      <input type="text" name="system.trap.damageFormula" value="{{system.trap.damageFormula}}" placeholder="e.g. 3d6">
+      <label>Damage Type</label>
+      <select name="system.trap.damageType">
+        <option value="" {{#unless system.trap.damageType}}selected{{/unless}}></option>
+        {{#each damageTypeOptions as |d|}}
+        <option value="{{d.key}}" {{#if (eq d.key ../system.trap.damageType)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.TrapHalfOnMiss"}}</label>
+      <input type="checkbox" name="system.trap.halfOnMiss" {{#if system.trap.halfOnMiss}}checked{{/if}}>
+      <label>{{localize "LASTARC.TrapIgnoreDR"}}</label>
+      <input type="checkbox" name="system.trap.ignoreDR" {{#if system.trap.ignoreDR}}checked{{/if}}>
+      <label>{{localize "LASTARC.LastResortExplodeDice"}}</label>
+      <input type="number" class="narrow-input" name="system.trap.explodeExtraDice" value="{{system.trap.explodeExtraDice}}" min="1">
+      <label>{{localize "LASTARC.TrapDetectDC"}}</label>
+      <input type="number" class="narrow-input" name="system.trap.detectDC" value="{{system.trap.detectDC}}" min="0">
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.TrapOnHit"}}</label>
+      <input type="text" name="system.trap.onHit" value="{{system.trap.onHit}}" placeholder="e.g. -1 persistent Break Gauge step (nothing on miss)">
+    </div>
+    {{/if}}
+
     {{#if (eq system.category "relic")}}
     <div class="field-row description" style="margin-top: 4px;">
       <label>{{localize "LASTARC.RelicHint"}}</label>
@@ -609,6 +654,22 @@
       </select>
       <label>{{localize "LASTARC.LastResortExplodeDice"}}</label>
       <input type="number" class="narrow-input" name="system.damage.explodeExtraDice" value="{{system.damage.explodeExtraDice}}" min="1">
+    </div>
+    {{/if}}
+
+    {{#if (eq item.type "affliction")}}
+    <div class="field-row description">
+      <label>{{localize "LASTARC.AfflictionHint"}}</label>
+    </div>
+    <div class="field-row">
+      {{#each afflictionAttributes as |a|}}
+      <label>{{a.label}}</label>
+      <input type="number" class="narrow-input" name="system.adjustments.{{a.key}}" value="{{a.value}}">
+      {{/each}}
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.AfflictionNaturalDR"}}</label>
+      <input type="checkbox" name="system.naturalDR" {{#if system.naturalDR}}checked{{/if}}>
     </div>
     {{/if}}
 

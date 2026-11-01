@@ -62,7 +62,8 @@
       "creatureCategory": {},
       "artillery": {},
       "lastResort": {},
-      "starSign": {}
+      "starSign": {},
+      "affliction": {}
     }
   },
   "grid": {

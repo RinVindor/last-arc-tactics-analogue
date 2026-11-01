@@ -13,6 +13,7 @@ import { placeAreaTemplate } from "../helpers/area-template.mjs";
 import { useAeonUltimate } from "../helpers/summoning.mjs";
 import { applyInfusionBonuses, infuseShard } from "../helpers/aetheryte.mjs";
 import { useLastResort, studyRelic } from "../helpers/last-resorts.mjs";
+import { triggerTrap } from "../helpers/traps.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 
 // Physical equipment types that track Object Statistics (Chapter 10:
@@ -433,6 +434,12 @@ export default class LastArcItem extends Item {
   async study() {
     if (this.type !== "gear" || this.system.category !== "relic") return;
     return studyRelic(this);
+  }
+
+  /** Trigger this trap or hazard against the user's targets (Chapter 14). */
+  async trigger() {
+    if (this.type !== "gear" || !["trap", "hazard"].includes(this.system.category)) return;
+    return triggerTrap(this);
   }
 
   /**

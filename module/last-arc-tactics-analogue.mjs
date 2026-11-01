@@ -22,6 +22,7 @@ import LastArcClassFeatureData from "./data/item-class-feature.mjs";
 import LastArcTalentData from "./data/item-talent.mjs";
 import LastArcLastResortData from "./data/item-last-resort.mjs";
 import LastArcStarSignData from "./data/item-star-sign.mjs";
+import LastArcAfflictionData from "./data/item-affliction.mjs";
 import LastArcSizeData from "./data/item-size.mjs";
 import LastArcEthosData from "./data/item-ethos.mjs";
 import LastArcTraitData from "./data/item-trait.mjs";
@@ -237,6 +238,8 @@ Hooks.once("init", async () => {
   // Chapter 17 optional rules — see helpers/optional-rules.mjs.
   CONFIG.Item.dataModels.lastResort = LastArcLastResortData;
   CONFIG.Item.dataModels.starSign = LastArcStarSignData;
+  // Chapter 15 afflictions (Lichdom, Lycanthropy, Vampyrism).
+  CONFIG.Item.dataModels.affliction = LastArcAfflictionData;
 
   // ----- Sheets -----
   const DocumentSheetConfig = foundry.applications.apps.DocumentSheetConfig;
@@ -504,12 +507,12 @@ Hooks.once("init", async () => {
     img: "icons/svg/skull.svg"
   });
 
-  // Curse: Lycanthropy / Vampyrism — bare placeholder toggles. Both
-  // point to the book's own Afflictions chapter (attribute
-  // adjustments, transformation rules, unique talent trees) which
-  // isn't built yet; these exist now purely as status markers so a
-  // creature can be flagged as afflicted, and will get real mechanics
-  // once Afflictions is built.
+  // Curse: Lycanthropy / Vampyrism — the contracted-but-not-yet-turned
+  // stage (Chapter 15, Accursed Bite / Create Spawn): if not removed
+  // before the next full moon (lycanthropy) or within three days
+  // (vampyrism), the GM replaces it with the Affliction item, which
+  // carries the real mechanics (data/item-affliction.mjs). Liches and
+  // the afflicted are immune to both (LAST_ARC.statusImmunityIds).
   registerStatusEffect({
     id: "cursedLycanthropy",
     name: "LASTARC.ConditionCurseLycanthropy",

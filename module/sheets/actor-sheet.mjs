@@ -49,6 +49,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemApplyPoison: LastArcCharacterSheet.#onItemApplyPoison,
       itemInfuseShard: LastArcCharacterSheet.#onItemInfuseShard,
       itemStudyRelic: LastArcCharacterSheet.#onItemStudyRelic,
+      itemTriggerTrap: LastArcCharacterSheet.#onItemTriggerTrap,
       resetLastResortDay: LastArcCharacterSheet.#onResetLastResortDay,
       effectCreate: LastArcCharacterSheet.#onEffectCreate,
       effectEdit: LastArcCharacterSheet.#onEffectEdit,
@@ -131,7 +132,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    * multiclassing, so any number of those may be dropped on (each
    * leveled independently on the Classes sub-tab — see item-class.mjs).
    */
-  static SINGLETON_TYPES = ["race", "size", "ethos", "temperament", "naturalArmor", "creatureCategory", "starSign"];
+  static SINGLETON_TYPES = ["race", "size", "ethos", "temperament", "naturalArmor", "creatureCategory", "starSign", "affliction"];
 
   /**
    * dnd5e-style sheet lock: while locked (the default, per-document —
@@ -633,6 +634,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.lastResortLimit = maxLastResorts(level);
     context.lastResortUsedToday = !!this.actor.getFlag(game.system.id, LAST_RESORT_USED_FLAG);
     context.starSignItem = this.actor.items.find(i => i.type === "starSign") ?? null;
+    context.afflictionItem = this.actor.items.find(i => i.type === "affliction") ?? null;
     context.showStarSign = optionalRuleEnabled("zodiac") || !!context.starSignItem;
     context.aetheryteEnabled = optionalRuleEnabled("aetheryteShards");
 
@@ -1334,6 +1336,12 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   static #onItemStudyRelic(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     this.actor.items.get(itemId)?.study();
+  }
+
+  /** Trigger a trap or hazard against the user's targets (Chapter 14). */
+  static #onItemTriggerTrap(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.trigger();
   }
 
   /** Manually clear today's Last Resort use (normally cleared by a full day's rest). */
