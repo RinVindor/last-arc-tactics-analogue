@@ -353,16 +353,32 @@ as the foundation for everything else:
   Casting/Performing Defensively and Ranged Into Melee toggles are used
   as the defaults instead.
 
+- **Death, the Hero Point save, and Injury & Dismemberment** (Chapter
+  10, p.164/170). When a hit beats a character's Break Threshold while
+  they're at or reduced to 0 HP, a "Death's Door" card is posted to chat.
+  Its owner (or the GM) picks **Spend Hero Point** (only offered while
+  one is left today) or **Accept Death**. Spending one drops the
+  character to 0 HP at the bottom of the Break Gauge, Unconscious and
+  Prone, then rolls a d% on the Injury & Dismemberment chart. Only the
+  most severe row the roll qualifies for is applied, as an Active
+  Effect on the Effects tab:
+  - **Injury**: one persistent Break Gauge step; recovery can't climb
+    past it until the effect is deleted (intensive care).
+  - **Severed Leg**: -5 on Agi checks and Agi skills, speed and max
+    Bulk halved (cannot charge is a reminder).
+  - **Severed Arm**: -5 on Str and Agi checks and skills, 2-handed
+    weapon attacks are refused, reloading takes one action step longer.
+  Disabling an injury effect (e.g. for a prosthesis) suspends it.
+  Accepting death applies the Defeated status and marks the combatant
+  defeated. Nothing is killed without a click. The 10-turn Vit check to
+  regain consciousness is still manual.
+
 ### Not yet built (candidates for the next pass)
 
-- Hero Point death-save and the Injury & Dismemberment table (page 170)
-  aren't automated — flagged in chat as a manual prompt when a hit both
-  beats the Break Threshold and lands at/brings a target to 0 HP.
-- "Can't fight, cast, or perform defensively while Grabbed" is only
-  enforced for casting and performing (the Roll Options dialog disables
-  the defensive option). Fight Defensively (-5 to attacks, +2 Ref until
-  your next turn) isn't automated at all yet, since it needs a Ref bonus
-  that lasts until your next turn. Fall Prone is also still reference-only
+- "Can't fight, cast, or perform defensively while Grabbed" isn't
+  enforced — there's no action-blocking hook in this system, so a
+  Grabbed character can still technically use any action; this is a
+  manual table reminder for now. Fall Prone is also still reference-only
   (self-targeted, no roll/target to hook the automatic status-application
   onto) — toggle Prone on your own token via the Token HUD after using it.
 - The various conditions spells can inflict (blinded, silenced,

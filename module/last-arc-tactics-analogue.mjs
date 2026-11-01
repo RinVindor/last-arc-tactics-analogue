@@ -49,6 +49,7 @@ import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets }
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
 import { triggerRecurringEffect } from "./dice.mjs";
 import { registerItemPilesIntegration } from "./helpers/item-piles-integration.mjs";
+import { registerLethalBlowHooks } from "./helpers/injuries.mjs";
 import {
   checkConfusionStartOfTurn,
   checkParalysisStartOfTurn,
@@ -787,6 +788,8 @@ Hooks.on("combatStart", async (combat) => {
  * currently cursed with Misfortune ("the cursed creature cannot reroll
  * d20 results" — Chapter 13).
  */
+registerLethalBlowHooks();
+
 Hooks.on("renderChatMessageHTML", (message, html) => {
   const rerollable = message.getFlag(game.system.id, "rerollable");
   if (!rerollable || message.getFlag(game.system.id, "rerollUsed")) return;

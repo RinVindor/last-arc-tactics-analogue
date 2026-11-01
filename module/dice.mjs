@@ -827,6 +827,12 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const skillKey = weapon.system.skill;
   const skill = actor.system.weaponSkills[skillKey];
 
+  // Severed Arm (Chapter 10, p.164): "can't use 2-handed weapons".
+  if (skillKey === "twoHanded" && (actor.system.injuries?.severedArm ?? 0) > 0) {
+    ui.notifications?.warn(game.i18n.format("LASTARC.InjuryNoTwoHanded", { name: actor.name, weapon: weapon.name }));
+    return null;
+  }
+
   // Weapon Category proficiency (Chapter 7) — a separate, finer-grained
   // layer from the broad Weapon Skill above: stacks its own flat
   // nonProficientWeaponPenalty on top when the wielder hasn't taken the

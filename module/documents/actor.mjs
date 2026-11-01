@@ -5,6 +5,7 @@ import { CURRENCY_PERSONAL_KEY, getCoinBulkRate } from "../helpers/currencies.mj
 import { getActiveRecurringEffects } from "../helpers/recurring-effects.mjs";
 import { isImmuneToStatus } from "../helpers/status-immunity.mjs";
 import { hasAdditionalTrait } from "../helpers/additional-traits.mjs";
+import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
@@ -391,6 +392,12 @@ export default class LastArcActor extends Actor {
     system.breakGauge.penalty = gaugeTier.penalty;
     system.breakGauge.broken = !!gaugeTier.broken;
 
+    // ----- Injury & Dismemberment (Chapter 10, p.164) — tallied from the
+    // injury ActiveEffects helpers/injuries.mjs creates. Read below by
+    // skills, Bulk, and speed, and by rollAttribute/shiftBreakGauge. -----
+    const injuries = getInjurySummary(this);
+    system.injuries = injuries;
+
     // ----- Equipped armour: find the most-restrictive Max Agility Bonus
     // cap among all equipped pieces (Chapter 10), factoring in each
     // piece's own socketed Material adjustment. null = uncapped. -----
@@ -655,6 +662,10 @@ export default class LastArcActor extends Actor {
       max: 5 + strScore,
       overencumberedAt: 10 + strScore
     };
+    // Severed Leg: "max bulk reduced by 1/2" (once per severed leg).
+    for (let i = 0; i < injuries.severedLeg; i++) {
+      system.bulkCarried.max = Math.floor(system.bulkCarried.max / 2);
+    }
     system.bulkCarried.state = (system.bulkCarried.total > system.bulkCarried.overencumberedAt)
       ? "overencumbered"
       : (system.bulkCarried.total > system.bulkCarried.max ? "encumbered" : "normal");
@@ -692,7 +703,8 @@ export default class LastArcActor extends Actor {
       // doesn't match "attribute mod + trained + misc" at a glance — see
       // context.skills in actor-sheet.mjs.
       target.sizeBonus = beastStealthMod;
-      target.total = attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty + armourPenalty + beastStealthMod + swarmSkillBonus;
+      target.total = attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty + armourPenalty + beastStealthMod + swarmSkillBonus
+        + (injuries.checkPenalty[skill.attribute] ?? 0);
     }
 
     // ----- Weapon Skills (Chapter 5): non-proficient use applies a flat
@@ -760,6 +772,14 @@ export default class LastArcActor extends Actor {
     // zeroed by Grabbed) is left alone rather than floored up to 1.
     // -10 to Acrobatics/Athletics is a flat modifier and is handled by
     // real changes on the status itself.
+    // Severed Leg (Chapter 10, p.164): "speed... reduced by 1/2" — once
+    // per severed leg, applied before Slow so both stack.
+    for (let i = 0; i < (system.injuries?.severedLeg ?? 0); i++) {
+      for (const key of Object.keys(LAST_ARC.movementTypes)) {
+        system.speed[key] = Math.floor(system.speed[key] / 2);
+      }
+    }
+
     if (this.statuses?.has("slowed")) {
       for (const key of Object.keys(LAST_ARC.movementTypes)) {
         if (system.speed[key] > 0) {
@@ -783,7 +803,7 @@ export default class LastArcActor extends Actor {
     return rollLastArcCheck({
       actor: this,
       parts: ["@mod"],
-      data: { mod: attr.mod + (attr.misc ?? 0) + this.system.breakGauge.penalty },
+      data: { mod: attr.mod + (attr.misc ?? 0) + this.system.breakGauge.penalty + (this.system.injuries?.checkPenalty?.[attributeKey] ?? 0) },
       flavor: game.i18n.format("LASTARC.RollAttributeCheck", { attribute: label })
     });
   }
@@ -886,7 +906,18 @@ export default class LastArcActor extends Actor {
    */
   async shiftBreakGauge(delta) {
     const current = this.system.breakGauge.value;
-    const next = Math.min(5, Math.max(0, current + delta));
+    let next = Math.min(5, Math.max(0, current + delta));
+    // Persistent steps from injuries (Chapter 10: "a recovery action will
+    // not work if the Break Gauge penalty is persistent") — recovery can't
+    // climb above them until the injury effect is removed.
+    const persistentFloor = this.system.injuries?.persistentSteps ?? 0;
+    if (delta < 0 && next < persistentFloor) {
+      next = Math.min(current, persistentFloor);
+      if (next === current) {
+        ui.notifications?.warn(game.i18n.format("LASTARC.BreakGaugePersistentBlocked", { name: this.name }));
+        return;
+      }
+    }
     if (next === current) return;
     return this.update({ "system.breakGauge.value": next });
   }
@@ -905,12 +936,11 @@ export default class LastArcActor extends Actor {
    * Threshold, the Break Gauge worsens by exactly one step, however far
    * over the threshold the hit was.
    *
-   * Full Injury & Dismemberment rolls and the Hero Point death-save
-   * (also triggered per the book when a Break-Threshold-beating hit
-   * lands while the target is at, or reduced to, 0 HP) aren't automated
-   * here — the returned summary flags that case (`lethalRisk`) so the
-   * caller can surface it as a manual prompt instead of the system
-   * silently killing a character.
+   * When a Break-Threshold-beating hit lands while the target is at,
+   * or reduced to, 0 HP (`lethalRisk`), the death prompt card from
+   * helpers/injuries.mjs is posted: the owner either spends a Hero Point
+   * (unconscious + Injury & Dismemberment roll) or accepts death. The
+   * system never kills a character without that click.
    *
    * Also wakes a Sleeping creature (Chapter 13: "Any damage wakes the
    * creature, unless the damage is from a poison or effect that was
@@ -1013,6 +1043,9 @@ export default class LastArcActor extends Actor {
       await this.toggleStatusEffect("asleep", { active: false });
     }
 
+    const lethalRisk = beatsThreshold && (hpBefore <= 0 || hpAfter <= 0);
+    if (lethalRisk) await promptLethalBlow(this);
+
     return {
       rawAmount,
       damageReduction: dr,
@@ -1024,7 +1057,7 @@ export default class LastArcActor extends Actor {
       absorbedByTemp,
       beatsThreshold,
       gaugeShifted,
-      lethalRisk: beatsThreshold && (hpBefore <= 0 || hpAfter <= 0),
+      lethalRisk,
       affinity,
       immune: false
     };

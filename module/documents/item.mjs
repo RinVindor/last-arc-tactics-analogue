@@ -632,7 +632,11 @@ export default class LastArcItem extends Item {
    */
   get reloadActionCategory() {
     const hasQuickReload = this.actor?.items.some(i => i.type === "technick" && i.name === "Quick Reload");
-    return hasQuickReload ? "minor" : "secondary";
+    // Severed Arm (Chapter 10, p.164): "increase the reload action by 1 step".
+    const steps = ["minor", "secondary", "primary"];
+    const base = hasQuickReload ? 0 : 1;
+    const slower = (this.actor?.system.injuries?.severedArm ?? 0) > 0 ? 1 : 0;
+    return steps[Math.min(steps.length - 1, base + slower)];
   }
 
   /**
