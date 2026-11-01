@@ -141,7 +141,7 @@
   }
 
   const BONUS_TECHNICK_LEVELS = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20];
-  const bonusTechnickList = "Brawler I, Brawler II, Brawler III, Bull Rush, Cleave, Disruptive, Dual Wield I, Dual Wield II, Dual Wield III, HP Up, Improved Charge, Improved Disarm, Improved Initiative, Improved Shield Bash, Lunge, Mighty Strikes, Mounted Combat, Pin, Pole Fighter, Power Attack, Powerful Charge, Quick Draw, Rapid Counter, Rapid Strike, Running Attack, Shake it Off, Shield Bash, Skill Focus, Skill Training, Tactical Guard, Tactical Withdrawal, Threshold Up, Throw, Trample, Trip, Unseat, Whirlwind Attack";
+  const bonusTechnickList = "Brawler I, Brawler II, Brawler III, Bull Rush, Cleave, Crush, Disruptive, Dual Wield I, Dual Wield II, Dual Wield III, HP Up, Improved Charge, Improved Disarm, Improved Initiative, Improved Shield Bash, Lunge, Mighty Strikes, Mounted Combat, Pin, Pole Fighter, Power Attack, Powerful Charge, Quick Draw, Rapid Counter, Rapid Strike, Running Attack, Shake it Off, Shield Bash, Skill Focus, Skill Training, Tactical Guard, Tactical Withdrawal, Threshold Up, Throw, Trample, Trip, Unseat, Whirlwind Attack";
   for (const level of BONUS_TECHNICK_LEVELS) {
     const feature = await findOrCreate("classFeature", `Bonus Technick (Level ${level})`, {
       description: `<p>Choose one bonus technick you meet the prerequisites for from: ${bonusTechnickList}.</p><p>Drag your chosen Technick item onto your character sheet once you've picked it.</p>`,

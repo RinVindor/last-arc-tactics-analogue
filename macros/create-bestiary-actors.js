@@ -345,8 +345,14 @@ const BESTIARY_DATA = [{"name":"Hippogryph, Pygmy","cr":1,"xp":200,"level":2,"ca
       skills: {},
       weaponSkills: {}
     };
-    for (const s of c.skillsOverride) system.skills[s.key] = { trained: false, misc: s.misc };
-    for (const w of c.weaponSkillsOverride) system.weaponSkills[w.key] = { proficient: false, misc: w.misc };
+    // The precomputed misc deltas predate skills adding half level
+    // (Chapter 5, p.58), so take that back out to keep printed totals
+    // exact. Weapon Skill deltas also never offset the -5 non-proficient
+    // penalty that Proficient FALSE applies, so add it back.
+    const halfLevel = Math.floor(c.level / 2);
+    const proficiencyOffset = -(CONFIG.LASTARC?.nonProficientWeaponPenalty ?? -5);
+    for (const s of c.skillsOverride) system.skills[s.key] = { trained: false, misc: s.misc - halfLevel };
+    for (const w of c.weaponSkillsOverride) system.weaponSkills[w.key] = { proficient: false, misc: w.misc - halfLevel + proficiencyOffset };
 
     // HP/MP current value: start at max. The live formula (hpPerLevel *
     // level + miscMax, etc.) isn't known until Foundry actually prepares
