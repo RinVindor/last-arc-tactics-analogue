@@ -11,6 +11,8 @@ import {
 } from "../dice.mjs";
 import { placeAreaTemplate } from "../helpers/area-template.mjs";
 import { useAeonUltimate } from "../helpers/summoning.mjs";
+import { applyInfusionBonuses, infuseShard } from "../helpers/aetheryte.mjs";
+import { useLastResort, studyRelic } from "../helpers/last-resorts.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 
 // Physical equipment types that track Object Statistics (Chapter 10:
@@ -232,6 +234,12 @@ export default class LastArcItem extends Item {
       system.materialDrBonus = material?.system.drBonus ?? 0;
       system.materialMaxAgiBonusChange = material?.system.maxAgiBonusChange ?? 0;
     }
+
+    // ----- Aetheryte Shard infusions (Chapter 17 optional rule) — sets
+    // totalAtkBonus/totalDamageBonus (weapons), totalPerformBonus
+    // (instruments) and shardDrBonus (armour), which dice.mjs and
+    // LastArcActor read in place of the Material-only values. -----
+    applyInfusionBonuses(this);
   }
 
   /**
@@ -408,9 +416,23 @@ export default class LastArcItem extends Item {
    * table, since technick effects vary too widely to auto-resolve.
    */
   async rollUse() {
-    if (this.type !== "technick") return;
     if (!this.actor) return;
+    // A Last Resort (Chapter 17) shares the technick row's Use button.
+    if (this.type === "lastResort") return useLastResort(this);
+    if (this.type !== "technick") return;
     return rollTechnickUse(this);
+  }
+
+  /** Infuse this Aetheryte Shard into one of the owner's items (Chapter 17). */
+  async infuse() {
+    if (this.type !== "gear" || this.system.category !== "aetheryteShard") return;
+    return infuseShard(this);
+  }
+
+  /** Study this Relic to learn its Last Resort (Chapter 17). */
+  async study() {
+    if (this.type !== "gear" || this.system.category !== "relic") return;
+    return studyRelic(this);
   }
 
   /**

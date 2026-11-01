@@ -5,6 +5,8 @@ import { RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
 import { tryRemoveRecurringEffect, triggerRecurringEffect } from "../dice.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { getSummoningContext, summonAeon, summonElemental, commandSummon, unsummon, resetSummonDaily } from "../helpers/summoning.mjs";
+import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
+import { maxLastResorts, lastResortFormula, LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -45,6 +47,9 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemPlaceTemplate: LastArcCharacterSheet.#onItemPlaceTemplate,
       itemApplyToWeapon: LastArcCharacterSheet.#onItemApplyToWeapon,
       itemApplyPoison: LastArcCharacterSheet.#onItemApplyPoison,
+      itemInfuseShard: LastArcCharacterSheet.#onItemInfuseShard,
+      itemStudyRelic: LastArcCharacterSheet.#onItemStudyRelic,
+      resetLastResortDay: LastArcCharacterSheet.#onResetLastResortDay,
       effectCreate: LastArcCharacterSheet.#onEffectCreate,
       effectEdit: LastArcCharacterSheet.#onEffectEdit,
       effectDelete: LastArcCharacterSheet.#onEffectDelete,
@@ -126,7 +131,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    * multiclassing, so any number of those may be dropped on (each
    * leveled independently on the Classes sub-tab — see item-class.mjs).
    */
-  static SINGLETON_TYPES = ["race", "size", "ethos", "temperament", "naturalArmor", "creatureCategory"];
+  static SINGLETON_TYPES = ["race", "size", "ethos", "temperament", "naturalArmor", "creatureCategory", "starSign"];
 
   /**
    * dnd5e-style sheet lock: while locked (the default, per-document —
@@ -611,6 +616,25 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       Object.entries(LAST_ARC.performMethods).map(([key, m]) => [key, game.i18n.localize(m.label)])
     );
     context.technicks = this.actor.items.filter(i => i.type === "technick").sort(bySort);
+
+    // Chapter 17 optional rules. A section still shows while its rule is
+    // off if the actor already has something in it, so nothing vanishes
+    // from the sheet when a GM turns a rule off.
+    const level = system.details?.level ?? 1;
+    context.lastResorts = this.actor.items.filter(i => i.type === "lastResort").sort(bySort).map(item => ({
+      id: item.id,
+      img: item.img,
+      name: item.name,
+      talentTree: item.system.talentTree,
+      formula: lastResortFormula(item, level)
+    }));
+    context.lastResortsEnabled = optionalRuleEnabled("lastResorts");
+    context.showLastResorts = context.lastResortsEnabled || context.lastResorts.length > 0;
+    context.lastResortLimit = maxLastResorts(level);
+    context.lastResortUsedToday = !!this.actor.getFlag(game.system.id, LAST_RESORT_USED_FLAG);
+    context.starSignItem = this.actor.items.find(i => i.type === "starSign") ?? null;
+    context.showStarSign = optionalRuleEnabled("zodiac") || !!context.starSignItem;
+    context.aetheryteEnabled = optionalRuleEnabled("aetheryteShards");
 
     // Bags (Chapter 10 container system) — each bag's own contents list
     // is already computed in LastArcItem#prepareDerivedData. containerOptions
@@ -1298,6 +1322,23 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   static #onItemRollUse(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     this.actor.items.get(itemId)?.rollUse();
+  }
+
+  /** Infuse an Aetheryte Shard into one of this actor's items (Chapter 17). */
+  static #onItemInfuseShard(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.infuse();
+  }
+
+  /** Study a Relic to learn its Last Resort (Chapter 17). */
+  static #onItemStudyRelic(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    this.actor.items.get(itemId)?.study();
+  }
+
+  /** Manually clear today's Last Resort use (normally cleared by a full day's rest). */
+  static async #onResetLastResortDay() {
+    await this.actor.unsetFlag(game.system.id, LAST_RESORT_USED_FLAG);
   }
 
   static async #onItemToggleEquip(event, target) {

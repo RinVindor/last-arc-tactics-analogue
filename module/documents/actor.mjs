@@ -7,6 +7,8 @@ import { isImmuneToStatus } from "../helpers/status-immunity.mjs";
 import { hasAdditionalTrait } from "../helpers/additional-traits.mjs";
 import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
+import { starSignSkillBonus } from "../helpers/zodiac.mjs";
+import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -492,7 +494,7 @@ export default class LastArcActor extends Actor {
       system.defences.reflex.total += (piece.system.defenceBonus.reflex ?? 0) + (piece.system.materialArmorRefBonus ?? 0)
         + (grantsAdvancedTraining ? 1 : 0);
       system.defences.fortitude.total += piece.system.defenceBonus.fortitude ?? 0;
-      armorDR += (piece.system.damageReduction ?? 0) + (piece.system.materialDrBonus ?? 0) + (grantsAdvancedTraining ? 2 : 0);
+      armorDR += (piece.system.damageReduction ?? 0) + (piece.system.materialDrBonus ?? 0) + (piece.system.shardDrBonus ?? 0) + (grantsAdvancedTraining ? 2 : 0);
     }
     // Natural Armour (Chapter 16): "Beasts gain DR 5 at 4th level...
     // does not stack with DR granted by armour" — the higher of the
@@ -690,6 +692,10 @@ export default class LastArcActor extends Actor {
     // "classSkills: 'all'" categories like Celestial.
     const classSkillSets = resolveClassSkills(categoryBenefits);
 
+    // Zodiac System (Chapter 17 optional rule): +2 to the Star Sign's
+    // associated skills.
+    const zodiacSkillBonus = starSignSkillBonus(this);
+
     // ----- Skills (including Break Gauge penalty, and Armour Check
     // Penalty for the subset of skills Chapter 5's table flags). -----
     for (const [key, skill] of Object.entries(LAST_ARC.skills)) {
@@ -715,9 +721,10 @@ export default class LastArcActor extends Actor {
       // doesn't match "attribute mod + trained + misc" at a glance — see
       // context.skills in actor-sheet.mjs.
       target.sizeBonus = beastStealthMod;
+      target.zodiacBonus = zodiacSkillBonus[key] ?? 0;
       // Skill check = d20 + 1/2 character level + attribute + trained +
       // misc (Chapter 5, p.58).
-      target.total = system.levelBonus + attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty + armourPenalty + beastStealthMod + swarmSkillBonus
+      target.total = system.levelBonus + attrMod + trainedBonus + (target.misc ?? 0) + system.breakGauge.penalty + armourPenalty + beastStealthMod + swarmSkillBonus + target.zodiacBonus
         + (injuries.checkPenalty[skill.attribute] ?? 0);
     }
 
@@ -1318,6 +1325,10 @@ export default class LastArcActor extends Actor {
     // Flow — see helpers/summoning.mjs) come back after a full day's rest.
     if (fullDay && this.getFlag(game.system.id, "summonDaily")) {
       await this.unsetFlag(game.system.id, "summonDaily");
+    }
+    // A Last Resort (Chapter 17) can be used once per day.
+    if (fullDay && this.getFlag(game.system.id, LAST_RESORT_USED_FLAG)) {
+      await this.unsetFlag(game.system.id, LAST_RESORT_USED_FLAG);
     }
 
     const content = `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.RestAndRecovery")}</strong>`

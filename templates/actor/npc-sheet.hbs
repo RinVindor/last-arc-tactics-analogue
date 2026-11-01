@@ -127,7 +127,7 @@
       </div>
 
       {{#if (eq mainTab "core")}}
-      {{> lastArcTraitsPanel raceItem=raceItem sizeItem=sizeItem ethosItem=ethosItem languageTraits=languageTraits senseTraits=senseTraits immunityTraits=immunityTraits resistanceTraits=resistanceTraits weaknessTraits=weaknessTraits passivePerception=passivePerception passivePerceptionName="system.npc.passivePerception"}}
+      {{> lastArcTraitsPanel raceItem=raceItem sizeItem=sizeItem ethosItem=ethosItem starSignItem=starSignItem showStarSign=showStarSign languageTraits=languageTraits senseTraits=senseTraits immunityTraits=immunityTraits resistanceTraits=resistanceTraits weaknessTraits=weaknessTraits passivePerception=passivePerception passivePerceptionName="system.npc.passivePerception"}}
 
       <div class="attr-def-columns">
         <div class="attr-column">
@@ -854,6 +854,34 @@
           {{/each}}
         </ol>
       </div>
+
+      {{#if showLastResorts}}
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.LastResorts"}} ({{lastResorts.length}}/{{lastResortLimit}})</h3>
+          {{#if lastResortUsedToday}}
+          <span class="item-detail" title="{{localize 'LASTARC.LastResortUsedToday'}}"><i class="fa-solid fa-moon"></i> {{localize "LASTARC.LastResortSpent"}}</span>
+          <a data-action="resetLastResortDay" title="{{localize 'LASTARC.LastResortResetDay'}}"><i class="fa-solid fa-rotate-left"></i></a>
+          {{/if}}
+          <a data-action="itemCreate" data-type="lastResort"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AddItem"}}</a>
+        </div>
+        {{#unless lastResortsEnabled}}
+        <div class="field-row description"><label>{{localize "LASTARC.OptionalRuleOff"}}</label></div>
+        {{/unless}}
+        <ol class="item-list" data-sortable="true">
+          {{#each lastResorts as |item|}}
+          <li class="item sortable-item" draggable="true" data-item-id="{{item.id}}">
+            <img src="{{item.img}}" class="item-img">
+            <span class="item-name" data-action="itemEdit">{{item.name}}</span>
+            {{#if item.talentTree}}<span class="item-detail">{{item.talentTree}}</span>{{/if}}
+            {{#if item.formula}}<span class="item-detail">{{item.formula}}</span>{{/if}}
+            <a data-action="itemRollUse" title="{{localize 'LASTARC.Use'}}"><i class="fa-solid fa-bolt"></i></a>
+            <a data-action="itemDelete" title="Delete"><i class="fa-solid fa-trash"></i></a>
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+      {{/if}}
     </div>
     {{/if}}
 

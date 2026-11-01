@@ -421,6 +421,34 @@ as the foundation for everything else:
   defeated. Nothing is killed without a click. The 10-turn Vit check to
   regain consciousness is still manual.
 
+- **Optional Rules** (Chapter 17, p.362-375). Each is a world setting in
+  System Settings, off by default. Turning one off keeps everything on
+  the sheets; it just stops applying.
+  - **Aetheryte Shards**: shard Gear items get an **Infuse** button that
+    rolls Alchemy against the shard's DC and uses the shard up. On a
+    success, a Stellar shard sets a weapon's attack bonus or an
+    instrument's Perform bonus, a Solar shard sets a weapon's damage
+    bonus (the higher of the shard and a Material's bonus applies), and a
+    Lunar shard adds +2 DR to armour in its DR bracket, never past Light
+    12 / Heavy 15 / Mystic 10. Equipment sheets show the infusion levels
+    for manual edits. A staff's Spellcraft bonus isn't modelled, so
+    Stellar shards there stay manual.
+  - **Last Resorts**: relic Gear items get a **Study** button. It checks
+    level (5th/10th/15th for 1/2/3 known), asks to confirm if the
+    character has no talent in the relic's tree, offers to replace one
+    at the limit, and copies the Last Resort onto the sheet. Last Resorts
+    are listed on the Technicks tab. **Use** enforces once per day (reset
+    by a full day's rest or the reset button) and 1/4 HP or less (with a
+    confirm to override, e.g. for Phenomena), spends the action, and
+    rolls damage for the character's level, including the "2 dice per
+    explosion" ones. Other effects are in the description.
+  - **Zodiac System**: a Star Sign slot on character and NPC sheets. The
+    sign's three skills get +2. Attacks, spells and performances against
+    a single targeted token with a compatible or incompatible sign roll
+    twice and keep the higher or lower result (ally vs enemy by token
+    disposition), noted on the chat card. NPC attitudes are left to the
+    GM.
+
 ### Not yet built (candidates for the next pass)
 
 - "Can't fight, cast, or perform defensively while Grabbed" isn't
@@ -490,6 +518,9 @@ macros/create-summoner.js  Paste into a Foundry Macro to create the Summoner Adv
 macros/create-advanced-classes.js  Paste into a Foundry Macro to create the other 17 Rules Cyclopedia Advanced Classes (Chapter 12) with their class features and talent trees
 macros/create-size-items.js  Paste into a Foundry Macro to bulk-create the 9 Chapter 10 Size items (Fine through Colossal), filed into a Sizes folder
 macros/create-races.js  Paste into a Foundry Macro to bulk-create the 15 Chapter 2 Race items (Rules Cyclopedia v.04), with flat racial Defence/Stealth bonuses as Active Effects, filed into a Races folder
+macros/create-aetheryte-shards.js  Paste into a Foundry Macro to bulk-create the 15 Chapter 17 Aetheryte Shards (Stellar/Solar/Lunar, five tiers each), filed into an Aetheryte Shards folder
+macros/create-last-resorts.js  Paste into a Foundry Macro to bulk-create the 52 Chapter 17 Last Resorts and the 52 Relics that teach them, filed into a Last Resorts folder
+macros/create-zodiac.js  Paste into a Foundry Macro to bulk-create the 13 Chapter 17 Star Signs (the 1d12 chart plus Ophiuchus), filed into a Zodiac folder
 ```
 
 ## Extending this system

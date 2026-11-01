@@ -18,3 +18,12 @@
 <a data-action="itemApplyPoison" title="{{localize 'LASTARC.ApplyPoisonToTarget'}}"><i class="fa-solid fa-skull-crossbones"></i></a>
 {{/if}}
 {{/if}}
+{{! Chapter 17 optional rules share this row-actions partial: Infuse for
+    an Aetheryte Shard, Study for a Relic. The buttons always show; the
+    handlers refuse with a notice while the rule is off. }}
+{{#if (eq item.system.category "aetheryteShard")}}
+<a data-action="itemInfuseShard" title="{{localize 'LASTARC.ShardInfuse'}}"><i class="fa-solid fa-wand-sparkles"></i></a>
+{{/if}}
+{{#if (eq item.system.category "relic")}}
+<a data-action="itemStudyRelic" title="{{localize 'LASTARC.RelicStudy'}}"><i class="fa-solid fa-book-open"></i></a>
+{{/if}}

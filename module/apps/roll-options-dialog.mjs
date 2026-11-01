@@ -17,6 +17,7 @@ import {
   alliesAdjacentToTarget,
   defensivePenalty
 } from "../helpers/threat.mjs";
+import { zodiacRollMode, singleTarget } from "../helpers/zodiac.mjs";
 
 export const ROLL_OPTIONS_SETTING_KEY = "rollOptionsDialog";
 
@@ -206,6 +207,17 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
     notes.push(appliedIntoMelee
       ? game.i18n.format("LASTARC.RollNoteIntoMelee", { penalty: signed(appliedIntoMelee) })
       : game.i18n.localize("LASTARC.RollNoteIntoMeleePreciseShot"));
+  }
+
+  // Zodiac System (Chapter 17 optional rule): the second d20 is rolled
+  // by rollD20Contested; noted here so the chat card says why.
+  const zodiac = zodiacRollMode(actor, singleTarget());
+  if (zodiac) {
+    notes.push(game.i18n.format(zodiac.mode === "higher" ? "LASTARC.RollNoteZodiacHigher" : "LASTARC.RollNoteZodiacLower", {
+      relation: game.i18n.localize(zodiac.relation === "compatible" ? "LASTARC.ZodiacCompatible" : "LASTARC.ZodiacIncompatible"),
+      side: game.i18n.localize(zodiac.ally ? "LASTARC.ZodiacAlly" : "LASTARC.ZodiacEnemy"),
+      sign: escape(zodiac.sign)
+    }));
   }
 
   return {

@@ -3,6 +3,8 @@ import { EQUIPMENT_TYPES } from "../documents/item.mjs";
 import { getCategoryBenefitsForKey } from "../helpers/creature-category.mjs";
 import { playItemAnimation } from "../dice.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
+import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
+import { SHARD_KINDS } from "../helpers/aetheryte.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -18,6 +20,9 @@ const { ItemSheetV2 } = foundry.applications.sheets;
 const CONCEPTUAL_TYPES = [
   "action", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait",
   "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory",
+  // Chapter 17 optional rules: a learned ability and a birth sign, not
+  // possessions (the Relic that teaches a Last Resort is a Gear item).
+  "lastResort", "starSign",
   // A permanent ship fixture, not a tradeable possession with its own
   // Bulk/Price — see item-artillery.mjs's own header comment.
   "artillery"
@@ -410,6 +415,12 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     }));
     context.isEquipment = EQUIPMENT_TYPES.includes(this.item.type);
     context.isConceptualItem = CONCEPTUAL_TYPES.includes(this.item.type);
+    // Chapter 17 optional rules (see helpers/optional-rules.mjs).
+    context.aetheryteEnabled = optionalRuleEnabled("aetheryteShards");
+    context.shardKindOptions = Object.entries(SHARD_KINDS).map(([key, label]) => ({ key, label: game.i18n.localize(label) }));
+    context.starSignSkills = Object.entries(LAST_ARC.skills).map(([key, s]) => ({
+      key, label: game.i18n.localize(s.label), checked: !!this.item.system.skills?.[key]
+    }));
     context.traitCategoryOptions = ["language", "sense", "immunity", "resistance", "weakness"].map(key => ({
       key, label: game.i18n.localize(`LASTARC.TraitCategory${key.charAt(0).toUpperCase()}${key.slice(1)}`)
     }));

@@ -78,6 +78,27 @@ export default class LastArcGearData extends LastArcItemBaseData {
       removalDC: new NumberField({ required: false, integer: true, nullable: true, initial: null, min: 0 })
     });
 
+    // ----- Aetheryte Shards (Chapter 17, p.362-363) -----
+    // Only meaningful for category "aetheryteShard". `kind` picks which
+    // of an item's infusion tracks it raises (item-equipment-base.mjs's
+    // `infusion`), `tier` 1-5 is Viridescent/Azureous/Purpurean/Ocherous/
+    // Damask, and `infusionDC` is the Alchemy DC to infuse it — see
+    // helpers/aetheryte.mjs#infuseShard.
+    schema.shard = new SchemaField({
+      kind: new StringField({ required: true, blank: true, initial: "", choices: ["", "stellar", "solar", "lunar"] }),
+      tier: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 }),
+      infusionDC: new NumberField({ required: true, integer: true, initial: 0, min: 0 })
+    });
+
+    // ----- Relics (Chapter 17, p.364-367) -----
+    // Only meaningful for category "relic": the Last Resort this relic
+    // teaches and the talent tree it corresponds to — see
+    // helpers/last-resorts.mjs#studyRelic.
+    schema.relic = new SchemaField({
+      lastResort: new StringField({ required: false, initial: "" }),
+      talentTree: new StringField({ required: false, initial: "" })
+    });
+
     return schema;
   }
 }
