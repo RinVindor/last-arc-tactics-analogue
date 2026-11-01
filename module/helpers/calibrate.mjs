@@ -81,7 +81,9 @@ export async function calibrateToPrinted(actor, printed = {}) {
   // bonus, and the attack attribute's modifier (doubled two-handed) —
   // see dice.mjs#rollWeaponDamage.
   if (printed.damage?.weapon && typeof printed.damage.flat === "number") {
-    const weapon = actor.items.find(i => i.type === "weapon" && i.name.toLowerCase() === printed.damage.weapon.toLowerCase());
+    // Names compare with curly apostrophes made straight ("Knight’s Lance").
+    const key = (s) => String(s).replace(/[‘’]/g, "'").trim().toLowerCase();
+    const weapon = actor.items.find(i => i.type === "weapon" && key(i.name) === key(printed.damage.weapon));
     if (weapon) {
       const w = weapon.system;
       let attrMod = w.ranged ? 0 : (sys.attributes[w.attackAttribute]?.mod ?? 0);

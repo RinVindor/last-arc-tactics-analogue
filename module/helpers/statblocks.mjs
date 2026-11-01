@@ -16,6 +16,7 @@
  */
 
 import { calibrateToPrinted } from "./calibrate.mjs";
+import { hasAdditionalTrait } from "./additional-traits.mjs";
 
 const CATEGORY_NAME = {
   beast: "Beast", beastkin: "Beastkin", celestial: "Celestial", construct: "Construct", dragon: "Dragon",
@@ -249,7 +250,7 @@ export async function createStatBlockActors(entries, { kind, folderName, source 
     if (e.spellcraft && skills.spellcraft === undefined) skills.spellcraft = e.spellcraft;
     if (e.perform && skills.perform === undefined) skills.perform = e.perform;
     const weaponAttack = (e.attacks ?? []).find(a => !a.variant && a.kind === "melee" && !(e.naturalAttacks ?? []).some(n => n.name === a.name)
-      && actor.items.some(i => i.type === "weapon" && i.name.toLowerCase() === a.name.toLowerCase()));
+      && actor.items.some(i => i.type === "weapon" && nameKey(i.name) === nameKey(a.name)));
     const result = await calibrateToPrinted(actor, {
       hp: e.hp, mp: e.mp,
       defences: { reflex: e.ref, fortitude: e.fort, will: e.will },
@@ -265,7 +266,11 @@ export async function createStatBlockActors(entries, { kind, folderName, source 
     for (const na of e.naturalAttacks ?? []) {
       const item = actor.items.find(i => i.type === "naturalAttack" && i.name === na.name);
       if (!item) continue;
-      const attrMod = actor.system.attributes.str?.mod ?? 0;
+      // Same attribute the damage roll uses: an incorporeal creature
+      // swaps in Agi when it's higher than Str (dice.mjs#rollNaturalAttack).
+      const str = actor.system.attributes.str?.mod ?? 0;
+      const agi = actor.system.attributes.agi?.mod ?? -Infinity;
+      const attrMod = (hasAdditionalTrait(actor, "incorporeal") && agi > str) ? agi : str;
       naUpdates.push({ _id: item.id, "system.misc": na.flat - attrMod, "system.attackMisc": na.bonus - (actor.system.weaponSkills.unarmed?.total ?? 0) });
     }
     if (naUpdates.length) await actor.updateEmbeddedDocuments("Item", naUpdates);
