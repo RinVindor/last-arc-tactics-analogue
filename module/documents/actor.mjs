@@ -1256,6 +1256,11 @@ export default class LastArcActor extends Actor {
     if (fullDay && system.heroPoints.usedToday > 0) {
       await this.update({ "system.heroPoints.usedToday": 0 });
     }
+    // Daily summon uses (each Aeon once per day, Astral Conduit, Astral
+    // Flow — see helpers/summoning.mjs) come back after a full day's rest.
+    if (fullDay && this.getFlag(game.system.id, "summonDaily")) {
+      await this.unsetFlag(game.system.id, "summonDaily");
+    }
 
     const content = `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.RestAndRecovery")}</strong>`
       + `<div class="attack-note">${game.i18n.format("LASTARC.RestRecovered", {

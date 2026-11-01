@@ -280,7 +280,7 @@ function applyExplodingModifier(formula, explodeThreshold = 0) {
  * @param {string} [options.flavor]   Flavor text for a follow-up explosion roll.
  * @returns {Promise<{roll: Roll, total: number}>}  `roll` is the base roll (for the caller's own chat message); `total` includes every exploded die.
  */
-async function rollExplodingDamage(formula, data = {}, { explodeThreshold = 0, explodeExtraDice = 1, actor = null, flavor = "" } = {}) {
+export async function rollExplodingDamage(formula, data = {}, { explodeThreshold = 0, explodeExtraDice = 1, actor = null, flavor = "" } = {}) {
   if (explodeExtraDice <= 1) {
     const roll = await new Roll(applyExplodingModifier(formula, explodeThreshold), data).evaluate();
     return { roll, total: roll.total };
@@ -514,7 +514,7 @@ export async function rollNaturalAttack(naturalAttackItem) {
 
   const { roll, outcome, targetDefence, target, concealmentPenalty } = await resolveAttackRoll({
     actor,
-    skillTotal: skill?.total ?? 0,
+    skillTotal: (skill?.total ?? 0) + (attackConfig.attackMisc ?? 0),
     attackerName: actor.name,
     isRanged: false
   });
@@ -557,9 +557,9 @@ export async function rollNaturalAttack(naturalAttackItem) {
     }
     const attrMod = actor.system.attributes[attrKey]?.mod ?? 0;
     const count = Math.max(1, attackConfig.count || 1);
-    const baseDie = damageTable?.bySize?.[size] ?? "1";
+    const baseDie = attackConfig.damageFormula || damageTable?.bySize?.[size] || "1";
     const formula = count > 1 ? `${count} * (${baseDie})` : baseDie;
-    const damageType = damageTable?.type ?? "bludgeoning";
+    const damageType = attackConfig.damageType || damageTable?.type || "bludgeoning";
 
     const { roll: damageRoll, total } = await rollExplodingDamage(
       `${formula} + @attrMod + @misc`,
@@ -1366,6 +1366,13 @@ export async function rollSpellCast(spell) {
     if (damageFormula) {
       // Intensified Spell: double the damage dice.
       if (activeKey === "intensified") damageFormula = doubleDiceFormula(damageFormula);
+      // Aeon affinity (Chapter 13, e.g. Sirius's Immolator): spells of
+      // the Aeon's school that deal its damage type roll d8s, not d6s.
+      // Set on the summoned Aeon actor by helpers/summoning.mjs.
+      const dieUpgrade = actor.getFlag(game.system.id, "spellDieUpgrade");
+      if (dieUpgrade && dieUpgrade.school === system.school && dieUpgrade.damageType === system.damage?.type) {
+        damageFormula = damageFormula.replace(/(\d*)d6(?!\d)/g, "$1d8");
+      }
       // NOTE 7 (Exploding Dice): applies to spell damage too (e.g. the
       // "greedy grimoire"/imp/nymph's MP-restore dice, a bard
       // performance's d6s — all called out in the book as "may

@@ -67,6 +67,7 @@
     "distance": 5,
     "units": "ft"
   },
+  "socket": true,
   "primaryTokenAttribute": "attributes.hp",
   "secondaryTokenAttribute": "attributes.mp",
   "url": "",

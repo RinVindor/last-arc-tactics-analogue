@@ -57,6 +57,7 @@ import {
   checkSleepEndOfTurn,
   checkFastHealingStartOfTurn
 } from "./helpers/status-checks.mjs";
+import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed } from "./helpers/summoning.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -168,10 +169,11 @@ Hooks.once("init", async () => {
     lastArcBagRow: "systems/last-arc-tactics-analogue/templates/partials/item-bag-row.hbs",
     lastArcCurrencyRow: "systems/last-arc-tactics-analogue/templates/partials/currency-row.hbs",
     lastArcTraitsPanel: "systems/last-arc-tactics-analogue/templates/partials/traits-panel.hbs",
-    lastArcPoisonActions: "systems/last-arc-tactics-analogue/templates/partials/item-poison-actions.hbs"
+    lastArcPoisonActions: "systems/last-arc-tactics-analogue/templates/partials/item-poison-actions.hbs",
+    lastArcSummoningPanel: "systems/last-arc-tactics-analogue/templates/partials/summoning-panel.hbs"
   });
 
-  game.lastArc = { config: LAST_ARC };
+  game.lastArc = { config: LAST_ARC, summoning: summoningApi };
   CONFIG.LASTARC = LAST_ARC;
 
   // ----- Document classes -----
@@ -640,6 +642,11 @@ Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Ready");
 });
 
+// Summoning's GM relay (helpers/summoning.mjs): a player's summon asks
+// the active GM's client to create the summoned Actor and its Token(s),
+// which players normally can't do themselves.
+Hooks.once("ready", () => registerSummoningSocket());
+
 // Item Piles (https://github.com/fantasycalendar/FoundryVTT-ItemPiles) —
 // see helpers/item-piles-integration.mjs for the full config; this only
 // registers a listener for a hook Item Piles fires itself once IT is
@@ -689,6 +696,32 @@ Hooks.on("updateCombat", async (combat, changed) => {
   for (const effect of getActiveRecurringEffects(actor)) {
     await triggerRecurringEffect(effect);
   }
+});
+
+/**
+ * Summoning (Summon Aeon, p.210): an Aeon remains for 5 + the summoner's
+ * Mnd modifier turns — counted down at the start of each of the
+ * SUMMONER's turns, and unsummoned once it runs out. See
+ * helpers/summoning.mjs. GM-only write, same as the hooks above.
+ */
+Hooks.on("updateCombat", async (combat, changed) => {
+  if (!("turn" in changed) && !("round" in changed)) return;
+  if (!game.user.isActiveGM) return;
+  const actor = combat.combatant?.actor;
+  if (!actor || !["character", "npc", "beast"].includes(actor.type)) return;
+  await tickSummonDuration(actor);
+});
+
+/**
+ * Summoned creatures are destroyed (and unsummoned) at 0 HP or the
+ * bottom of the Break Gauge (Summon Elemental, p.43).
+ */
+Hooks.on("updateActor", (actor, changed) => {
+  if (!game.user.isActiveGM) return;
+  if (!actor.getFlag(game.system.id, "summoned")) return;
+  const touched = foundry.utils.hasProperty(changed, "system.resources.hp.value")
+    || foundry.utils.hasProperty(changed, "system.breakGauge.value");
+  if (touched) checkSummonDestroyed(actor);
 });
 
 /**

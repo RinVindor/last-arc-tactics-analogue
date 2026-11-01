@@ -340,6 +340,8 @@
         </button>
       </div>
 
+      {{> lastArcSummoningPanel}}
+
       <div class="quick-toggle-row">
         <label class="quick-toggle" title="{{localize 'LASTARC.DualWieldingTooltip'}} ({{signed system.dualWieldPenalty}})">
           <input type="checkbox" name="system.dualWielding" {{#if system.dualWielding}}checked{{/if}}>

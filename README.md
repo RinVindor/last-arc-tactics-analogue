@@ -242,6 +242,54 @@ as the foundation for everything else:
   Break/Attack an Object actions from the previous pass — those still
   need a DC entered manually rather than reading an item's own computed
   Break DC automatically.
+- **Aeons and summoning** (Rules Cyclopedia: Summon Elemental p.43,
+  Summoner p.210-211, Chapter 13 Aeons p.217-235, Companions p.277).
+  Run `macros/create-summoner.js` to get the **Summoner** Advanced Class,
+  the **Evoker** talent tree, and the 8 **Aeon Idols** (gear). A
+  character with the Summoner class, or the Summon Elemental talent, gets
+  a **Summoning panel** on the Actions tab:
+  - **Summon Aeon** (one button per idol carried): checks silence and the
+    one-summon limit, spends an all-out action and 5 x Summoner level MP
+    (or nothing with Astral Flow, offered once per day), and enforces
+    each Aeon once per day plus Astral Conduit's extra uses (1 at 2nd
+    level, +1 every even level). The Aeon is built on the spot as a
+    linked "beast" Actor in a **Summons** folder at the summoner's class
+    level, and its sheet lands exactly on the book's table for that
+    level: HP/MP, all three Defences (and flat-footed Ref), DR,
+    Perception/Spellcraft/Unarmed, its attack bonus and damage. It gets
+    the Elemental category (can't be knocked prone), the Aeon immunity
+    list, its own resistances/weaknesses, speeds, size, and the spells
+    and technicks it has at that level, copied from the Items sidebar.
+    Its token is placed in free space within 4 squares of the summoner,
+    and joins combat on the summoner's initiative. Pleiades summons the
+    Maiden and the Pythoness as two tokens sharing one HP/MP pool.
+  - **Duration**: 5 + Mnd modifier of the summoner's turns, counted down
+    at the start of each of the summoner's turns; the Aeon is unsummoned
+    when it runs out, at 0 HP, or at the bottom of the Break Gauge.
+  - **Ultimate**: an action on the Aeon's sheet. One attack roll (the
+    Aeon's printed Attack) against every enemy token within 6 squares
+    (or your targets), full damage on a hit and half otherwise (6d6/8d6/
+    10d6 + Summoner level by level), applied with DR and affinities, and
+    then the Aeon is unsummoned. Betelgeuse's Cesspool applies slowed,
+    diseased, blinded (+silenced at 6, +paralysed at 10) and the Death
+    Fog poison instead.
+  - **Affinity spells**: when an Aeon casts a spell of its school that
+    deals its damage type (e.g. Sirius and red fire spells), the damage
+    dice roll d8s instead of d6s.
+  - **Command** gives the summon its full turn of actions (a primary
+    action; secondary with Astral Rush I, minor with Astral Rush II).
+    **Unsummon** is a minor action. Daily uses reset on a full 8-hour
+    rest, or with the panel's reset link.
+  - **Summon Elemental** lists the Elemental beasts in the Actors
+    sidebar up to the Companions and Summons level limit, costs 2 MP per
+    level, and places a copy that is deleted when unsummoned or destroyed.
+  - Players can summon: creating the summoned Actor and token is relayed
+    to the connected GM's client.
+  - Still adjudicated at the table: Guardian Force, Ferocious Guardian,
+    Focus Mettle/Aggression, Life Link/Bond, Mana Cede, Astral Surge, the
+    Summoner's Lathi and High Summoner's Vestments, and Aeon traits like
+    Pharyngeal Jaw, Earth Shield, Arcane Supremacy, and Dragonphase (each
+    Aeon's sheet lists these as reference cards).
 - **Bulk & Encumbrance, and Bags as real containers** (Chapter 10). Every
   physical item (weapon, armour, gear, instrument, accessory, prosthetic,
   ammunition, material, bag) now has its own per-unit Bulk stat; a
@@ -389,6 +437,7 @@ css/last-arc.css                Sheet styling
 macros/create-starter-actions.js  Paste into a Foundry Macro to bulk-create starter Action items
 macros/create-spell-compendium.js  Paste into a Foundry Macro to bulk-create the full 74-spell catalog
 macros/create-bestiary-items.js  Paste into a Foundry Macro to bulk-create the Chapter 16 Bestiary item library (Temperaments, Creature Categories, Additional Traits, Natural Attacks, Natural Armour), nested under a Bestiary folder
+macros/create-summoner.js  Paste into a Foundry Macro to create the Summoner Advanced Class, the Evoker talent tree, and the 8 Aeon Idols
 macros/create-size-items.js  Paste into a Foundry Macro to bulk-create the 9 Chapter 10 Size items (Fine through Colossal), filed into a Sizes folder
 ```
 
