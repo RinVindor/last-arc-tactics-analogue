@@ -3,7 +3,7 @@
  * -----------------------------------------------------------------------
  * Creates every technick from the rulebook as World Items, filed into a
  * "Technicks" folder in the Items sidebar — same pattern as this
- * folder's create-spell-compendium.js/create-starter-actions.js siblings
+ * folder's create-magic-macro.js/create-starter-actions.js siblings
  * (and the Magick/Performances macros already delivered): run this FIRST,
  * before create-class-features.js, since that macro looks these up by
  * name rather than creating its own copies.

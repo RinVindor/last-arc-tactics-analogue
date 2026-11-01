@@ -2,7 +2,7 @@
   "id": "last-arc-tactics-analogue",
   "title": "Last Arc: Tactics Analogue",
   "description": "An unofficial Foundry VTT system for Last Arc: Tactics Analogue, a JRPG-inspired d20 tabletop RPG.",
-  "version": "0.1.13",
+  "version": "0.2.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14",
@@ -66,6 +66,23 @@
       "affliction": {}
     }
   },
+  "packs": [
+    { "name": "races", "label": "Races & Sizes", "path": "packs/races", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "classes", "label": "Classes, Features & Talents", "path": "packs/classes", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "technicks", "label": "Technicks & Actions", "path": "packs/technicks", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "magic", "label": "Spells & Performances", "path": "packs/magic", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "equipment", "label": "Equipment", "path": "packs/equipment", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "optional-rules", "label": "Optional Rules", "path": "packs/optional-rules", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "bestiary-items", "label": "Bestiary Building Blocks", "path": "packs/bestiary-items", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "NONE", "ASSISTANT": "OWNER" } },
+    { "name": "afflictions-hazards", "label": "Afflictions, Traps & Hazards", "path": "packs/afflictions-hazards", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "NONE", "ASSISTANT": "OWNER" } },
+    { "name": "bestiary", "label": "Bestiary", "path": "packs/bestiary", "type": "Actor", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "NONE", "ASSISTANT": "OWNER" } },
+    { "name": "npc-codex", "label": "NPC Codex", "path": "packs/npc-codex", "type": "Actor", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "NONE", "ASSISTANT": "OWNER" } },
+    { "name": "vehicles", "label": "Vehicles", "path": "packs/vehicles", "type": "Actor", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } }
+  ],
+  "packFolders": [
+    { "name": "Last Arc: Rules", "sorting": "m", "packs": ["races", "classes", "technicks", "magic", "equipment", "optional-rules"] },
+    { "name": "Last Arc: Gamemaster", "sorting": "m", "packs": ["bestiary", "npc-codex", "vehicles", "afflictions-hazards", "bestiary-items"] }
+  ],
   "grid": {
     "distance": 5,
     "units": "ft"
