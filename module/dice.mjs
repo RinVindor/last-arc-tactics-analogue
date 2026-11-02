@@ -1,10 +1,3 @@
-
-  // Gear rules (helpers/gear-rules.mjs): a cursed weapon's fewer dice,
-  // extra dice for beating Ref and Fort, and "+1 die at maximum HP" /
-  // "at or below 1/4 HP" accessories.
-  const weaponDiceShift = itemRules(weapon, "weaponDamageDice").reduce((a, r) => a + (Number(r.value) || 0), 0);
-  const hpDice = hpDamageDice(actor, effectiveType);
-  formula = addDice(formula, weaponDiceShift + extraDice + hpDice.dice);
 import { LAST_ARC } from "./helpers/config.mjs";
 import { RECURRING_FLAG, buildRecurringEffectData, applyRecurringEffect } from "./helpers/recurring-effects.mjs";
 import { hasAdditionalTrait } from "./helpers/additional-traits.mjs";
@@ -403,6 +396,13 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   // since Drench/Oil's bonus dice, just below, need to know the
   // effective type before the formula is built.
   const effectiveType = ammo?.system.damageType || system.damage.type;
+
+  // Gear rules (helpers/gear-rules.mjs): a cursed weapon's fewer dice,
+  // extra dice for beating Ref and Fort, and "+1 die at maximum HP" /
+  // "at or below 1/4 HP" accessories.
+  const weaponDiceShift = itemRules(weapon, "weaponDamageDice").reduce((a, r) => a + (Number(r.value) || 0), 0);
+  const hpDice = hpDamageDice(actor, effectiveType);
+  formula = addDice(formula, weaponDiceShift + extraDice + hpDice.dice);
 
   // Drench / Oil (Chapter 13): "+2 dice of damage" to a drenched target
   // from cold/electric (this system's "ice"/"lightning" types) damage,
