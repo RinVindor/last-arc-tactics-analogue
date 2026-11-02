@@ -11,6 +11,31 @@
 
   <section class="sheet-body">
 
+    <div class="divider-tabs item-main-tabs">
+      <div class="divider-tab-wrap {{#if (eq itemTab "general")}}active{{/if}}" data-action="changeItemTab" data-item-tab="general">
+        <span class="divider-tab-label">{{#if (or (eq item.type "class") (eq item.type "advancedClass"))}}General{{else}}Details{{/if}}</span>
+      </div>
+      {{#if (or (eq item.type "class") (eq item.type "advancedClass"))}}
+      <div class="divider-tab-wrap {{#if (eq itemTab "numbers")}}active{{/if}}" data-action="changeItemTab" data-item-tab="numbers">
+        <span class="divider-tab-label">Numbers</span>
+      </div>
+      {{#if (eq item.type "advancedClass")}}
+      <div class="divider-tab-wrap {{#if (eq itemTab "requirements")}}active{{/if}}" data-action="changeItemTab" data-item-tab="requirements">
+        <span class="divider-tab-label">{{localize "LASTARC.Requirements"}}</span>
+      </div>
+      {{/if}}
+      {{/if}}
+      <div class="divider-tab-wrap {{#if (eq itemTab "description")}}active{{/if}}" data-action="changeItemTab" data-item-tab="description">
+        <span class="divider-tab-label">Description</span>
+      </div>
+    </div>
+
+    {{#if (eq itemTab "description")}}
+    <div class="field-row description">
+      <prose-mirror name="system.description" value="{{system.description}}" toggled>{{{enrichedDescription}}}</prose-mirror>
+    </div>
+    {{else}}
+
     {{#unless isConceptualItem}}
     <div class="field-row">
       <label>Quantity</label>
@@ -1190,25 +1215,8 @@
     {{/if}}
 
     {{#if (or (eq item.type "class") (eq item.type "advancedClass"))}}
-    <div class="divider-tabs">
-      <div class="divider-tab-wrap {{#if (eq itemTab "general")}}active{{/if}}" data-action="changeItemTab" data-item-tab="general">
-        <span class="divider-tab-label">General</span>
-      </div>
-      <div class="divider-tab-wrap {{#if (eq itemTab "numbers")}}active{{/if}}" data-action="changeItemTab" data-item-tab="numbers">
-        <span class="divider-tab-label">Numbers</span>
-      </div>
-      {{#if (eq item.type "advancedClass")}}
-      <div class="divider-tab-wrap {{#if (eq itemTab "requirements")}}active{{/if}}" data-action="changeItemTab" data-item-tab="requirements">
-        <span class="divider-tab-label">{{localize "LASTARC.Requirements"}}</span>
-      </div>
-      {{/if}}
-    </div>
 
     {{#if (eq itemTab "general")}}
-    <div class="field-row description">
-      <label>Description</label>
-      <textarea name="system.description">{{{system.description}}}</textarea>
-    </div>
 
     <div class="field-row description" style="margin-top: 4px;">
       <label>Features — drag a Class Feature item here (create one from the Items sidebar, type "Class Feature") to grant it at its own set Level. A feature with numeric bonuses (HP/MP/Defence/Trained Skills) is applied automatically once this class's Level reaches it; a feature that only grants a choice (a Talent pick, say) just carries its description as a reminder.</label>
@@ -1535,10 +1543,14 @@
         <option value="{{t.key}}" {{#if (eq t.key ../system.artilleryType)}}selected{{/if}}>{{t.label}}</option>
         {{/each}}
       </select>
-      {{#if artilleryRangeHint}}
-      <span class="field-hint">{{localize "LASTARC.ArtilleryRangeHint"}} {{artilleryRangeHint}}</span>
-      {{/if}}
     </div>
+    {{#if artilleryRangeBands}}
+    <table class="la-ref-table">
+      <caption>{{localize "LASTARC.ArtilleryRangeTable"}}</caption>
+      <thead><tr><th>Point-Blank</th><th>Short</th><th>Mid</th><th>Long</th></tr></thead>
+      <tbody><tr>{{#each artilleryRangeBands as |r|}}<td>{{r}}</td>{{/each}}</tr></tbody>
+    </table>
+    {{/if}}
     <div class="field-row">
       <label>{{localize "LASTARC.ArtilleryFacingLabel"}}</label>
       <select name="system.facing">
@@ -1657,12 +1669,7 @@
     </div>
     {{/if}}
 
-    {{#unless (or (eq item.type "class") (eq item.type "advancedClass"))}}
-    <div class="field-row description">
-      <label>Description</label>
-      <textarea name="system.description">{{{system.description}}}</textarea>
-    </div>
-    {{/unless}}
+    {{/if}}
 
   </section>
 </form>

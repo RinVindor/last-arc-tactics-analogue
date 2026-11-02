@@ -492,7 +492,16 @@ export default class LastArcActor extends Actor {
       const classBonus = Math.max(0, ...classEntries.map(c => c.defenceBonus?.[key] ?? 0))
         + classEntries.reduce((sum, c) => sum + (c.featureDefenceBonus?.[key] ?? 0), 0);
       target.attribute = def.attribute;
+      target.attrMod = attrMod;
+      target.levelBonus = level - nonheroicLevels;
+      target.techBonus = technickDefenceUpBonus;
       target.classBonus = classBonus;
+      // Per-class contributions, for the sheet's Class column tooltip.
+      target.classSources = classEntries.map(c => ({
+        name: c.name,
+        base: c.defenceBonus?.[key] ?? 0,
+        feature: c.featureDefenceBonus?.[key] ?? 0
+      }));
       // Beast Size Modifiers (Chapter 16): "All beasts apply a size
       // modifier to their Ref Defence."
       const beastRefMod = (key === "reflex") ? (beastSizeMods.ref ?? 0) : 0;
@@ -645,6 +654,8 @@ export default class LastArcActor extends Actor {
     // (Chapter 10) — read straight off the dropped Size item now (see
     // item-size.mjs) rather than a config table keyed by sizeKey. -----
     const sizeBonus = sizeItem?.system.breakThresholdBonus ?? 0;
+    system.breakThreshold.sizeBonus = sizeBonus;
+    system.breakThreshold.techBonus = technickBreakThresholdBonus;
     system.breakThreshold.total = system.defences.fortitude.total + sizeBonus + (system.breakThreshold.misc ?? 0) + technickBreakThresholdBonus;
 
     // ----- Bulk & Encumbrance (Chapter 10): max carried Bulk is 5 + Str

@@ -72,6 +72,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemToggleExplodeExtraDice: LastArcCharacterSheet.#onItemToggleExplodeExtraDice,
       breakGaugeUp: LastArcCharacterSheet.#onBreakGaugeUp,
       breakGaugeDown: LastArcCharacterSheet.#onBreakGaugeDown,
+      breakGaugeSet: LastArcCharacterSheet.#onBreakGaugeSet,
       itemUseAction: LastArcCharacterSheet.#onItemUseAction,
       resetActions: LastArcCharacterSheet.#onResetActions,
       toggleActionSlot: LastArcCharacterSheet.#onToggleActionSlot,
@@ -315,6 +316,9 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.actor = this.actor;
     context.system = system;
     context.tab = this.tab;
+    context.enrichedBiography = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+      system.details?.biography ?? "", { relativeTo: this.actor, secrets: this.actor.isOwner }
+    );
     context.mainTab = this.mainTab;
     context.isGM = game.user.isGM;
 
@@ -447,13 +451,43 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // folds in EXCEPT the misc modifier) — derived here at display time
     // rather than as its own stored/derived-data field, since it's just
     // total minus misc and nothing else reads it.
-    context.defences = Object.entries(LAST_ARC.defences).map(([key, def]) => ({
-      key,
-      label: game.i18n.localize(def.label),
-      base: system.defences[key].total - (system.defences[key].misc ?? 0),
-      total: system.defences[key].total,
-      misc: system.defences[key].misc
-    }));
+    // Laid out like the printed sheet: 10 + Lvl + Attr + Class + Tech +
+    // Bonus. Anything left over (armour, Break Gauge, beast size) shows
+    // as a small "other" figure beside the Bonus input.
+    context.defences = Object.entries(LAST_ARC.defences).map(([key, def]) => {
+      const d = system.defences[key];
+      const attr = d.attrMod ?? 0;
+      const cls = d.classBonus ?? 0;
+      const misc = d.misc ?? 0;
+      const lvl = d.levelBonus ?? 0;
+      const tech = d.techBonus ?? 0;
+      const sources = d.classSources ?? [];
+      const bestBase = Math.max(0, ...sources.map(s => s.base));
+      let bestCounted = false;
+      const lines = sources.flatMap(s => {
+        const out = [];
+        if (s.base) {
+          const counts = s.base === bestBase && !bestCounted;
+          if (counts) bestCounted = true;
+          out.push(`${s.name}: ${s.base >= 0 ? "+" : ""}${s.base}${counts ? "" : ` (${game.i18n.localize("LASTARC.DefenceClassNoStack")})`}`);
+        }
+        if (s.feature) out.push(`${s.name} ${game.i18n.localize("LASTARC.DefenceClassFeatures")}: ${s.feature >= 0 ? "+" : ""}${s.feature}`);
+        return out;
+      });
+      return {
+        key,
+        label: game.i18n.localize(`${def.label}Short`),
+        level: lvl,
+        tech,
+        other: d.total - 10 - lvl - attr - cls - tech - misc,
+        attr,
+        attrLabel: game.i18n.localize(LAST_ARC.attributeAbbreviations[def.attribute]),
+        classBonus: cls,
+        classTooltip: lines.length ? lines.join("\n") : game.i18n.localize("LASTARC.DefenceClassNone"),
+        total: d.total,
+        misc: d.misc
+      };
+    });
 
     // Damage Modifiers (Chapter 11): per-damage-type Immunity/Resistance/
     // Weakness, read directly off system.damageAffinities (no derived
@@ -763,6 +797,15 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.summoning = getSummoningContext(this.actor);
     // Beast Shape panel (helpers/shapeshift.mjs), likewise.
     context.shapeshift = getShapeContext(this.actor);
+
+    const bt = system.breakThreshold;
+    const sgn = n => `${n >= 0 ? "+" : ""}${n}`;
+    context.breakThresholdTooltip = [
+      `${game.i18n.localize("LASTARC.DefenceFortitudeShort")}: ${system.defences.fortitude.total}`,
+      `${game.i18n.localize("LASTARC.DefenceColTech")}: ${sgn(bt.techBonus ?? 0)}`,
+      `${game.i18n.localize("LASTARC.Size")}: ${sgn(bt.sizeBonus ?? 0)}`,
+      `${game.i18n.localize("LASTARC.DefenceColBonus")}: ${sgn(bt.misc ?? 0)}`
+    ].join("\n");
 
     // Break Gauge track (6 steps, 0 = Normal ... 5 = Broken)
     context.breakGaugeSteps = LAST_ARC.breakGauge.map((step, index) => ({
@@ -1528,6 +1571,15 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   static #onBreakGaugeDown() {
     this.actor.shiftBreakGauge(1); // move down the track = more penalties
+  }
+
+  // Clicking a dot fills the track up to it; clicking the current
+  // (last filled) dot again clears it, stepping back one.
+  static #onBreakGaugeSet(event, target) {
+    const step = Number(target.dataset.step);
+    const current = this.actor.system.breakGauge.value;
+    const next = (step === current) ? Math.max(0, step - 1) : step;
+    this.actor.shiftBreakGauge(next - current);
   }
 
   static #onItemUseAction(event, target) {

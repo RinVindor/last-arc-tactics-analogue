@@ -9,27 +9,21 @@
       <img class="portrait" src="{{actor.img}}" data-action="editImage" data-edit="img" title="{{actor.name}}">
       <div class="token-art-wrap" title="{{localize 'LASTARC.TokenArtTooltip'}}">
         <img class="token-art" src="{{actor.prototypeToken.texture.src}}" data-action="editImage" data-edit="prototypeToken.texture.src">
-        <label>{{localize "LASTARC.TokenArt"}}</label>
       </div>
-      <div class="portrait-initiative">
-        <label>{{localize "LASTARC.Initiative"}}</label>
-        <button type="button" class="roll-button" data-action="rollInitiative">
-          {{system.initiative.die}} {{signed system.initiative.total}}
-        </button>
-      </div>
-      <button type="button" class="roll-button portrait-rest-button" data-action="restAndRecover" title="{{localize 'LASTARC.RestHint'}}">
-        {{localize "LASTARC.RestAndRecovery"}}
-      </button>
     </div>
 
     <div class="header-fields">
-      <input class="charname" type="text" name="name" value="{{actor.name}}" placeholder="Character Name">
+      <div class="name-row">
+        <input class="charname" type="text" name="name" value="{{actor.name}}" placeholder="Character Name">
 
       <div class="header-row">
         <label class="narrow">{{localize "LASTARC.Experience"}}
           <input type="number" name="system.details.xp" value="{{system.details.xp}}" min="0">
         </label>
       </div>
+
+      </div>
+
 
       <div class="header-row resources">
         <div class="resource">
@@ -69,6 +63,17 @@
       </div>
 
       <div class="recovery-panel recovery-panel-header recovery-panel-compact">
+        <div class="recovery-block recovery-block-initiative">
+          <label>{{localize "LASTARC.Initiative"}}</label>
+          <button type="button" class="roll-button" data-action="rollInitiative">
+            {{system.initiative.die}} {{signed system.initiative.total}}
+          </button>
+        </div>
+        <div class="recovery-block">
+          <button type="button" class="roll-button" data-action="restAndRecover" title="{{localize 'LASTARC.RestHint'}}">
+            {{localize "LASTARC.RestAndRecovery"}}
+          </button>
+        </div>
         <div class="recovery-block">
           <button type="button" class="roll-button" data-action="secondWind" {{#unless secondWind.canUse}}disabled{{/unless}}
                   title="{{localize 'LASTARC.SecondWindUsesLeft'}}: {{secondWind.dailyRemaining}} / {{secondWind.maxPerDayTotal}}{{#unless secondWind.effectiveUnlimitedPerEncounter}} · {{localize 'LASTARC.SecondWindEncounterUsed'}}: {{secondWind.usedThisEncounter}}{{/unless}}">
@@ -92,6 +97,35 @@
           <span class="recovery-counter">{{heroPoints.remaining}}/{{heroPoints.maxPerDay}}</span>
           <a data-action="resetHeroPointsDay" title="{{localize 'LASTARC.SecondWindResetDay'}}"><i class="fa-solid fa-sun"></i></a>
           <input type="number" name="system.heroPoints.misc" value="{{system.heroPoints.misc}}" class="narrow-input misc-input" title="{{localize 'LASTARC.HeroPointsMisc'}}">
+        </div>
+      </div>
+      <div class="secondary-stats header-stats">
+        <div class="stat-box bulk-{{bulkCarried.state}}" title="{{localize 'LASTARC.BulkTooltip'}}">
+          <label>{{localize "LASTARC.Bulk"}}</label>
+          <span class="static-value">{{bulkCarried.total}} / {{bulkCarried.max}}</span>
+          {{#if (eq bulkCarried.state "encumbered")}}
+          <span class="bulk-state-label">{{localize "LASTARC.Encumbered"}}</span>
+          {{/if}}
+          {{#if (eq bulkCarried.state "overencumbered")}}
+          <span class="bulk-state-label">{{localize "LASTARC.Overencumbered"}}</span>
+          {{/if}}
+        </div>
+        <div class="stat-box">
+          <label>{{localize "LASTARC.BreakThreshold"}}</label>
+          <span class="static-value break-threshold-value" title="{{breakThresholdTooltip}}">{{system.breakThreshold.total}}</span>
+        </div>
+        <div class="break-gauge-panel {{#if system.breakGauge.broken}}broken{{/if}}" title="{{localize 'LASTARC.BreakGauge'}}">
+          <div class="break-gauge-track">
+            {{#each breakGaugeSteps as |step|}}
+            <a class="gauge-step gauge-step-{{step.index}} {{#if step.filled}}filled{{/if}} {{#if step.active}}active{{/if}} {{#if step.broken}}broken{{/if}}"
+               data-action="breakGaugeSet" data-step="{{step.index}}"
+               title="{{step.label}} ({{step.penalty}})"></a>
+            {{/each}}
+          </div>
+          <div class="break-gauge-info">
+            <span class="gauge-label">{{localize system.breakGauge.label}}</span>
+            <span class="gauge-penalty">{{signed system.breakGauge.penalty}}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -176,8 +210,12 @@
             <thead>
               <tr>
                 <th></th>
-                <th>{{localize "LASTARC.Score"}}</th>
-                <th>{{localize "LASTARC.Misc"}}</th>
+                <th>10</th>
+                <th>{{localize "LASTARC.DefenceColLevel"}}</th>
+                <th>{{localize "LASTARC.DefenceColAttr"}}</th>
+                <th>{{localize "LASTARC.DefenceColClass"}}</th>
+                <th>{{localize "LASTARC.DefenceColTech"}}</th>
+                <th>{{localize "LASTARC.DefenceColBonus"}}</th>
                 <th>{{localize "LASTARC.Total"}}</th>
               </tr>
             </thead>
@@ -185,11 +223,14 @@
               {{#each defences as |d|}}
               <tr>
                 <td>{{d.label}}</td>
-                <td class="center">
-                  <span class="static-value">{{d.base}}</span>
-                </td>
-                <td class="center">
-                  <input type="number" class="misc-input" name="system.defences.{{d.key}}.misc" value="{{d.misc}}" title="Misc modifier">
+                <td class="center"><span class="static-value">10</span></td>
+                <td class="center"><span class="static-value">{{d.level}}</span></td>
+                <td class="center"><span class="static-value" title="{{d.attrLabel}}">{{signed d.attr}}</span></td>
+                <td class="center"><span class="static-value def-class-bonus" title="{{d.classTooltip}}">{{signed d.classBonus}}</span></td>
+                <td class="center"><span class="static-value" title="{{localize 'LASTARC.DefenceTechHint'}}">{{signed d.tech}}</span></td>
+                <td class="center def-bonus-cell">
+                  <input type="number" class="misc-input" name="system.defences.{{d.key}}.misc" value="{{d.misc}}" title="{{localize 'LASTARC.DefenceColBonus'}}">
+                  {{#if d.other}}<span class="def-other" title="{{localize 'LASTARC.DefenceOtherHint'}}">{{signed d.other}}</span>{{/if}}
                 </td>
                 <td class="center">
                   <button type="button" class="roll-button defence-total" data-action="rollDefence" data-key="{{d.key}}">
@@ -200,43 +241,12 @@
               {{/each}}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      <h3>{{localize "LASTARC.BreakGauge"}}</h3>
-      <div class="break-gauge-panel {{#if system.breakGauge.broken}}broken{{/if}}">
-        <button type="button" class="roll-button gauge-btn" data-action="breakGaugeUp" title="{{localize 'LASTARC.BreakGaugeRecover'}}">▲</button>
-        <div class="break-gauge-track">
-          {{#each breakGaugeSteps as |step|}}
-          <div class="gauge-step {{#if step.filled}}filled{{/if}} {{#if step.active}}active{{/if}} {{#if step.broken}}broken{{/if}}"
-               title="{{step.label}} ({{step.penalty}})"></div>
-          {{/each}}
-        </div>
-        <button type="button" class="roll-button gauge-btn" data-action="breakGaugeDown" title="{{localize 'LASTARC.BreakGaugeWorsen'}}">▼</button>
-        <div class="break-gauge-info">
-          <span class="gauge-label">{{localize system.breakGauge.label}}</span>
-          <span class="gauge-penalty">{{signed system.breakGauge.penalty}}</span>
-        </div>
-      </div>
-
-      <div class="secondary-stats">
-        <div class="stat-box">
-          <label>{{localize "LASTARC.BreakThreshold"}}</label>
-          <span class="static-value">{{system.breakThreshold.total}}</span>
-        </div>
-        <div class="stat-box">
-          <label>{{localize "LASTARC.DamageReduction"}}</label>
-          <span class="static-value">{{system.damageReduction.total}}</span>
-        </div>
-        <div class="stat-box bulk-{{bulkCarried.state}}" title="{{localize 'LASTARC.BulkTooltip'}}">
-          <label>{{localize "LASTARC.Bulk"}}</label>
-          <span class="static-value">{{bulkCarried.total}} / {{bulkCarried.max}}</span>
-          {{#if (eq bulkCarried.state "encumbered")}}
-          <span class="bulk-state-label">{{localize "LASTARC.Encumbered"}}</span>
-          {{/if}}
-          {{#if (eq bulkCarried.state "overencumbered")}}
-          <span class="bulk-state-label">{{localize "LASTARC.Overencumbered"}}</span>
-          {{/if}}
+          <div class="secondary-stats">
+            <div class="stat-box">
+              <label>{{localize "LASTARC.DamageReduction"}}</label>
+              <span class="static-value">{{system.damageReduction.total}}</span>
+            </div>
+          </div>
         </div>
       </div>
       {{/if}}
@@ -1007,7 +1017,7 @@
 
     {{#if (eq tab "biography")}}
     <div class="tab-panel">
-      <textarea name="system.details.biography" class="biography">{{system.details.biography}}</textarea>
+      <prose-mirror name="system.details.biography" class="biography" value="{{system.details.biography}}" toggled>{{{enrichedBiography}}}</prose-mirror>
     </div>
     {{/if}}
 

@@ -82,6 +82,9 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
     context.actor = this.actor;
     context.system = system;
     context.vehicleTab = this.vehicleTab;
+    context.enrichedBiography = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+      system.details?.biography ?? "", { relativeTo: this.actor, secrets: this.actor.isOwner }
+    );
 
     context.sizeOptions = Object.entries(LAST_ARC.vesselSizes).map(([key, s]) => ({ key, label: game.i18n.localize(s.label) }));
     context.crewQualityOptions = Object.entries(LAST_ARC.crewQuality).map(([key, q]) => ({ key, label: game.i18n.localize(q.label) }));

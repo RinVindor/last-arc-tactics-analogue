@@ -239,6 +239,76 @@
 .application.last-arc.sheet.actor,
 .last-arc.sheet.actor .window-content {
   overflow: visible;
+  /* Only the rail needs to escape, and only sideways. Clipping the
+     vertical axis stops the sheet body from spilling below the window's
+     real bottom edge — that spill is what made the resize handle (which
+     is anchored to the real edge) look like it floated above the corner. */
+  overflow-y: clip;
+}
+
+/* height: 100% (above) is 100% of the whole window, title bar included,
+   which pushed the bottom of the sheet below the window edge where the
+   clip hides it. Fill only the space under the title bar instead. */
+.last-arc.sheet.actor .window-content {
+  height: calc(100% - var(--header-height, 36px));
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* Foundry's resize handle is an empty div drawn with a background
+   image (ui/resize-handle.webp), so "color" never affected it. Reuse
+   that image as a mask instead and fill it with the accent colour, so
+   the lines come out dark and solid. */
+.application.last-arc .window-resize-handle {
+  position: absolute;
+  inset: auto 2px 2px auto;
+  width: 16px;
+  height: 16px;
+  z-index: 10;
+  background: var(--la-accent);
+  -webkit-mask: url("/ui/resize-handle.webp") no-repeat center / contain;
+  mask: url("/ui/resize-handle.webp") no-repeat center / contain;
+  filter: none;
+  opacity: 1;
+  cursor: nwse-resize;
+}
+
+/* Keep the form exactly window-sized so the body's scroll area (and its
+   scrollbar) ends at the window's bottom edge, right beside the handle. */
+.last-arc.sheet.actor .window-content > form {
+  min-height: 0;
+  max-height: 100%;
+}
+
+/* Item sheets: top-level Details/Description tab strip. */
+.last-arc-item .item-main-tabs .divider-tab-wrap {
+  padding: 8px 18px;
+}
+
+/* Reference data laid out as a small table (e.g. artillery range bands). */
+.last-arc-item .la-ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 4px 0 8px;
+  font-size: 0.85rem;
+}
+
+.last-arc-item .la-ref-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 2px;
+}
+
+.last-arc-item .la-ref-table th {
+  background: var(--la-accent);
+  color: var(--la-on-accent);
+  padding: 3px 6px;
+}
+
+.last-arc-item .la-ref-table td {
+  padding: 3px 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--la-border);
 }
 
 .last-arc-item {
@@ -262,7 +332,9 @@
 .last-arc-character {
   display: grid;
   grid-template-columns: 0 1fr;
-  grid-template-rows: auto 1fr;
+  /* minmax(0, …) lets the body row shrink to the window and scroll,
+     instead of growing to its content and overflowing the window. */
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     "header header"
     "tabs   body";
@@ -291,9 +363,9 @@
 }
 
 .last-arc-character .portrait {
-  width: 96px;
-  height: 96px;
-  object-fit: cover;
+  width: 192px;
+  height: 192px;
+  object-fit: contain;
   border: 2px solid var(--la-accent);
   border-radius: 4px;
 }
@@ -329,8 +401,8 @@
 }
 
 .last-arc-character .token-art {
-  width: 40px;
-  height: 40px;
+  width: 76px;
+  height: 76px;
   object-fit: cover;
   border: 2px solid var(--la-border);
   border-radius: 50%;
@@ -344,22 +416,11 @@
   color: var(--la-text-muted);
 }
 
-.last-arc-character .portrait-initiative {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.last-arc-character .recovery-block-initiative label {
   font-size: 0.65rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--la-text-muted);
-}
-
-.last-arc-character .portrait-rest-button {
-  width: 100%;
-  font-size: 0.62rem;
-  padding: 3px 2px;
-  line-height: 1.15;
-  white-space: normal;
 }
 
 .last-arc-character .header-fields {
@@ -375,6 +436,23 @@
   border: none;
   background: transparent;
   border-bottom: 1px solid var(--la-border);
+}
+
+/* Name and the small XP / CR fields share one line, so the header's
+   top-right isn't left empty. */
+.last-arc-character .name-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--la-border);
+  padding-bottom: 4px;
+}
+
+.last-arc-character .name-row .charname {
+  flex: 1 1 200px;
+  min-width: 0;
+  border-bottom: none;
 }
 
 .last-arc-character .header-row {
@@ -943,6 +1021,60 @@
 .gauge-step.filled.broken {
   background: var(--la-accent);
   border-color: var(--la-accent);
+}
+
+/* Each step gets its own colour, green through to a dark red, and the
+   ramp also runs light to dark so the steps stay distinguishable without
+   relying on hue alone. */
+a.gauge-step {
+  cursor: pointer;
+}
+
+.gauge-step-0 { --step-color: #3f9d5a; }
+.gauge-step-1 { --step-color: #8db43a; }
+.gauge-step-2 { --step-color: #e2b72f; }
+.gauge-step-3 { --step-color: #e07a24; }
+.gauge-step-4 { --step-color: #bf3a26; }
+.gauge-step-5 { --step-color: #5e0b10; }
+
+.gauge-step[class*="gauge-step-"] {
+  border-color: var(--step-color);
+}
+
+.gauge-step[class*="gauge-step-"].filled,
+.gauge-step[class*="gauge-step-"].filled.broken {
+  background: var(--step-color);
+  border-color: var(--step-color);
+}
+
+.gauge-step[class*="gauge-step-"].active {
+  box-shadow: 0 0 0 2px var(--la-bg), 0 0 0 4px var(--la-text, #222);
+}
+
+/* Bulk / Break Threshold / Break Gauge row at the bottom of the header. */
+.secondary-stats.header-stats {
+  margin-top: 6px;
+  align-items: stretch;
+}
+
+.header-stats .stat-box {
+  justify-content: center;
+}
+
+.def-column .secondary-stats {
+  margin-top: 10px;
+}
+
+.header-stats .break-gauge-panel {
+  flex: 1;
+  margin-bottom: 0;
+  padding: 6px 12px;
+}
+
+.break-threshold-value {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 
 .break-gauge-info {
@@ -1584,6 +1716,53 @@
   min-height: 160px;
 }
 
+/* Label/control pairs grouped by item-sheet.mjs #groupFields: rows become
+   a responsive grid, labels sit above their inputs, and short numeric /
+   select fields share a line instead of each taking the full width. */
+.last-arc-item .field-row.la-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px 10px;
+  align-items: end;
+  margin: 6px 0;
+}
+
+.last-arc-item .la-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.last-arc-item .la-field > input,
+.last-arc-item .la-field > select {
+  width: 100%;
+}
+
+/* Free-text fields get more room than numbers and dropdowns. */
+.last-arc-item .la-field:has(> input[type="text"]),
+.last-arc-item .la-field:has(> textarea) {
+  grid-column: span 2;
+}
+
+.last-arc-item .la-field.la-field-check {
+  flex-direction: row;
+  align-items: center;
+}
+
+.last-arc-item .field-row.description > label {
+  display: block;
+  width: 100%;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--la-border);
+  margin-top: 6px;
+}
+
+.last-arc-item .description prose-mirror {
+  width: 100%;
+  min-height: 160px;
+}
+
 /* ---------- Actions tab ---------- */
 
 .condition-toggle-panel {
@@ -1844,6 +2023,49 @@
 
 .recovery-panel-compact .recovery-block {
   gap: 4px;
+}
+
+/* Header recovery box as a 2x2 grid: Initiative / Rest & Recovery stacked
+   in the left column, Second Wind / Hero Points in the right, with the
+   left-hand buttons stretched to a shared width so both columns carry
+   the same visual weight. */
+.recovery-panel-header.recovery-panel-compact {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) 1fr;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  align-items: center;
+}
+
+.recovery-panel-header .recovery-block:nth-child(-n+2) {
+  padding-right: 12px;
+  border-right: 1px solid var(--la-border);
+  height: 100%;
+}
+
+.recovery-panel-header .recovery-block:nth-child(-n+2) .roll-button {
+  flex: 1;
+}
+
+.recovery-panel-header .recovery-block-initiative label {
+  min-width: 62px;
+}
+
+.last-arc-character .def-bonus-cell {
+  white-space: nowrap;
+}
+
+.last-arc-character .def-other {
+  font-size: 0.7rem;
+  color: var(--la-text-muted);
+  cursor: help;
+  margin-left: 2px;
+}
+
+.last-arc-character .def-class-bonus {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 
 .recovery-counter {
