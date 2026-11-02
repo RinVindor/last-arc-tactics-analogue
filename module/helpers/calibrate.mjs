@@ -28,6 +28,7 @@ import { LAST_ARC } from "./config.mjs";
  * @param {number} [printed.dr]
  * @param {Object<string, number>} [printed.skills]        Skill key -> printed total.
  * @param {Object<string, number>} [printed.weaponSkills]  Weapon Skill key -> printed total.
+ * @param {number[]} [printed.skillFields]  Printed totals for system.skillFields, by index.
  * @param {{weapon: string, flat: number}} [printed.damage] A printed melee attack's flat damage bonus, read against that weapon.
  * @returns {Promise<{changes: object, notes: string[]}>}
  */
@@ -72,6 +73,16 @@ export async function calibrateToPrinted(actor, printed = {}) {
     if (!sys.skills[key]) continue;
     update[`system.skills.${key}.misc`] = (sys.skills[key].misc ?? 0) + delta(want, sys.skills[key].total);
   }
+  // Lore fields / Perform categories, by their index in system.skillFields.
+  if (Array.isArray(printed.skillFields) && printed.skillFields.length) {
+    const fields = foundry.utils.deepClone(actor.system.toObject().skillFields ?? []);
+    printed.skillFields.forEach((want, i) => {
+      const have = sys.skillFieldTotals?.[i]?.total;
+      if (fields[i] && typeof want === "number" && typeof have === "number") fields[i].misc = (fields[i].misc ?? 0) + (want - have);
+    });
+    update["system.skillFields"] = fields;
+  }
+
   for (const [key, want] of Object.entries(printed.weaponSkills ?? {})) {
     if (!sys.weaponSkills[key]) continue;
     update[`system.weaponSkills.${key}.misc`] = (sys.weaponSkills[key].misc ?? 0) + delta(want, sys.weaponSkills[key].total);

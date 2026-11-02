@@ -225,7 +225,9 @@ export async function createStatBlockActors(entries, { kind, folderName, source 
         speed: e.speed,
         damageAffinities: e.damageAffinities ?? {},
         statusImmunities: Object.fromEntries((e.statusImmunities ?? []).map(id => [id, true])),
-        statusImmunitiesOther: otherImmunities
+        statusImmunitiesOther: otherImmunities,
+        // Lore fields / Perform categories (Chapter 5); calibrated below.
+        skillFields: (e.skillFields ?? []).map(f => ({ skill: f.skill, field: f.field, trained: false, misc: 0 }))
       },
       items
     };
@@ -248,7 +250,9 @@ export async function createStatBlockActors(entries, { kind, folderName, source 
     // ----- Calibrate to the printed numbers -----
     const skills = { ...(e.skills ?? {}) };
     if (e.spellcraft && skills.spellcraft === undefined) skills.spellcraft = e.spellcraft;
-    if (e.perform && skills.perform === undefined) skills.perform = e.perform;
+    // A printed Perform field (e.g. "Perform (Dance) +17") is calibrated on
+    // its own; the base row only takes the header value when there is none.
+    if (e.perform && skills.perform === undefined && !(e.skillFields ?? []).some(f => f.skill === "perform")) skills.perform = e.perform;
     const weaponAttack = (e.attacks ?? []).find(a => !a.variant && a.kind === "melee" && !(e.naturalAttacks ?? []).some(n => n.name === a.name)
       && actor.items.some(i => i.type === "weapon" && nameKey(i.name) === nameKey(a.name)));
     const result = await calibrateToPrinted(actor, {
@@ -257,6 +261,7 @@ export async function createStatBlockActors(entries, { kind, folderName, source 
       threshold: e.threshold ?? undefined,
       dr: e.dr,
       skills, weaponSkills: e.weaponSkills ?? {},
+      skillFields: (e.skillFields ?? []).map(f => f.total),
       damage: weaponAttack ? { weapon: weaponAttack.name, flat: weaponAttack.flat } : undefined
     });
     if (result.notes.length) report.notes[e.name] = result.notes;
