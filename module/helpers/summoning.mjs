@@ -7,9 +7,14 @@ import {
 import { getCreatureCategoryItem } from "./creature-category.mjs";
 import { buildRecurringEffectData, applyRecurringEffect } from "./recurring-effects.mjs";
 import { rollD20Contested, postD20Roll, rollExplodingDamage } from "../dice.mjs";
+import { pickPlacement } from "./placement.mjs";
+import { playEffectAt, footprintCenter } from "./animations.mjs";
 
 /**
  * Summoning (Rules Cyclopedia): Summon Elemental (Conjurer talent, p.43),
+ * Summon Wild (Animist, with the Druid's Call of the Wild) and Summon
+ * Darkness (Occultist), which all work the same way with a different
+ * pool of creatures,
  * Summon Aeon / Astral Conduit (Summoner, p.210), the Evoker talents that
  * change how a summon is commanded (Astral Rush I/II, p.210-211), Aeon
  * idols and shared rules (Chapter 13, p.218), and Companions and Summons
@@ -28,7 +33,14 @@ import { rollD20Contested, postD20Roll, rollExplodingDamage } from "../dice.mjs"
  * linked token (an Aeon is built fresh at the summoner's current class
  * level; a non-Aeon elemental is a copy of the chosen bestiary Actor),
  * so damage, the Break Gauge, and "destroyed, leaving no corpse" all
- * work on one document, and unsummoning simply deletes it.
+ * work on one document, and unsummoning simply deletes it. Call of the
+ * Wild's three beasts are unlinked tokens of one Actor, so each has its
+ * own HP.
+ *
+ * The player picks where the summon appears on the map (helpers/
+ * placement.mjs: within 4 squares and line of sight, unoccupied), and a
+ * JB2A effect plays there through Sequencer when both are installed
+ * (helpers/animations.mjs).
  *
  * Creating Actors and Tokens needs GM permission, so those steps are
  * relayed to the active GM's client over the system socket when a
@@ -84,8 +96,9 @@ export function getIdols(actor) {
 export function getSummoningContext(actor) {
   const classLevel = getSummonerClassLevel(actor);
   const canSummonElemental = hasTalent(actor, "Summon Elemental");
+  const creatureModes = Object.keys(CREATURE_SUMMONS).filter(mode => hasTalent(actor, CREATURE_SUMMONS[mode].talent));
   const active = getActiveSummon(actor);
-  if (!classLevel && !canSummonElemental && !active) return null;
+  if (!classLevel && !creatureModes.length && !active) return null;
 
   const daily = getSummonDaily(actor);
   const conduitMax = astralConduitUses(classLevel);
@@ -95,6 +108,7 @@ export function getSummoningContext(actor) {
     classLevel,
     canSummonAeon: classLevel > 0,
     canSummonElemental,
+    creatureModes: creatureModes.map(mode => ({ mode, label: t(CREATURE_SUMMONS[mode].label) })),
     aeonMpCost: aeonMpCost(classLevel),
     durationTurns: aeonDurationTurns(actor),
     conduitMax,
@@ -202,6 +216,19 @@ export async function summonAeon(actor, aeonKey = null) {
     return null;
   }
 
+  const econ = actor.system.actionEconomy ?? {};
+  if (econ.primaryUsed || econ.secondaryUsed || econ.minorUsed) {
+    ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t("LASTARC.SummonAeon"), category: t(LAST_ARC.actionCategories.allOut) }));
+    return null;
+  }
+
+  // Where it appears (the first of a multi-Aeon summon; the rest beside it).
+  const token = summonerToken(actor);
+  const scale = LAST_ARC.sizeTokenScale[aeon.size] ?? { width: 1, height: 1 };
+  const width = Math.max(1, Math.round(scale.width)), height = Math.max(1, Math.round(scale.height));
+  const position = await choosePosition(token, { width, height, label: aeon.name });
+  if (position === undefined) return null;
+
   const spent = await actor.spendAction("allOut");
   if (!spent) {
     ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t("LASTARC.SummonAeon"), category: t(LAST_ARC.actionCategories.allOut) }));
@@ -217,7 +244,7 @@ export async function summonAeon(actor, aeonKey = null) {
     [`flags.${SYS()}.summonDaily`]: newDaily
   });
 
-  const token = summonerToken(actor);
+  if (position) await playEffectAt("aeon", footprintCenter(position.x, position.y, width, height), { squares: Math.max(width, height), wait: 900 });
   const result = await runAsGM("materializeAeon", {
     summonerUuid: actor.uuid,
     aeonKey,
@@ -225,7 +252,8 @@ export async function summonAeon(actor, aeonKey = null) {
     characterLevel: actor.system.details.level,
     turns: aeonDurationTurns(actor),
     sceneId: token?.parent?.id ?? canvas.scene?.id ?? null,
-    tokenId: token?.id ?? null
+    tokenId: token?.id ?? null,
+    position
   });
 
   const notes = [];
@@ -272,51 +300,136 @@ async function pickAeonDialog(actor, { idols, daily, conduitRemaining, cost, can
 }
 
 /* -------------------------------------------- */
-/*  Summon Elemental (non-Aeon)                  */
+/*  Summon Elemental / Wild / Darkness           */
 /* -------------------------------------------- */
 
-/** World beast Actors whose Creature Category is Elemental, excluding live summons. */
+/** Whether the actor's ethos is evil (Summon Darkness: non-evil summoners lose 2 levels). */
+function isEvil(actor) {
+  return /evil/i.test(actor?.system?.details?.ethos ?? "");
+}
+
+/** The actor's level in an advanced class (0 if none). */
+function advancedClassLevel(actor, name) {
+  const cls = actor?.items.find(i => i.type === "advancedClass" && i.name === name);
+  return cls ? (cls.system.level ?? 1) : 0;
+}
+
+/**
+ * The three talents that summon a creature from the world's bestiary:
+ * an all-out action, MP = 2x its level, its level capped by the
+ * Companions and Summons table (p.278), one at a time.
+ *  - Summon Elemental (Conjurer, p.43): elementals.
+ *  - Summon Wild (Animist): beasts (and fae, with Fae Touched).
+ *  - Summon Darkness (Occultist): undead or infernals; non-evil
+ *    summoners' limit is 2 levels lower.
+ */
+export const CREATURE_SUMMONS = {
+  elemental: {
+    talent: "Summon Elemental", label: "LASTARC.SummonElemental", effect: "elemental",
+    categories: () => ["elemental"], levelShift: () => 0
+  },
+  wild: {
+    talent: "Summon Wild", label: "LASTARC.SummonWild", effect: "wild",
+    categories: (actor) => hasTalent(actor, "Fae Touched") ? ["beast", "fae"] : ["beast"], levelShift: () => 0
+  },
+  darkness: {
+    talent: "Summon Darkness", label: "LASTARC.SummonDarkness", effect: "darkness",
+    categories: () => ["undead", "infernal"], levelShift: (actor) => isEvil(actor) ? 0 : -2
+  }
+};
+
+/** The highest level this actor can summon with a mode. */
+export function summonLevelCap(actor, mode, { callOfTheWild = false } = {}) {
+  const spec = CREATURE_SUMMONS[mode];
+  let cap = maxCompanionLevel(actor.system.details.level) + (spec?.levelShift(actor) ?? 0);
+  // Call of the Wild: at least 5 levels below the limit (3 with Force of Nature).
+  if (callOfTheWild) cap -= hasTalent(actor, "Force of Nature") ? 3 : 5;
+  return Math.max(0, cap);
+}
+
+/** World beast Actors in a mode's creature categories, up to a level, excluding live summons. */
+export function getSummonableCreatures(actor, mode, { callOfTheWild = false } = {}) {
+  const spec = CREATURE_SUMMONS[mode];
+  if (!spec) return [];
+  const categories = spec.categories(actor);
+  const maxLevel = summonLevelCap(actor, mode, { callOfTheWild });
+  return game.actors
+    .filter(a => a.type === "beast" && !a.getFlag(SYS(), "summoned"))
+    .filter(a => categories.includes(getCreatureCategoryItem(a)?.system?.category))
+    .filter(a => (a.system.details.level ?? 1) <= maxLevel)
+    .sort((x, y) => (x.system.details.level - y.system.details.level) || x.name.localeCompare(y.name));
+}
+
+/** Kept for callers of the old name. */
 export function getSummonableElementals(maxLevel) {
   return game.actors
     .filter(a => a.type === "beast" && !a.getFlag(SYS(), "summoned"))
     .filter(a => getCreatureCategoryItem(a)?.system?.category === "elemental")
     .filter(a => (a.system.details.level ?? 1) <= maxLevel)
-    .sort((a, b) => (a.system.details.level - b.system.details.level) || a.name.localeCompare(b.name));
+    .sort((x, y) => (x.system.details.level - y.system.details.level) || x.name.localeCompare(y.name));
+}
+
+/** Call of the Wild (Beastcaller): once per encounter. */
+export function callOfTheWildAvailable(actor) {
+  if (!hasTalent(actor, "Call of the Wild")) return false;
+  return getSummonDaily(actor).callOfTheWildCombat !== (game.combat?.id ?? "none");
+}
+
+/** A creature's footprint in squares, from its prototype token. */
+function footprintOf(actor) {
+  const proto = actor.prototypeToken ?? {};
+  return { width: Math.max(1, Math.round(proto.width ?? 1)), height: Math.max(1, Math.round(proto.height ?? 1)) };
+}
+
+export async function summonElemental(actor, sourceActorId = null) {
+  return summonCreature(actor, "elemental", sourceActorId);
 }
 
 /**
- * Summon Elemental (Conjurer talent, p.43): all-out action, MP = 2x the
- * elemental's level, level capped by the Companions and Summons table.
+ * Summon a creature with Summon Elemental, Summon Wild or Summon
+ * Darkness. Without a sourceActorId the player picks from a list; then
+ * picks the spot on the map, and the cost is only spent once both are
+ * chosen.
+ * @param {Actor} actor  The summoner.
+ * @param {"elemental"|"wild"|"darkness"} mode
+ * @param {string|null} [sourceActorId]  The world Actor to summon a copy of.
+ * @param {object} [options]
+ * @param {boolean} [options.callOfTheWild]  Summon Wild: call 3 of the beast (Call of the Wild).
+ * @param {boolean} [options.astralFlow]     Summon Elemental: use Astral Flow (no MP).
  */
-export async function summonElemental(actor, sourceActorId = null) {
+export async function summonCreature(actor, mode, sourceActorId = null, { callOfTheWild = false, astralFlow = null } = {}) {
   if (!actor) return null;
-  if (!hasTalent(actor, "Summon Elemental")) {
-    ui.notifications?.warn(t("LASTARC.SummonNoTalent", { name: actor.name }));
+  const spec = CREATURE_SUMMONS[mode];
+  if (!spec) return null;
+  if (!hasTalent(actor, spec.talent)) {
+    ui.notifications?.warn(t("LASTARC.SummonNoTalentNamed", { name: actor.name, talent: spec.talent }));
     return null;
   }
   const blocked = summonBlockedReason(actor);
   if (blocked) { ui.notifications?.warn(blocked); return null; }
+  if (callOfTheWild && (mode !== "wild" || !callOfTheWildAvailable(actor))) callOfTheWild = false;
 
-  const maxLevel = maxCompanionLevel(actor.system.details.level);
-  const candidates = getSummonableElementals(maxLevel);
+  const candidates = getSummonableCreatures(actor, mode, { callOfTheWild });
+  const maxLevel = summonLevelCap(actor, mode, { callOfTheWild });
   if (!candidates.length) {
-    ui.notifications?.warn(t("LASTARC.SummonNoElementals", { level: maxLevel }));
+    ui.notifications?.warn(t("LASTARC.SummonNoCreatures", { level: maxLevel, label: t(spec.label) }));
     return null;
   }
 
   const daily = getSummonDaily(actor);
-  const canAstralFlow = hasTalent(actor, "Astral Flow") && !daily.astralFlowUsed;
+  // Astral Flow only frees Summon Elemental.
+  const canAstralFlow = mode === "elemental" && hasTalent(actor, "Astral Flow") && !daily.astralFlowUsed;
 
-  let source = sourceActorId ? candidates.find(a => a.id === sourceActorId) : null;
-  let useAstralFlow = false;
+  let source = sourceActorId ? candidates.find(c => c.id === sourceActorId) : null;
+  let useAstralFlow = canAstralFlow && !!astralFlow;
   if (!source) {
-    const options = candidates.map(a => `<option value="${a.id}">${a.name} (${t("LASTARC.Level")} ${a.system.details.level}, ${2 * a.system.details.level} MP)</option>`).join("");
+    const options = candidates.map(c => `<option value="${c.id}">${c.name} (${t("LASTARC.Level")} ${c.system.details.level}, ${2 * c.system.details.level} MP)</option>`).join("");
     let picked;
     try {
       picked = await foundry.applications.api.DialogV2.prompt({
-        window: { title: t("LASTARC.SummonElemental") },
-        content: `<div class="form-group"><label>${t("LASTARC.SummonPickElemental")}</label><select name="actorId">${options}</select></div>
-          <p class="hint">${t("LASTARC.SummonElementalDialogHint", { level: maxLevel })}</p>
+        window: { title: t(spec.label) },
+        content: `<div class="form-group"><label>${t("LASTARC.SummonPickCreature")}</label><select name="actorId">${options}</select></div>
+          <p class="hint">${t("LASTARC.SummonCreatureDialogHint", { level: maxLevel })}</p>
           ${canAstralFlow ? `<div class="form-group"><label><input type="checkbox" name="astralFlow"> ${t("LASTARC.SummonUseAstralFlow")}</label></div>` : ""}`,
         ok: {
           label: t("LASTARC.Summon"),
@@ -325,7 +438,7 @@ export async function summonElemental(actor, sourceActorId = null) {
       });
     } catch { return null; }
     if (!picked) return null;
-    source = candidates.find(a => a.id === picked.actorId);
+    source = candidates.find(c => c.id === picked.actorId);
     useAstralFlow = picked.useAstralFlow;
   }
   if (!source) return null;
@@ -336,30 +449,69 @@ export async function summonElemental(actor, sourceActorId = null) {
     await chat(actor, `<div class="attack-outcome outcome-miss">${t("LASTARC.NotEnoughMana", { name: source.name, cost: mpCost, current: mp.value })}</div>`);
     return null;
   }
+  const econ = actor.system.actionEconomy ?? {};
+  if (econ.primaryUsed || econ.secondaryUsed || econ.minorUsed) {
+    ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t(spec.label), category: t(LAST_ARC.actionCategories.allOut) }));
+    return null;
+  }
+
+  // Where it appears: within 4 squares and line of sight, unoccupied.
+  const token = summonerToken(actor);
+  const { width, height } = footprintOf(source);
+  const position = await choosePosition(token, { width, height, label: source.name });
+  if (position === undefined) return null;
+
   const spent = await actor.spendAction("allOut");
   if (!spent) {
-    ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t("LASTARC.SummonElemental"), category: t(LAST_ARC.actionCategories.allOut) }));
+    ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t(spec.label), category: t(LAST_ARC.actionCategories.allOut) }));
     return null;
   }
   const update = { "system.resources.mp.value": mp.value - mpCost };
-  if (useAstralFlow) update[`flags.${SYS()}.summonDaily`] = { ...daily, astralFlowUsed: true };
+  const newDaily = { ...daily };
+  if (useAstralFlow) newDaily.astralFlowUsed = true;
+  if (callOfTheWild) newDaily.callOfTheWildCombat = game.combat?.id ?? "none";
+  if (useAstralFlow || callOfTheWild) update[`flags.${SYS()}.summonDaily`] = newDaily;
   await actor.update(update);
 
-  const token = summonerToken(actor);
-  const result = await runAsGM("materializeElemental", {
+  if (position) await playEffectAt(spec.effect, footprintCenter(position.x, position.y, width, height), { squares: Math.max(width, height), wait: 700 });
+
+  // Call of the Wild beasts gain the Druid's class level to attacks,
+  // checks, damage and defences, and DR of half of it (none with Force
+  // of Nature).
+  const druidLevel = advancedClassLevel(actor, "Druid");
+  const bonus = callOfTheWild ? { level: druidLevel, dr: hasTalent(actor, "Force of Nature") ? 0 : Math.floor(druidLevel / 2) } : null;
+
+  const result = await runAsGM("materializeCreature", {
     summonerUuid: actor.uuid,
     sourceActorId: source.id,
+    mode,
+    count: callOfTheWild ? 3 : 1,
+    bonus,
     sceneId: token?.parent?.id ?? canvas.scene?.id ?? null,
-    tokenId: token?.id ?? null
+    tokenId: token?.id ?? null,
+    position
   });
 
   const notes = [
-    t("LASTARC.SummonElementalCard", { name: actor.name, summon: source.name }),
+    t(callOfTheWild ? "LASTARC.SummonCallOfTheWildCard" : "LASTARC.SummonCreatureCard", { name: actor.name, summon: source.name }),
     useAstralFlow ? t("LASTARC.SummonAstralFlowUsed") : t("LASTARC.SummonMpSpent", { cost: mpCost })
   ];
+  if (bonus) notes.push(t("LASTARC.SummonBonusCard", { level: bonus.level, dr: bonus.dr }));
   if (result?.placed === false) notes.push(t("LASTARC.SummonNotPlaced"));
-  await chat(actor, `<strong>${t("LASTARC.SummonElemental")}</strong>${notes.map(n => `<div class="attack-note">${n}</div>`).join("")}`);
+  await chat(actor, `<strong>${t(spec.label)}</strong>${notes.map(n => `<div class="attack-note">${n}</div>`).join("")}`);
   return result;
+}
+
+/**
+ * Ask the player where the summon goes. Returns the top-left pixel
+ * position, null when there's no summoner token on the viewed scene
+ * (placed next to it automatically, or not at all), or undefined if the
+ * player cancelled.
+ */
+async function choosePosition(token, { width = 1, height = 1, label = "" } = {}) {
+  if (!token || token.parent?.id !== canvas.scene?.id) return null;
+  const picked = await pickPlacement({ originDoc: token, range: 4, width, height, label });
+  return picked ?? undefined;
 }
 
 /* -------------------------------------------- */
@@ -738,18 +890,26 @@ function findFreeSpots(scene, anchorDoc, width, height, count, range = 4) {
   return spots;
 }
 
-async function placeSummonTokens(actor, summoner, { sceneId, tokenId, names = [null] }) {
+async function placeSummonTokens(actor, summoner, { sceneId, tokenId, names = [null], position = null, link = true }) {
   const scene = game.scenes.get(sceneId);
   const anchorDoc = scene?.tokens.get(tokenId) ?? null;
   if (!scene || !anchorDoc) return { tokenIds: [], placed: false };
 
   const proto = (await actor.getTokenDocument()).toObject();
   const width = Math.max(1, Math.round(proto.width)), height = Math.max(1, Math.round(proto.height));
-  const spots = findFreeSpots(scene, anchorDoc, width, height, names.length);
+  // The player's chosen spot first; any others beside it (or, without a
+  // chosen spot, around the summoner).
+  let spots;
+  if (position) {
+    const pseudo = { x: position.x, y: position.y, width, height, parent: scene };
+    spots = [position, ...findFreeSpots(scene, pseudo, width, height, names.length - 1)];
+  } else {
+    spots = findFreeSpots(scene, anchorDoc, width, height, names.length);
+  }
   const docs = names.map((n, i) => {
     const spot = spots[i] ?? { x: anchorDoc.x, y: anchorDoc.y };
     return foundry.utils.mergeObject(foundry.utils.deepClone(proto), {
-      x: spot.x, y: spot.y, actorLink: true, disposition: anchorDoc.disposition,
+      x: spot.x, y: spot.y, actorLink: link, disposition: anchorDoc.disposition,
       name: n ? `${actor.name} (${n})` : actor.name
     });
   });
@@ -767,7 +927,7 @@ async function placeSummonTokens(actor, summoner, { sceneId, tokenId, names = [n
 }
 
 const GM_OPS = {
-  async materializeAeon({ summonerUuid, aeonKey, classLevel, characterLevel, turns, sceneId, tokenId }) {
+  async materializeAeon({ summonerUuid, aeonKey, classLevel, characterLevel, turns, sceneId, tokenId, position = null }) {
     const summoner = await fromUuid(summonerUuid);
     const aeon = AEONS[aeonKey];
     if (!summoner || !aeon) return null;
@@ -803,7 +963,7 @@ const GM_OPS = {
 
     await calibrateAeonActor(actor, stats);
 
-    const placement = await placeSummonTokens(actor, summoner, { sceneId, tokenId, names: aeon.multiSummon ?? [null] });
+    const placement = await placeSummonTokens(actor, summoner, { sceneId, tokenId, names: aeon.multiSummon ?? [null], position });
     await summoner.setFlag(SYS(), "summon", {
       kind: "aeon", aeonKey, actorId: actor.id, name: aeon.name, sceneId, tokenIds: placement.tokenIds,
       turnsRemaining: turns, classLevel
@@ -811,7 +971,17 @@ const GM_OPS = {
     return { actorId: actor.id, missing, placed: placement.placed };
   },
 
-  async materializeElemental({ summonerUuid, sourceActorId, sceneId, tokenId }) {
+  async materializeElemental(data) {
+    return GM_OPS.materializeCreature({ ...data, mode: "elemental" });
+  },
+
+  /**
+   * A copy of a world creature as the summon. Several (Call of the Wild)
+   * are unlinked tokens of one Actor, each with its own HP; `bonus`
+   * gives it a level bonus to attacks, checks, damage and defences plus
+   * DR, as an Active Effect (natural attack damage directly).
+   */
+  async materializeCreature({ summonerUuid, sourceActorId, mode = "elemental", count = 1, bonus = null, sceneId, tokenId, position = null }) {
     const summoner = await fromUuid(summonerUuid);
     const source = game.actors.get(sourceActorId);
     if (!summoner || !source) return null;
@@ -820,17 +990,25 @@ const GM_OPS = {
     delete data._id;
     data.folder = folder.id;
     data.ownership = ownershipFrom(summoner);
-    data.prototypeToken = { ...(data.prototypeToken ?? {}), actorLink: true };
-    foundry.utils.setProperty(data, `flags.${SYS()}.summoned`, { kind: "elemental", summonerUuid, sourceActorId });
+    const linked = count <= 1;
+    data.prototypeToken = { ...(data.prototypeToken ?? {}), actorLink: linked };
+    foundry.utils.setProperty(data, `flags.${SYS()}.summoned`, { kind: mode, summonerUuid, sourceActorId });
+    if (bonus?.level) {
+      for (const item of data.items ?? []) {
+        if (item.type === "naturalAttack") foundry.utils.setProperty(item, "system.misc", (item.system?.misc ?? 0) + bonus.level);
+      }
+      data.effects = [...(data.effects ?? []), summonBonusEffect(bonus, summoner)];
+    }
     const actor = await Actor.create(data);
     await actor.update({
       "system.resources.hp.value": actor.system.resources.hp.max,
       "system.resources.mp.value": actor.system.resources.mp.max,
       "system.breakGauge.value": 0
     });
-    const placement = await placeSummonTokens(actor, summoner, { sceneId, tokenId });
+    const names = count > 1 ? Array.from({ length: count }, (_, i) => String.fromCharCode(65 + i)) : [null];
+    const placement = await placeSummonTokens(actor, summoner, { sceneId, tokenId, names, position, link: linked });
     await summoner.setFlag(SYS(), "summon", {
-      kind: "elemental", actorId: actor.id, name: actor.name, sceneId, tokenIds: placement.tokenIds, turnsRemaining: null
+      kind: mode, actorId: actor.id, name: actor.name, sceneId, tokenIds: placement.tokenIds, turnsRemaining: null
     });
     return { actorId: actor.id, placed: placement.placed };
   },
@@ -844,6 +1022,12 @@ const GM_OPS = {
     for (const scene of game.scenes) {
       const ids = scene.tokens.filter(tk => tk.actorId === active.actorId).map(tk => tk.id);
       if (!ids.length) continue;
+      if (scene.id === canvas.scene?.id) {
+        for (const tk of scene.tokens.filter(d => ids.includes(d.id))) {
+          const w = Math.max(1, Math.round(tk.width)), h = Math.max(1, Math.round(tk.height));
+          playEffectAt("unsummon", footprintCenter(tk.x, tk.y, w, h, scene.grid.size), { squares: Math.max(w, h) });
+        }
+      }
       for (const combat of game.combats.filter(c => c.scene?.id === scene.id)) {
         const cIds = combat.combatants.filter(cb => ids.includes(cb.tokenId)).map(cb => cb.id);
         if (cIds.length) await combat.deleteEmbeddedDocuments("Combatant", cIds);
@@ -938,12 +1122,53 @@ export async function checkSummonDestroyed(actor) {
   const s = actor.system;
   if (s.resources.hp.value > 0 && !s.breakGauge.broken) return;
   const summoner = info.summonerUuid ? await fromUuid(info.summonerUuid) : null;
-  if (summoner && getActiveSummon(summoner)?.actorId === actor.id) {
-    await GM_OPS.dismiss({ summonerUuid: summoner.uuid, reason: "destroyed" });
+  const active = summoner ? getActiveSummon(summoner) : null;
+  const baseId = actor.isToken ? actor.token?.actorId : actor.id;
+  if (!active || active.actorId !== baseId) return;
+  // One of several unlinked tokens (Call of the Wild): just that one goes.
+  const tokenDoc = actor.isToken ? actor.token : null;
+  const remaining = (active.tokenIds ?? []).filter(id => id !== tokenDoc?.id);
+  if (tokenDoc && remaining.length) {
+    const scene = tokenDoc.parent;
+    const w = Math.max(1, Math.round(tokenDoc.width)), h = Math.max(1, Math.round(tokenDoc.height));
+    playEffectAt("unsummon", footprintCenter(tokenDoc.x, tokenDoc.y, w, h, scene.grid.size), { squares: Math.max(w, h) });
+    for (const combat of game.combats.filter(c => c.scene?.id === scene.id)) {
+      const cIds = combat.combatants.filter(cb => cb.tokenId === tokenDoc.id).map(cb => cb.id);
+      if (cIds.length) await combat.deleteEmbeddedDocuments("Combatant", cIds);
+    }
+    await scene.deleteEmbeddedDocuments("Token", [tokenDoc.id]);
+    await summoner.setFlag(SYS(), "summon", { ...active, tokenIds: remaining });
+    await chat(summoner, `<div class="attack-note">${t("LASTARC.UnsummonOneDestroyed", { summon: tokenDoc.name, remaining: remaining.length })}</div>`);
+    return;
   }
+  await GM_OPS.dismiss({ summonerUuid: summoner.uuid, reason: "destroyed" });
+}
+
+/**
+ * The level bonus Call of the Wild (and similar) gives a summoned
+ * creature: +level to attacks (every weapon skill), checks (every skill),
+ * and defences, plus DR.
+ */
+function summonBonusEffect(bonus, summoner) {
+  const L = String(bonus.level ?? 0);
+  const changes = [
+    ...["reflex", "fortitude", "will"].map(d => ({ key: `system.defences.${d}.misc`, mode: 2, value: L })),
+    ...Object.keys(LAST_ARC.weaponSkills).map(k => ({ key: `system.weaponSkills.${k}.misc`, mode: 2, value: L })),
+    ...Object.keys(LAST_ARC.skills).map(k => ({ key: `system.skills.${k}.misc`, mode: 2, value: L }))
+  ];
+  if (bonus.dr) changes.push({ key: "system.damageReduction.misc", mode: 2, value: String(bonus.dr) });
+  return { name: t("LASTARC.SummonBonusEffect", { name: summoner.name }), img: "icons/svg/upgrade.svg", changes };
+}
+
+/**
+ * Let another module of this system add GM-side operations to the relay
+ * (helpers/shapeshift.mjs does, for Beast Shape).
+ */
+export function registerGMOps(ops) {
+  Object.assign(GM_OPS, ops);
 }
 
 export const summoningApi = {
-  summonAeon, summonElemental, commandSummon, unsummon, resetSummonDaily,
+  summonAeon, summonElemental, summonCreature, commandSummon, unsummon, resetSummonDaily,
   getActiveSummon, getSummonDaily, getSummoningContext, AEONS
 };

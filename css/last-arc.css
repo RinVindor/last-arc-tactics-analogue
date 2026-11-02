@@ -2488,3 +2488,102 @@
 .icon-button:hover {
   color: var(--la-accent);
 }
+
+/* Summon and Beast Shape menus (apps/summon-menu.mjs, apps/shape-menu.mjs) */
+.summon-menu .window-content {
+  padding: 8px 12px;
+}
+
+.summon-menu-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summon-menu-meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--la-text-muted);
+}
+
+.summon-menu-section h3 {
+  margin: 0 0 4px;
+  border-bottom: 1px solid var(--la-border);
+}
+
+.summon-menu-section .hint {
+  margin: 2px 0 6px;
+  font-size: 0.8rem;
+  color: var(--la-text-muted);
+}
+
+.summon-menu-active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.summon-menu-active button {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.summon-menu-toggle {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85rem;
+  margin-bottom: 6px;
+}
+
+.summon-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px;
+}
+
+.summon-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  height: auto;
+  line-height: 1.2;
+  text-align: center;
+  background: var(--la-panel);
+  border: 1px solid var(--la-border);
+  border-radius: 6px;
+}
+
+button.summon-card:not(:disabled):hover {
+  border-color: var(--la-accent);
+}
+
+.summon-card img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border: none;
+}
+
+.summon-card-name {
+  font-weight: bold;
+}
+
+.summon-card-sub {
+  font-size: 0.75rem;
+  color: var(--la-text-muted);
+}
+
+.summon-card.used-today,
+.shape-card.missing {
+  opacity: 0.7;
+}
+
+.shape-card-buttons {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

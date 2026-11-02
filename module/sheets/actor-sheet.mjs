@@ -6,6 +6,9 @@ import { tryRemoveRecurringEffect, triggerRecurringEffect, rollParry, rollShield
 import { hasFeature } from "../helpers/gear-rules.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { getSummoningContext, summonAeon, summonElemental, commandSummon, unsummon, resetSummonDaily } from "../helpers/summoning.mjs";
+import { getShapeContext, revertBeastForm } from "../helpers/shapeshift.mjs";
+import LastArcSummonMenu from "../apps/summon-menu.mjs";
+import LastArcShapeMenu from "../apps/shape-menu.mjs";
 import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
 import { maxLastResorts, lastResortFormula, LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
 
@@ -91,7 +94,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       commandSummon: LastArcCharacterSheet.#onCommandSummon,
       unsummon: LastArcCharacterSheet.#onUnsummon,
       resetSummonDaily: LastArcCharacterSheet.#onResetSummonDaily,
-      openSummon: LastArcCharacterSheet.#onOpenSummon
+      openSummon: LastArcCharacterSheet.#onOpenSummon,
+      openSummonMenu: LastArcCharacterSheet.#onOpenSummonMenu,
+      openShapeMenu: LastArcCharacterSheet.#onOpenShapeMenu,
+      revertShape: LastArcCharacterSheet.#onRevertShape
     },
     // Unlike the earlier attempts in this file, this doesn't lean on any
     // assumed "ActorSheetV2 wires drag-drop for me automatically"
@@ -754,6 +760,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // helpers/summoning.mjs): null, and hidden, for anyone who can't
     // summon and has nothing summoned.
     context.summoning = getSummoningContext(this.actor);
+    // Beast Shape panel (helpers/shapeshift.mjs), likewise.
+    context.shapeshift = getShapeContext(this.actor);
 
     // Break Gauge track (6 steps, 0 = Normal ... 5 = Broken)
     context.breakGaugeSteps = LAST_ARC.breakGauge.map((step, index) => ({
@@ -1493,6 +1501,18 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   static #onResetActions() {
     this.actor.resetActions();
+  }
+
+  static #onOpenSummonMenu() {
+    LastArcSummonMenu.open(this.actor);
+  }
+
+  static #onOpenShapeMenu() {
+    LastArcShapeMenu.open(this.actor);
+  }
+
+  static #onRevertShape() {
+    revertBeastForm(this.actor);
   }
 
   static #onSummonAeon(event, target) {

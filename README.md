@@ -257,8 +257,8 @@ as the foundation for everything else:
     the Elemental category (can't be knocked prone), the Aeon immunity
     list, its own resistances/weaknesses, speeds, size, and the spells
     and technicks it has at that level, copied from the Items sidebar.
-    Its token is placed in free space within 4 squares of the summoner,
-    and joins combat on the summoner's initiative. Pleiades summons the
+    The player clicks where it appears on the map (see below), and it
+    joins combat on the summoner's initiative. Pleiades summons the
     Maiden and the Pythoness as two tokens sharing one HP/MP pool.
   - **Duration**: 5 + Mnd modifier of the summoner's turns, counted down
     at the start of each of the summoner's turns; the Aeon is unsummoned
@@ -277,9 +277,41 @@ as the foundation for everything else:
     action; secondary with Astral Rush I, minor with Astral Rush II).
     **Unsummon** is a minor action. Daily uses reset on a full 8-hour
     rest, or with the panel's reset link.
-  - **Summon Elemental** lists the Elemental beasts in the Actors
-    sidebar up to the Companions and Summons level limit, costs 2 MP per
-    level, and places a copy that is deleted when unsummoned or destroyed.
+  - **Summon Elemental**, **Summon Wild** (Animist) and **Summon
+    Darkness** (Occultist) list the matching creatures in the Actors
+    sidebar (elementals; beasts, and fae with Fae Touched; undead and
+    infernals, 2 levels lower for a non-evil summoner) up to the
+    Companions and Summons level limit, cost 2 MP per level, and place
+    a copy that is deleted when unsummoned or destroyed. **Call of the
+    Wild** (once per encounter) calls three of a beast at least 5 levels
+    under the limit (3 with Force of Nature), each its own token with
+    +Druid level to attacks, checks, damage and defences and half that
+    in DR.
+  - **Summon menu**: one window (from the panel or the token HUD's hat
+    button) with every summon the character can make, with portraits,
+    levels and MP, plus Command and Unsummon. After picking a summon, a
+    highlighted footprint follows the mouse: green within 4 squares,
+    unoccupied and in line of sight, red otherwise; left-click places
+    it, right-click or Esc cancels (nothing is spent until it's
+    placed). With **Sequencer** and **JB2A** (the free pack is enough)
+    a summoning circle plays there first: conjuration for Aeons and
+    elementals, growing plants for Summon Wild, necromancy for Summon
+    Darkness, and a puff of smoke when a summon leaves.
+- **Beast Shape** (Animist talent; Druid). A Beast Shape panel and menu
+  (also the token HUD's paw button) list the learned forms. **Learn a
+  form**: target a small or medium beast within 6 squares (tiny/large
+  and diminutive/huge with Advolution, fae with Fae Touched) and roll
+  Spellcraft against its Will (+5 if higher level); up to 1 + Int
+  modifier forms. **Transform** (a primary action, 2 MP per beast level,
+  5 + Vit modifier turns): the character's token becomes a copy of the
+  beast with the character's HP and MP added on, +1 to defences, skills,
+  attacks and damage per level above it; Wild Magick keeps green magick
+  and talents, Savage Bite adds a natural attack die, Nature's Blessing
+  clears statuses and moves +3 up the Break Gauge. The token keeps its
+  place and initiative. **Revert** (a primary action, when the duration
+  runs out, or at once when knocked out) takes the gained HP and MP
+  away again, leaving the character unconscious at 0 HP. A
+  transmutation circle and smoke play with Sequencer and JB2A.
   - Players can summon: creating the summoned Actor and token is relayed
     to the connected GM's client.
   - Still adjudicated at the table: Guardian Force, Ferocious Guardian,

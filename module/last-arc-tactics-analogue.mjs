@@ -67,7 +67,10 @@ import {
   checkSleepEndOfTurn,
   checkFastHealingStartOfTurn
 } from "./helpers/status-checks.mjs";
-import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed } from "./helpers/summoning.mjs";
+import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, getSummoningContext } from "./helpers/summoning.mjs";
+import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, shapeOwner } from "./helpers/shapeshift.mjs";
+import LastArcSummonMenu from "./apps/summon-menu.mjs";
+import LastArcShapeMenu from "./apps/shape-menu.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -190,10 +193,16 @@ Hooks.once("init", async () => {
     lastArcCurrencyRow: "systems/last-arc-tactics-analogue/templates/partials/currency-row.hbs",
     lastArcTraitsPanel: "systems/last-arc-tactics-analogue/templates/partials/traits-panel.hbs",
     lastArcPoisonActions: "systems/last-arc-tactics-analogue/templates/partials/item-poison-actions.hbs",
-    lastArcSummoningPanel: "systems/last-arc-tactics-analogue/templates/partials/summoning-panel.hbs"
+    lastArcSummoningPanel: "systems/last-arc-tactics-analogue/templates/partials/summoning-panel.hbs",
+    lastArcShapePanel: "systems/last-arc-tactics-analogue/templates/partials/shape-panel.hbs"
   });
 
-  game.lastArc = { config: LAST_ARC, summoning: summoningApi, optionalRuleEnabled, calibrateToPrinted, createStatBlockActors, postStatBlockReport };
+  game.lastArc = {
+    config: LAST_ARC, summoning: summoningApi, shapeshift: shapeshiftApi,
+    openSummonMenu: (actor) => LastArcSummonMenu.open(actor),
+    openShapeMenu: (actor) => LastArcShapeMenu.open(actor),
+    optionalRuleEnabled, calibrateToPrinted, createStatBlockActors, postStatBlockReport
+  };
   CONFIG.LASTARC = LAST_ARC;
 
   // ----- Document classes -----
@@ -738,7 +747,10 @@ Hooks.on("updateCombat", async (combat, changed) => {
   if (!game.user.isActiveGM) return;
   const actor = combat.combatant?.actor;
   if (!actor || !["character", "npc", "beast"].includes(actor.type)) return;
-  await tickSummonDuration(actor);
+  // A character in Beast Shape takes their turn as the form: their own
+  // summon still counts down, and so does the form's duration.
+  await tickSummonDuration(await shapeOwner(actor));
+  await tickBeastShape(actor);
 });
 
 /**
@@ -747,10 +759,55 @@ Hooks.on("updateCombat", async (combat, changed) => {
  */
 Hooks.on("updateActor", (actor, changed) => {
   if (!game.user.isActiveGM) return;
-  if (!actor.getFlag(game.system.id, "summoned")) return;
   const touched = foundry.utils.hasProperty(changed, "system.resources.hp.value")
     || foundry.utils.hasProperty(changed, "system.breakGauge.value");
-  if (touched) checkSummonDestroyed(actor);
+  if (!touched) return;
+  if (actor.getFlag(game.system.id, "summoned")) checkSummonDestroyed(actor);
+  // Knocked out or killed in Beast Shape: revert at once.
+  if (actor.getFlag(game.system.id, "shapeOf")) checkBeastShapeDown(actor);
+});
+
+/**
+ * The same for an unlinked summoned token (Call of the Wild's beasts),
+ * whose HP lives on the token's own actor data.
+ */
+Hooks.on("updateToken", (tokenDoc, changed) => {
+  if (!game.user.isActiveGM || tokenDoc.actorLink || !changed.delta) return;
+  const actor = tokenDoc.actor;
+  if (actor?.getFlag(game.system.id, "summoned")) checkSummonDestroyed(actor);
+});
+
+/** A form going unconscious or dead by status, not HP. */
+Hooks.on("createActiveEffect", (effect) => {
+  if (!game.user.isActiveGM) return;
+  const actor = effect.parent;
+  if (actor?.documentName === "Actor" && actor.getFlag(game.system.id, "shapeOf")
+      && (effect.statuses?.has("unconscious") || effect.statuses?.has("dead"))) checkBeastShapeDown(actor);
+});
+
+/**
+ * Token HUD: Summon and Beast Shape buttons for characters who can
+ * summon or shapeshift (and for a character's current form), opening
+ * the same menus as the sheet.
+ */
+Hooks.on("renderTokenHUD", async (hud, html) => {
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  const actor = hud.object?.actor;
+  if (!root || !actor?.isOwner) return;
+  const column = root.querySelector(".col.left") ?? root.querySelector(".col.right");
+  if (!column) return;
+  const character = await shapeOwner(actor);
+  const addButton = (icon, title, onClick) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.classList.add("control-icon", "last-arc-hud-button");
+    button.dataset.tooltip = title;
+    button.innerHTML = `<i class="fa-solid ${icon}"></i>`;
+    button.addEventListener("click", (event) => { event.preventDefault(); onClick(); });
+    column.append(button);
+  };
+  if (character && getSummoningContext(character)) addButton("fa-hat-wizard", game.i18n.localize("LASTARC.SummonMenuTitle"), () => LastArcSummonMenu.open(character));
+  if (character && getShapeContext(character)) addButton("fa-paw", game.i18n.localize("LASTARC.BeastShape"), () => LastArcShapeMenu.open(character));
 });
 
 /**
