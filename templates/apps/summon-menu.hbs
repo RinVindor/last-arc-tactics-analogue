@@ -12,6 +12,57 @@
       <button type="button" data-action="unsummon">{{localize "LASTARC.Unsummon"}}</button>
     </div>
     <p class="hint">{{localize "LASTARC.SummonMenuOneAtATime"}}</p>
+    {{#if ctx.focus.length}}
+    <div class="summon-menu-active">
+      {{#each ctx.focus as |f|}}
+      <button type="button" data-action="focus" data-key="{{f.key}}" {{#if ../ctx.focusUsed}}disabled{{/if}}>{{f.label}}</button>
+      {{/each}}
+      <span class="summoning-meta">{{localize "LASTARC.FocusHint"}}</span>
+    </div>
+    {{/if}}
+  </section>
+  {{/if}}
+
+  {{#if ctx.minions.length}}
+  <section class="summon-menu-section">
+    <h3>{{localize "LASTARC.SummonMenuMinions"}}</h3>
+    {{#each ctx.minions as |m|}}
+    <div class="summon-menu-active">
+      <strong>{{m.name}}</strong> <span class="summoning-meta">×{{m.count}} · {{m.kindLabel}}</span>
+      <button type="button" data-action="unsummonMinion" data-index="{{m.index}}">{{localize "LASTARC.Unsummon"}}</button>
+    </div>
+    {{/each}}
+    <button type="button" data-action="commandAllUndead">{{localize "LASTARC.CommandAllUndead"}}</button>
+  </section>
+  {{/if}}
+
+  {{#if ctx.encounterCommands.length}}
+  <section class="summon-menu-section">
+    <h3>{{localize "LASTARC.SummonMenuEncounter"}}</h3>
+    <div class="summon-menu-active">
+      {{#each ctx.encounterCommands as |c|}}
+      <button type="button" data-action="encounterCommand" data-key="{{c.key}}" {{#if c.used}}disabled{{/if}} title="{{c.actionLabel}}">{{c.label}}</button>
+      {{/each}}
+    </div>
+    <p class="hint">{{localize "LASTARC.SummonMenuEncounterHint"}}</p>
+  </section>
+  {{/if}}
+
+  {{#if hasNecromancy}}
+  <section class="summon-menu-section">
+    <h3>{{localize "LASTARC.SummonMenuNecromancy"}}</h3>
+    {{#if ctx.armyAvailable}}
+    <label class="summon-menu-toggle"><input type="checkbox" data-action="toggleArmy" {{#if army}}checked{{/if}}> {{localize "LASTARC.ArmyOfDarknessToggle"}}</label>
+    {{/if}}
+    <div class="summon-menu-active">
+      {{#if ctx.canLivingDead}}
+      <button type="button" data-action="reanimate" {{#unless targetName}}disabled{{/unless}} {{#if ctx.active}}disabled{{/if}}>{{localize "LASTARC.LivingDead"}}{{#if targetName}}: {{targetName}}{{/if}}</button>
+      {{/if}}
+      {{#if ctx.soulHunter}}
+      <button type="button" data-action="soulHunt" {{#unless targetName}}disabled{{/unless}}>{{localize "LASTARC.SoulHunter"}} ({{ctx.soulHunter.active}}/{{ctx.soulHunter.max}}){{#if targetName}}: {{targetName}}{{/if}}</button>
+      {{/if}}
+    </div>
+    <p class="hint">{{localize "LASTARC.SummonMenuNecromancyHint"}}</p>
   </section>
   {{/if}}
 
@@ -39,6 +90,9 @@
     <p class="hint">{{localize "LASTARC.SummonMenuCap" level=m.cap}}</p>
     {{#if m.canCallOfTheWild}}
     <label class="summon-menu-toggle"><input type="checkbox" data-action="toggleCallOfTheWild" {{#if m.callOfTheWild}}checked{{/if}}> {{localize "LASTARC.SummonCallOfTheWildToggle"}}</label>
+    {{/if}}
+    {{#if m.canArmy}}
+    <label class="summon-menu-toggle"><input type="checkbox" data-action="toggleArmy" {{#if m.army}}checked{{/if}}> {{localize "LASTARC.ArmyOfDarknessToggle"}}</label>
     {{/if}}
     {{#if m.canAstralFlow}}
     <label class="summon-menu-toggle"><input type="checkbox" data-action="toggleAstralFlow" {{#if m.astralFlow}}checked{{/if}}> {{localize "LASTARC.SummonUseAstralFlow"}}</label>

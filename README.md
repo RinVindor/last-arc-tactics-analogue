@@ -314,11 +314,37 @@ as the foundation for everything else:
   transmutation circle and smoke play with Sequencer and JB2A.
   - Players can summon: creating the summoned Actor and token is relayed
     to the connected GM's client.
-  - Still adjudicated at the table: Guardian Force, Ferocious Guardian,
-    Focus Mettle/Aggression, Life Link/Bond, Mana Cede, Astral Surge, the
-    Summoner's Lathi and High Summoner's Vestments, and Aeon traits like
-    Pharyngeal Jaw, Earth Shield, Arcane Supremacy, and Dragonphase (each
-    Aeon's sheet lists these as reference cards).
+  - **Evoker and Conjurer talents**: Guardian Force (+2 Ref within 4
+    squares of your elemental or Aeon, applied to attacks against you),
+    Focus Mettle and Focus Aggression (menu buttons: a minor action and a
+    DC 20 Spellcraft check, once per turn, until your next turn), Astral
+    Surge, Life Link and Life Bond (damage that would drop one of you to
+    0 HP moves to the other), and Mana Cede (an Aeon short on MP for a
+    spell draws the rest from you).
+  - **Necromancer**: Living Dead (target a dead creature within 4
+    squares: it rises in its square as your undead, immune to dark and
+    weak to holy, at full HP and MP), Army of Darkness (a menu checkbox:
+    once per encounter, for MP equal to your class level, your hosts —
+    zombies up to ghasts and draugr by rank — rise beside the summon,
+    each its own token with your class level to attacks, checks, damage
+    and defences and half in DR; Command all undead, and Unsummon any
+    group), and Soul Hunter (target a living creature just killed: a
+    ghost, or a banshee at rank 2, rises in its square for the
+    encounter, up to half your class level at once). The hosts are
+    copied from the world's Zombie, Skeleton, Ghoul, Draugr, Ghast, Ghost
+    and Banshee Actors.
+  - **Blood Pact** lets Summon Darkness call infernals 2 levels above
+    the limit and costs 1d6 HP at the start of each of your turns while
+    one is out (unsummoning it if that drops you to 0 HP); Blood Frenzy
+    gives the infernal the HP lost to attacks and checks.
+  - **Once per encounter**: Run Wild, Death March, Stampede and Astral
+    Surge spend their action and are tracked in the Summon menu (the
+    movement and charges themselves are up to the players).
+  - Still adjudicated at the table: Ferocious Guardian, Condemn,
+    Massacre, Eternal Servitude, Triumph of Death, Pestilence, Outbreak,
+    the Summoner's Lathi and High Summoner's Vestments, and Aeon traits
+    like Pharyngeal Jaw, Earth Shield, Arcane Supremacy and Dragonphase
+    (each Aeon's sheet lists these as reference cards).
 - **Bulk & Encumbrance, and Bags as real containers** (Chapter 10). Every
   physical item (weapon, armour, gear, instrument, accessory, prosthetic,
   ammunition, material, bag) now has its own per-unit Bulk stat; a

@@ -5,6 +5,7 @@ import { getRollOptions, rollOptionNotesHtml } from "./apps/roll-options-dialog.
 import { zodiacRollMode, singleTarget } from "./helpers/zodiac.mjs";
 import { critThreshold, itemRules, wornRules, itemRuleSum, wornRuleSum, breakOnNatural1, hpDamageDice, addDice, diceCount, spellcraftBonus, spellMpReduction, spellDamageRules, spellDefenceAdjustment, poisonDefenceBonus, confirmGearRule, hasFeature, performHealRules, performWhileSilenced, persistentBreakOnNatural1, stepPenalty, explodedDiceCount, damageTakenRules, effectiveDamageType, setDieSize, slayerApplies, blockRerollRules } from "./helpers/gear-rules.mjs";
 import { getActorToken, squaresBetween, weaponReach } from "./helpers/threat.mjs";
+import { guardianForceBonus, manaCedeFor } from "./helpers/summoning.mjs";
 import { resolveItemAnimation } from "./helpers/spell-animations.mjs";
 
 // Chapter 7: "a poison fades if it fails to beat the target's Fortitude
@@ -246,9 +247,10 @@ async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, f
   let proneAdjustment = 0;
   if (targetActor?.statuses?.has("prone")) proneAdjustment = isRanged ? 5 : -5;
 
+  // Guardian Force (Conjurer): +2 Ref near the target's own elemental.
   const targetDefence = (fixedDefence !== null && fixedDefence !== undefined)
     ? fixedDefence
-    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment : null);
+    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) : null);
 
   let outcome = "unknown";
   // Gear can widen the critical/combo range (e.g. 19-20) — see
@@ -321,7 +323,7 @@ async function resolveExtraTarget(target, roll, { actor = null, isRanged = false
   const targetActor = target?.actor;
   const realDefence = targetActor?.system?.defences?.reflex?.total ?? null;
   const prone = targetActor?.statuses?.has("prone") ? (isRanged ? 5 : -5) : 0;
-  const targetDefence = realDefence !== null ? realDefence + prone : null;
+  const targetDefence = realDefence !== null ? realDefence + prone + guardianForceBonus(targetActor) : null;
   const natural = roll.dice[0]?.total ?? null;
   let outcome = "unknown";
   if (natural !== null && natural >= critThreshold) outcome = "critical";
@@ -735,7 +737,9 @@ export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false 
     const damageType = attackConfig.damageType || damageTable?.type || "bludgeoning";
     // The target's own gear: Daemon Shield (+1 die), Shielded Armour (no explosions).
     const taken = damageTakenRules(target?.actor ?? null, damageType);
-    const takenFormula = taken.dice ? `${formula} + ${taken.dice}d${primaryDieFaces(formula) ?? 6}` : formula;
+    // Focus Aggression (the summoner's Evoker talent): +1 damage die.
+    const extraDice = taken.dice + (actor.getFlag(game.system.id, "focusAggression") ? 1 : 0);
+    const takenFormula = extraDice ? `${formula} + ${extraDice}d${primaryDieFaces(formula) ?? 6}` : formula;
 
     const { roll: damageRoll, total } = await rollExplodingDamage(
       `${takenFormula} + @attrMod + @misc`,
@@ -1957,8 +1961,10 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
   // Gear rules: a Sage's Ring style MP discount (never below 0).
   const cost = Math.max(0, (system.manaCost ?? 0) * (activeKey ? 2 : 1) - spellMpReduction(actor).value);
   const mp = actor.system.resources.mp;
+  // Mana Cede (Evoker): an Aeon short on MP draws the rest from its summoner.
+  const ceded = manaCedeFor(actor, cost);
 
-  if (cost > mp.value) {
+  if (cost > mp.value && !ceded) {
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="last-arc-attack"><div class="attack-outcome outcome-miss">${
@@ -1984,7 +1990,12 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
     return null;
   }
 
-  if (cost > 0) await actor.update({ "system.resources.mp.value": mp.value - cost });
+  if (ceded) {
+    await actor.update({ "system.resources.mp.value": 0 });
+    await ceded.summoner.update({ "system.resources.mp.value": ceded.summoner.system.resources.mp.value - ceded.amount });
+    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${
+      game.i18n.format("LASTARC.ManaCedeCard", { name: ceded.summoner.name, amount: ceded.amount, spell: spell.name })}</div></div>` });
+  } else if (cost > 0) await actor.update({ "system.resources.mp.value": mp.value - cost });
 
   const skill = actor.system.skills.spellcraft;
   // Adamant Spell: ignore the Break Gauge penalty on this Spellcraft

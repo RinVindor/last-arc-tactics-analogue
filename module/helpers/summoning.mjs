@@ -4,11 +4,12 @@ import {
   getAeonStats, collectByLevel, aeonKeyForIdol, ultimateDiceForLevel, astralConduitUses,
   aeonDurationTurns, aeonMpCost, maxCompanionLevel
 } from "./aeons.mjs";
-import { getCreatureCategoryItem } from "./creature-category.mjs";
+import { getCreatureCategoryItem, isLivingCreature } from "./creature-category.mjs";
 import { buildRecurringEffectData, applyRecurringEffect } from "./recurring-effects.mjs";
 import { rollD20Contested, postD20Roll, rollExplodingDamage } from "../dice.mjs";
 import { pickPlacement } from "./placement.mjs";
 import { playEffectAt, footprintCenter } from "./animations.mjs";
+import { hasFeature, featureRank } from "./gear-rules.mjs";
 
 /**
  * Summoning (Rules Cyclopedia): Summon Elemental (Conjurer talent, p.43),
@@ -98,7 +99,7 @@ export function getSummoningContext(actor) {
   const canSummonElemental = hasTalent(actor, "Summon Elemental");
   const creatureModes = Object.keys(CREATURE_SUMMONS).filter(mode => hasTalent(actor, CREATURE_SUMMONS[mode].talent));
   const active = getActiveSummon(actor);
-  if (!classLevel && !creatureModes.length && !active) return null;
+  if (!classLevel && !creatureModes.length && !active && !getMinions(actor).length) return null;
 
   const daily = getSummonDaily(actor);
   const conduitMax = astralConduitUses(classLevel);
@@ -109,6 +110,13 @@ export function getSummoningContext(actor) {
     canSummonAeon: classLevel > 0,
     canSummonElemental,
     creatureModes: creatureModes.map(mode => ({ mode, label: t(CREATURE_SUMMONS[mode].label) })),
+    minions: getMinions(actor).map((m, index) => ({ ...m, index, count: m.tokenIds?.length ?? 0, kindLabel: t(m.kind === "soul" ? "LASTARC.SoulHunter" : "LASTARC.ArmyOfDarkness") })),
+    canLivingDead: hasFeature(actor, "Living Dead") && hasTalent(actor, "Summon Darkness"),
+    armyAvailable: armyAvailable(actor),
+    soulHunter: soulHunterInfo(actor),
+    encounterCommands: encounterCommands(actor),
+    focus: [hasTalent(actor, "Focus Mettle") ? { key: "mettle", label: "Focus Mettle" } : null, hasTalent(actor, "Focus Aggression") ? { key: "aggression", label: "Focus Aggression" } : null].filter(Boolean),
+    focusUsed: !!actor.getFlag(SYS(), "focusUsed"),
     aeonMpCost: aeonMpCost(classLevel),
     durationTurns: aeonDurationTurns(actor),
     conduitMax,
@@ -353,10 +361,12 @@ export function getSummonableCreatures(actor, mode, { callOfTheWild = false } = 
   if (!spec) return [];
   const categories = spec.categories(actor);
   const maxLevel = summonLevelCap(actor, mode, { callOfTheWild });
+  // Blood Pact (Warlock): infernals up to 2 levels above the limit.
+  const infernalBonus = (mode === "darkness" && hasTalent(actor, "Blood Pact")) ? 2 : 0;
   return game.actors
     .filter(a => a.type === "beast" && !a.getFlag(SYS(), "summoned"))
     .filter(a => categories.includes(getCreatureCategoryItem(a)?.system?.category))
-    .filter(a => (a.system.details.level ?? 1) <= maxLevel)
+    .filter(a => (a.system.details.level ?? 1) <= maxLevel + (getCreatureCategoryItem(a)?.system?.category === "infernal" ? infernalBonus : 0))
     .sort((x, y) => (x.system.details.level - y.system.details.level) || x.name.localeCompare(y.name));
 }
 
@@ -397,7 +407,7 @@ export async function summonElemental(actor, sourceActorId = null) {
  * @param {boolean} [options.callOfTheWild]  Summon Wild: call 3 of the beast (Call of the Wild).
  * @param {boolean} [options.astralFlow]     Summon Elemental: use Astral Flow (no MP).
  */
-export async function summonCreature(actor, mode, sourceActorId = null, { callOfTheWild = false, astralFlow = null } = {}) {
+export async function summonCreature(actor, mode, sourceActorId = null, { callOfTheWild = false, astralFlow = null, armyOfDarkness = false } = {}) {
   if (!actor) return null;
   const spec = CREATURE_SUMMONS[mode];
   if (!spec) return null;
@@ -443,7 +453,9 @@ export async function summonCreature(actor, mode, sourceActorId = null, { callOf
   }
   if (!source) return null;
 
-  const mpCost = useAstralFlow ? 0 : 2 * (source.system.details.level ?? 1);
+  // Army of Darkness: MP equal to the Necromancer level for the hosts.
+  const army = (mode === "darkness" && armyOfDarkness && armyAvailable(actor)) ? armyHosts(actor) : null;
+  const mpCost = (useAstralFlow ? 0 : 2 * (source.system.details.level ?? 1)) + (army ? necromancerLevel(actor) : 0);
   const mp = actor.system.resources.mp;
   if (mpCost > mp.value) {
     await chat(actor, `<div class="attack-outcome outcome-miss">${t("LASTARC.NotEnoughMana", { name: source.name, cost: mpCost, current: mp.value })}</div>`);
@@ -470,7 +482,8 @@ export async function summonCreature(actor, mode, sourceActorId = null, { callOf
   const newDaily = { ...daily };
   if (useAstralFlow) newDaily.astralFlowUsed = true;
   if (callOfTheWild) newDaily.callOfTheWildCombat = game.combat?.id ?? "none";
-  if (useAstralFlow || callOfTheWild) update[`flags.${SYS()}.summonDaily`] = newDaily;
+  if (army) newDaily.armyCombat = game.combat?.id ?? "none";
+  if (useAstralFlow || callOfTheWild || army) update[`flags.${SYS()}.summonDaily`] = newDaily;
   await actor.update(update);
 
   if (position) await playEffectAt(spec.effect, footprintCenter(position.x, position.y, width, height), { squares: Math.max(width, height), wait: 700 });
@@ -498,6 +511,7 @@ export async function summonCreature(actor, mode, sourceActorId = null, { callOf
   ];
   if (bonus) notes.push(t("LASTARC.SummonBonusCard", { level: bonus.level, dr: bonus.dr }));
   if (result?.placed === false) notes.push(t("LASTARC.SummonNotPlaced"));
+  if (army) notes.push(...await raiseArmy(actor, army, position ?? token, token));
   await chat(actor, `<strong>${t(spec.label)}</strong>${notes.map(n => `<div class="attack-note">${n}</div>`).join("")}`);
   return result;
 }
@@ -1122,8 +1136,13 @@ export async function checkSummonDestroyed(actor) {
   const s = actor.system;
   if (s.resources.hp.value > 0 && !s.breakGauge.broken) return;
   const summoner = info.summonerUuid ? await fromUuid(info.summonerUuid) : null;
-  const active = summoner ? getActiveSummon(summoner) : null;
   const baseId = actor.isToken ? actor.token?.actorId : actor.id;
+  // An Army of Darkness host or Soul Hunter ghost: just that token goes.
+  if (info.minion) {
+    if (summoner && actor.isToken && actor.token) await removeMinionToken(summoner, baseId, actor.token);
+    return;
+  }
+  const active = summoner ? getActiveSummon(summoner) : null;
   if (!active || active.actorId !== baseId) return;
   // One of several unlinked tokens (Call of the Wild): just that one goes.
   const tokenDoc = actor.isToken ? actor.token : null;
@@ -1168,7 +1187,609 @@ export function registerGMOps(ops) {
   Object.assign(GM_OPS, ops);
 }
 
+/* -------------------------------------------- */
+/*  Necromancer: Living Dead, Army of Darkness,  */
+/*  Soul Hunter; extra summons ("minions")       */
+/* -------------------------------------------- */
+
+/*
+ * Army of Darkness hosts and Soul Hunter's ghosts are summons beside the
+ * one main summon, kept on the summoner as
+ *   flags[sys].minions  [{ kind: "army"|"soul", actorId, name, sceneId, tokenIds }]
+ * Each is a copy of the named world creature with unlinked tokens (own
+ * HP each), +Necromancer level to attacks, checks, damage and defences,
+ * and half that in DR. A minor action unsummons any of them; Soul Hunter
+ * ghosts last for the encounter.
+ */
+
+/** The actor's Necromancer level (0 if none). */
+export function necromancerLevel(actor) {
+  return advancedClassLevel(actor, "Necromancer");
+}
+
+export function getMinions(actor) {
+  return actor?.getFlag(SYS(), "minions") ?? [];
+}
+
+/** Army of Darkness hosts by rank (1-5, every even level). */
+const ARMY_HOSTS = [
+  [["Zombie", 3]],
+  [["Zombie", 3], ["Skeleton", 2]],
+  [["Ghoul", 3], ["Skeleton", 2]],
+  [["Ghoul", 3], ["Draugr", 2]],
+  [["Ghast", 3], ["Draugr", 2]]
+];
+
+/** The hosts this actor's Army of Darkness rank calls, or null. */
+export function armyHosts(actor) {
+  const rank = featureRank(actor, "Army of Darkness");
+  return rank ? ARMY_HOSTS[Math.min(rank, ARMY_HOSTS.length) - 1] : null;
+}
+
+/** Army of Darkness: once per encounter. */
+export function armyAvailable(actor) {
+  return !!armyHosts(actor) && getSummonDaily(actor).armyCombat !== (game.combat?.id ?? "none");
+}
+
+/** A world creature by name for Army of Darkness / Soul Hunter (not a live summon). */
+function worldCreature(name) {
+  const key = name.toLowerCase();
+  return game.actors.find(a => a.type === "beast" && !a.getFlag(SYS(), "summoned") && a.name.toLowerCase() === key) ?? null;
+}
+
+/** The Necromancer's bonus for their undead: class level, and half of it as DR. */
+function necromancerBonus(actor) {
+  const level = necromancerLevel(actor);
+  return { level, dr: Math.floor(level / 2) };
+}
+
+/**
+ * Army of Darkness: call the hosts beside a summon or reanimation.
+ * @param {{x:number,y:number}|TokenDocument} near  Where the main summon went.
+ * @returns {Promise<string[]>} Chat notes.
+ */
+async function raiseArmy(actor, hosts, near, token) {
+  const groups = hosts.map(([name, count]) => ({ name, count, sourceActorId: worldCreature(name)?.id ?? null }));
+  const missing = groups.filter(g => !g.sourceActorId).map(g => g.name);
+  const result = await runAsGM("materializeMinions", {
+    summonerUuid: actor.uuid, kind: "army",
+    groups: groups.filter(g => g.sourceActorId),
+    bonus: necromancerBonus(actor),
+    sceneId: token?.parent?.id ?? canvas.scene?.id ?? null,
+    tokenId: token?.id ?? null,
+    near: near ? { x: near.x, y: near.y } : null
+  });
+  const notes = [t("LASTARC.ArmyOfDarknessCard", {
+    hosts: groups.filter(g => g.sourceActorId).map(g => `${g.count} ${g.name}`).join(", ") || "—",
+    cost: necromancerLevel(actor)
+  })];
+  if (missing.length) notes.push(t("LASTARC.ArmyMissing", { list: missing.join(", ") }));
+  if (result?.placed === false) notes.push(t("LASTARC.SummonNotPlaced"));
+  return notes;
+}
+
+/** A dead creature: 0 HP, or the dead status. */
+function isDead(actor) {
+  return !!actor && ((actor.system?.resources?.hp?.value ?? 1) <= 0 || actor.statuses?.has("dead"));
+}
+
+/**
+ * Living Dead (Necromancer): Summon Darkness may instead reanimate the
+ * targeted dead creature within 4 squares and line of sight — MP 2x its
+ * level, level up to an appropriate companion. It rises in its own
+ * square at full HP and MP, top of the Break Gauge: undead, immune to
+ * dark, weak to holy, keeping its abilities and gear.
+ */
+export async function reanimateDead(actor, { armyOfDarkness = false } = {}) {
+  if (!actor) return null;
+  if (!hasFeature(actor, "Living Dead") || !hasTalent(actor, "Summon Darkness")) {
+    ui.notifications?.warn(t("LASTARC.LivingDeadNeeds", { name: actor.name }));
+    return null;
+  }
+  const blocked = summonBlockedReason(actor);
+  if (blocked) { ui.notifications?.warn(blocked); return null; }
+  const target = Array.from(game.user.targets)[0] ?? null;
+  const corpse = target?.actor;
+  if (!corpse || !isDead(corpse) || corpse.getFlag(SYS(), "summoned")) {
+    ui.notifications?.warn(t("LASTARC.LivingDeadTarget"));
+    return null;
+  }
+  const level = corpse.system.details?.level ?? 1;
+  const cap = maxCompanionLevel(actor.system.details.level);
+  if (level > cap) { ui.notifications?.warn(t("LASTARC.LivingDeadTooHigh", { name: target.name, level: cap })); return null; }
+  const token = summonerToken(actor);
+  if (token && token.parent?.id === target.document.parent?.id && squaresBetween(token, target.document) > 4) {
+    ui.notifications?.warn(t("LASTARC.PlaceTooFar", { range: 4 }));
+    return null;
+  }
+
+  const army = (armyOfDarkness && armyAvailable(actor)) ? armyHosts(actor) : null;
+  const mpCost = 2 * level + (army ? necromancerLevel(actor) : 0);
+  const mp = actor.system.resources.mp;
+  if (mpCost > mp.value) {
+    await chat(actor, `<div class="attack-outcome outcome-miss">${t("LASTARC.NotEnoughMana", { name: target.name, cost: mpCost, current: mp.value })}</div>`);
+    return null;
+  }
+  const spent = await actor.spendAction("allOut");
+  if (!spent) {
+    ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t("LASTARC.LivingDead"), category: t(LAST_ARC.actionCategories.allOut) }));
+    return null;
+  }
+  const update = { "system.resources.mp.value": mp.value - mpCost };
+  if (army) update[`flags.${SYS()}.summonDaily`] = { ...getSummonDaily(actor), armyCombat: game.combat?.id ?? "none" };
+  await actor.update(update);
+
+  const doc = target.document;
+  const w = Math.max(1, Math.round(doc.width)), h = Math.max(1, Math.round(doc.height));
+  await playEffectAt("darkness", footprintCenter(doc.x, doc.y, w, h, doc.parent.grid.size), { squares: Math.max(w, h), wait: 800 });
+  const result = await runAsGM("reanimate", {
+    summonerUuid: actor.uuid, sceneId: doc.parent.id, corpseTokenId: doc.id, tokenId: token?.id ?? null
+  });
+  const notes = [t("LASTARC.LivingDeadCard", { name: actor.name, summon: target.name }), t("LASTARC.SummonMpSpent", { cost: mpCost })];
+  if (army) notes.push(...await raiseArmy(actor, army, { x: doc.x, y: doc.y }, token));
+  await chat(actor, `<strong>${t("LASTARC.LivingDead")}</strong>${notes.map(n => `<div class="attack-note">${n}</div>`).join("")}`);
+  return result;
+}
+
+/** Soul Hunter: rank, and how many ghosts may be out at once (half the Necromancer level). */
+export function soulHunterInfo(actor) {
+  const rank = featureRank(actor, "Soul Hunter");
+  if (!rank) return null;
+  const max = Math.max(1, Math.floor(necromancerLevel(actor) / 2));
+  const active = getMinions(actor).filter(m => m.kind === "soul").reduce((a, m) => a + (m.tokenIds?.length ?? 0), 0);
+  return { rank, max, active, canBanshee: rank >= 2 };
+}
+
+/**
+ * Soul Hunter (Necromancer): when you or your undead kill a living
+ * creature, as a reaction summon a ghost (a banshee, at rank 2) in its
+ * square for the encounter. Target the fallen creature first.
+ */
+export async function soulHunt(actor) {
+  const info = soulHunterInfo(actor);
+  if (!info) return null;
+  if (info.active >= info.max) { ui.notifications?.warn(t("LASTARC.SoulHunterMax", { max: info.max })); return null; }
+  const target = Array.from(game.user.targets)[0] ?? null;
+  const corpse = target?.actor;
+  if (!corpse || !isDead(corpse) || !isLivingCreature(corpse)) {
+    ui.notifications?.warn(t("LASTARC.SoulHunterTarget"));
+    return null;
+  }
+  let name = "Ghost";
+  if (info.canBanshee) {
+    try {
+      name = await foundry.applications.api.DialogV2.wait({
+        window: { title: t("LASTARC.SoulHunter") },
+        content: `<p>${t("LASTARC.SoulHunterPick")}</p>`,
+        buttons: [{ action: "Banshee", label: "Banshee", default: true }, { action: "Ghost", label: "Ghost" }],
+        rejectClose: false
+      });
+    } catch { name = null; }
+    if (!name) return null;
+  }
+  const source = worldCreature(name);
+  if (!source) { ui.notifications?.warn(t("LASTARC.ArmyMissing", { list: name })); return null; }
+  const doc = target.document;
+  await playEffectAt("darkness", footprintCenter(doc.x, doc.y, 1, 1, doc.parent.grid.size), { squares: 1, wait: 600 });
+  const token = summonerToken(actor);
+  await runAsGM("materializeMinions", {
+    summonerUuid: actor.uuid, kind: "soul",
+    groups: [{ name, count: 1, sourceActorId: source.id }],
+    bonus: necromancerBonus(actor),
+    sceneId: doc.parent.id, tokenId: token?.id ?? doc.id,
+    near: { x: doc.x, y: doc.y }, exact: true
+  });
+  await chat(actor, `<strong>${t("LASTARC.SoulHunter")}</strong><div class="attack-note">${t("LASTARC.SoulHunterCard", { name: actor.name, summon: name, target: target.name })}</div>`);
+  return true;
+}
+
+/** Unsummon one group of minions (a minor action). */
+export async function unsummonMinion(actor, index, { spendAction = true } = {}) {
+  const minion = getMinions(actor)[index];
+  if (!minion) return false;
+  if (spendAction) {
+    const spent = await actor.spendAction("minor");
+    if (!spent) {
+      ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t("LASTARC.Unsummon"), category: t(LAST_ARC.actionCategories.minor) }));
+      return false;
+    }
+  }
+  return runAsGM("dismissMinion", { summonerUuid: actor.uuid, actorId: minion.actorId });
+}
+
+/** "A primary action commands all your undead" (Army of Darkness). */
+export async function commandAllUndead(actor) {
+  const spent = await actor.spendAction("primary");
+  if (!spent) {
+    ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t("LASTARC.CommandAllUndead"), category: t(LAST_ARC.actionCategories.primary) }));
+    return false;
+  }
+  await chat(actor, `<strong>${t("LASTARC.CommandAllUndead")}</strong><div class="attack-note">${t("LASTARC.CommandAllUndeadCard", { name: actor.name })}</div>`);
+  return true;
+}
+
+/** Remove a minion token; delete the minion's Actor when none are left. */
+async function removeMinionToken(summoner, actorId, tokenDoc) {
+  const minions = getMinions(summoner);
+  const index = minions.findIndex(m => m.actorId === actorId);
+  if (index < 0) return;
+  const m = minions[index];
+  const scene = tokenDoc.parent;
+  const w = Math.max(1, Math.round(tokenDoc.width)), h = Math.max(1, Math.round(tokenDoc.height));
+  playEffectAt("unsummon", footprintCenter(tokenDoc.x, tokenDoc.y, w, h, scene.grid.size), { squares: Math.max(w, h) });
+  for (const combat of game.combats.filter(c => c.scene?.id === scene.id)) {
+    const cIds = combat.combatants.filter(cb => cb.tokenId === tokenDoc.id).map(cb => cb.id);
+    if (cIds.length) await combat.deleteEmbeddedDocuments("Combatant", cIds);
+  }
+  await scene.deleteEmbeddedDocuments("Token", [tokenDoc.id]);
+  const remaining = (m.tokenIds ?? []).filter(id => id !== tokenDoc.id);
+  const next = [...minions];
+  if (remaining.length) next[index] = { ...m, tokenIds: remaining };
+  else { next.splice(index, 1); await game.actors.get(actorId)?.delete(); }
+  await summoner.setFlag(SYS(), "minions", next);
+}
+
+registerGMOps({
+  /** Army of Darkness / Soul Hunter creatures near a point, unlinked tokens with the Necromancer's bonus. */
+  async materializeMinions({ summonerUuid, kind, groups = [], bonus = null, sceneId, tokenId, near = null, exact = false }) {
+    const summoner = await fromUuid(summonerUuid);
+    const scene = game.scenes.get(sceneId);
+    if (!summoner || !scene) return null;
+    const anchorDoc = scene.tokens.get(tokenId) ?? null;
+    const folder = await getSummonsFolder();
+    const minions = [...getMinions(summoner)];
+    let placedAll = true;
+    for (const g of groups) {
+      const source = game.actors.get(g.sourceActorId);
+      if (!source) continue;
+      const data = source.toObject();
+      delete data._id;
+      data.folder = folder.id;
+      data.ownership = ownershipFrom(summoner);
+      data.prototypeToken = { ...(data.prototypeToken ?? {}), actorLink: false };
+      foundry.utils.setProperty(data, `flags.${SYS()}.summoned`, { kind, summonerUuid, sourceActorId: source.id, minion: true });
+      if (bonus?.level) {
+        for (const item of data.items ?? []) {
+          if (item.type === "naturalAttack") foundry.utils.setProperty(item, "system.misc", (item.system?.misc ?? 0) + bonus.level);
+        }
+        data.effects = [...(data.effects ?? []), summonBonusEffect(bonus, summoner)];
+      }
+      const actor = await Actor.create(data);
+      const proto = (await actor.getTokenDocument()).toObject();
+      const width = Math.max(1, Math.round(proto.width)), height = Math.max(1, Math.round(proto.height));
+      // A Soul Hunter ghost rises in the fallen creature's own square.
+      const anchor = near ? { x: near.x, y: near.y, width, height, parent: scene } : anchorDoc;
+      const spots = exact && near ? [near] : (anchor ? findFreeSpots(scene, anchor, width, height, g.count) : []);
+      if (spots.length < g.count) placedAll = false;
+      const docs = Array.from({ length: g.count }, (_, i) => {
+        const spot = spots[i] ?? (anchorDoc ? { x: anchorDoc.x, y: anchorDoc.y } : { x: 0, y: 0 });
+        return foundry.utils.mergeObject(foundry.utils.deepClone(proto), {
+          x: spot.x, y: spot.y, actorLink: false, disposition: anchorDoc?.disposition ?? proto.disposition,
+          name: g.count > 1 ? `${actor.name} (${String.fromCharCode(65 + i)})` : actor.name
+        });
+      });
+      const created = await scene.createEmbeddedDocuments("Token", docs);
+      const combat = anchorDoc ? game.combats.find(c => c.scene?.id === scene.id && c.combatants.some(cb => cb.tokenId === anchorDoc.id)) : null;
+      if (combat) {
+        const init = combat.combatants.find(cb => cb.tokenId === anchorDoc.id)?.initiative ?? null;
+        await combat.createEmbeddedDocuments("Combatant", created.map(tk => ({ tokenId: tk.id, sceneId: scene.id, actorId: actor.id, initiative: init })));
+      }
+      minions.push({ kind, actorId: actor.id, name: actor.name, sceneId, tokenIds: created.map(tk => tk.id) });
+    }
+    await summoner.setFlag(SYS(), "minions", minions);
+    return { placed: placedAll };
+  },
+
+  async dismissMinion({ summonerUuid, actorId }) {
+    const summoner = await fromUuid(summonerUuid);
+    const m = getMinions(summoner).find(x => x.actorId === actorId);
+    if (!m) return false;
+    const scene = game.scenes.get(m.sceneId);
+    for (const id of m.tokenIds ?? []) {
+      const doc = scene?.tokens.get(id);
+      if (doc) await removeMinionToken(summoner, actorId, doc);
+    }
+    // Whatever's left (tokens already gone).
+    if (getMinions(summoner).some(x => x.actorId === actorId)) {
+      await summoner.setFlag(SYS(), "minions", getMinions(summoner).filter(x => x.actorId !== actorId));
+      await game.actors.get(actorId)?.delete();
+    }
+    await chat(summoner, `<div class="attack-note">${t("LASTARC.UnsummonManual", { name: summoner.name, summon: m.name })}</div>`);
+    return true;
+  },
+
+  /** Living Dead: the corpse rises as the summoner's undead, in its own square. */
+  async reanimate({ summonerUuid, sceneId, corpseTokenId, tokenId }) {
+    const summoner = await fromUuid(summonerUuid);
+    const scene = game.scenes.get(sceneId);
+    const corpseDoc = scene?.tokens.get(corpseTokenId);
+    if (!summoner || !corpseDoc?.actor) return null;
+    const folder = await getSummonsFolder();
+    const data = corpseDoc.actor.toObject();
+    delete data._id;
+    data.folder = folder.id;
+    data.name = corpseDoc.name;
+    data.ownership = ownershipFrom(summoner);
+    data.prototypeToken = { ...(data.prototypeToken ?? {}), actorLink: true, name: corpseDoc.name, texture: { ...(data.prototypeToken?.texture ?? {}), src: corpseDoc.texture?.src } };
+    // Undead: immune to dark, weak to holy (this system's "light").
+    foundry.utils.setProperty(data, "system.damageAffinities.dark", "immune");
+    foundry.utils.setProperty(data, "system.damageAffinities.light", "weak");
+    const undead = game.items.find(i => i.type === "creatureCategory" && i.system.category === "undead");
+    if (undead) {
+      data.items = (data.items ?? []).filter(i => i.type !== "creatureCategory");
+      const cat = undead.toObject();
+      delete cat._id;
+      data.items.push(cat);
+    }
+    // Rises free of whatever killed it.
+    data.effects = (data.effects ?? []).filter(e => !(e.statuses ?? []).length);
+    foundry.utils.setProperty(data, `flags.${SYS()}.summoned`, { kind: "darkness", summonerUuid, reanimated: true });
+    const actor = await Actor.create(data);
+    await actor.update({
+      "system.resources.hp.value": actor.system.resources.hp.max,
+      "system.resources.mp.value": actor.system.resources.mp.max,
+      "system.breakGauge.value": 0
+    });
+    const position = { x: corpseDoc.x, y: corpseDoc.y };
+    for (const combat of game.combats.filter(c => c.scene?.id === scene.id)) {
+      const cIds = combat.combatants.filter(cb => cb.tokenId === corpseDoc.id).map(cb => cb.id);
+      if (cIds.length) await combat.deleteEmbeddedDocuments("Combatant", cIds);
+    }
+    await scene.deleteEmbeddedDocuments("Token", [corpseDoc.id]);
+    const placement = await placeSummonTokens(actor, summoner, { sceneId, tokenId: tokenId ?? corpseTokenId, position });
+    await summoner.setFlag(SYS(), "summon", {
+      kind: "darkness", actorId: actor.id, name: actor.name, sceneId, tokenIds: placement.tokenIds, turnsRemaining: null
+    });
+    return { actorId: actor.id };
+  }
+});
+
+/** Soul Hunter ghosts last for the encounter: unsummoned when it ends. */
+export async function endEncounterMinions(actor) {
+  for (const m of getMinions(actor).filter(x => x.kind === "soul")) {
+    await GM_OPS.dismissMinion({ summonerUuid: actor.uuid, actorId: m.actorId });
+  }
+}
+
+/* -------------------------------------------- */
+/*  Once-per-encounter commands                  */
+/* -------------------------------------------- */
+
+/**
+ * Talents that act on the summoner's creatures once per encounter:
+ *  - Run Wild (Druid): a minor action, all summoned beasts move up to their speed.
+ *  - Death March (Necromant): the same for undead.
+ *  - Stampede (Druid): an all-out action, all summoned beasts charge with Trample.
+ *  - Astral Surge (Evoker): a primary action, the elemental to the top of the Break Gauge.
+ */
+export const ENCOUNTER_COMMANDS = {
+  runWild: { talent: "Run Wild", action: "minor", label: "LASTARC.RunWild", card: "LASTARC.RunWildCard" },
+  deathMarch: { talent: "Death March", action: "minor", label: "LASTARC.DeathMarch", card: "LASTARC.DeathMarchCard" },
+  stampede: { talent: "Stampede", action: "allOut", label: "LASTARC.Stampede", card: "LASTARC.StampedeCard" },
+  astralSurge: { talent: "Astral Surge", action: "primary", label: "LASTARC.AstralSurge", card: "LASTARC.AstralSurgeCard" }
+};
+
+export function encounterCommands(actor) {
+  const used = getSummonDaily(actor).encounter ?? {};
+  const combatId = game.combat?.id ?? "none";
+  return Object.entries(ENCOUNTER_COMMANDS)
+    .filter(([, c]) => hasFeature(actor, c.talent))
+    .map(([key, c]) => ({ key, label: t(c.label), used: used[key] === combatId, actionLabel: t(LAST_ARC.actionCategories[c.action]) }));
+}
+
+export async function useEncounterCommand(actor, key) {
+  const c = ENCOUNTER_COMMANDS[key];
+  if (!c || !hasFeature(actor, c.talent)) return false;
+  const daily = getSummonDaily(actor);
+  const combatId = game.combat?.id ?? "none";
+  if ((daily.encounter ?? {})[key] === combatId) { ui.notifications?.warn(t("LASTARC.OncePerEncounterUsed", { name: t(c.label) })); return false; }
+  const active = getActiveSummon(actor);
+  if (key === "astralSurge" && !active) { ui.notifications?.warn(t("LASTARC.SummonNoActive")); return false; }
+  const spent = await actor.spendAction(c.action);
+  if (!spent) {
+    ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: t(c.label), category: t(LAST_ARC.actionCategories[c.action]) }));
+    return false;
+  }
+  await actor.setFlag(SYS(), "summonDaily", { ...daily, encounter: { ...(daily.encounter ?? {}), [key]: combatId } });
+  if (key === "astralSurge") {
+    const summon = game.actors.get(active.actorId);
+    if (summon?.isOwner) await summon.update({ "system.breakGauge.value": 0 });
+  }
+  await chat(actor, `<strong>${t(c.label)}</strong><div class="attack-note">${t(c.card, { name: actor.name, summon: active?.name ?? "" })}</div>`);
+  return true;
+}
+
+/* -------------------------------------------- */
+/*  Evoker / Conjurer bonuses                    */
+/* -------------------------------------------- */
+
+/** An active summon that counts as an elemental (Summon Elemental, or an Aeon). */
+function activeElemental(actor) {
+  const active = getActiveSummon(actor);
+  return active && ["elemental", "aeon"].includes(active.kind) ? active : null;
+}
+
+/** The summon's token on the actor's current scene. */
+function summonTokenNear(actor, active) {
+  const own = summonerToken(actor);
+  if (!own) return { own: null, summon: null };
+  const summon = own.parent.tokens.find(d => (active.tokenIds ?? []).includes(d.id)) ?? null;
+  return { own, summon };
+}
+
+/**
+ * Guardian Force (Conjurer): +2 Ref Defence while within 4 squares of
+ * your summoned elemental.
+ */
+export function guardianForceBonus(actor) {
+  if (!actor || !hasTalent(actor, "Guardian Force")) return 0;
+  const active = activeElemental(actor);
+  if (!active) return 0;
+  const { own, summon } = summonTokenNear(actor, active);
+  return own && summon && squaresBetween(own, summon) <= 4 ? 2 : 0;
+}
+
+/**
+ * Focus Mettle / Focus Aggression (Evoker): once per turn, a minor action
+ * and a DC 20 Spellcraft check; success gives the elemental +2 to attack
+ * rolls, skill checks and defences (Mettle) or +1 damage die on its
+ * attacks (Aggression) until the start of your next turn.
+ */
+export async function useFocus(actor, which) {
+  const talent = which === "aggression" ? "Focus Aggression" : "Focus Mettle";
+  if (!hasTalent(actor, talent)) return false;
+  const active = activeElemental(actor);
+  const summon = active ? game.actors.get(active.actorId) : null;
+  if (!summon) { ui.notifications?.warn(t("LASTARC.SummonNoActive")); return false; }
+  if (actor.getFlag(SYS(), "focusUsed")) { ui.notifications?.warn(t("LASTARC.FocusUsed")); return false; }
+  const spent = await actor.spendAction("minor");
+  if (!spent) {
+    ui.notifications?.warn(t("LASTARC.NoActionAvailable", { name: talent, category: t(LAST_ARC.actionCategories.minor) }));
+    return false;
+  }
+  await actor.setFlag(SYS(), "focusUsed", true);
+  const roll = await rollD20Contested("1d20 + @total", { total: actor.system.skills?.spellcraft?.total ?? 0 }, actor);
+  const success = roll.total >= 20;
+  await postD20Roll(roll, {
+    actor,
+    flavor: `<div class="last-arc-attack"><strong>${talent}</strong><div class="attack-target">${t("LASTARC.CheckVsDC", { dc: 20 })}</div>`
+      + `<div class="attack-outcome outcome-${success ? "hit" : "miss"}">${t(success ? (which === "aggression" ? "LASTARC.FocusAggressionOn" : "LASTARC.FocusMettleOn") : "LASTARC.FocusFailed", { summon: summon.name })}</div></div>`
+  });
+  if (!success) return false;
+  await runAsGM("applyFocus", { summonerUuid: actor.uuid, which });
+  return true;
+}
+
+registerGMOps({
+  async applyFocus({ summonerUuid, which }) {
+    const summoner = await fromUuid(summonerUuid);
+    const active = summoner ? activeElemental(summoner) : null;
+    const summon = active ? game.actors.get(active.actorId) : null;
+    if (!summon) return false;
+    if (which === "aggression") {
+      await summon.setFlag(SYS(), "focusAggression", true);
+    } else {
+      const changes = [
+        ...["reflex", "fortitude", "will"].map(d => ({ key: `system.defences.${d}.misc`, mode: 2, value: "2" })),
+        ...Object.keys(LAST_ARC.weaponSkills).map(k => ({ key: `system.weaponSkills.${k}.misc`, mode: 2, value: "2" })),
+        ...Object.keys(LAST_ARC.skills).map(k => ({ key: `system.skills.${k}.misc`, mode: 2, value: "2" }))
+      ];
+      await summon.createEmbeddedDocuments("ActiveEffect", [{ name: "Focus Mettle", img: "icons/svg/aura.svg", changes, flags: { [SYS()]: { summonerTurnEffect: true } } }]);
+    }
+    return true;
+  },
+
+  /** Start of the summoner's turn: end Focus effects and Blood Frenzy on the summon. */
+  async clearSummonerTurnEffects({ summonerUuid }) {
+    const summoner = await fromUuid(summonerUuid);
+    const active = summoner ? getActiveSummon(summoner) : null;
+    const summon = active ? game.actors.get(active.actorId) : null;
+    if (!summon) return false;
+    const ids = summon.effects.filter(e => e.getFlag(SYS(), "summonerTurnEffect")).map(e => e.id);
+    if (ids.length) await summon.deleteEmbeddedDocuments("ActiveEffect", ids);
+    if (summon.getFlag(SYS(), "focusAggression")) await summon.unsetFlag(SYS(), "focusAggression");
+    return true;
+  },
+
+  async applyBloodFrenzy({ summonerUuid, amount }) {
+    const summoner = await fromUuid(summonerUuid);
+    const active = summoner ? getActiveSummon(summoner) : null;
+    const summon = active ? game.actors.get(active.actorId) : null;
+    if (!summon || !amount) return false;
+    const v = String(amount);
+    const changes = [
+      ...Object.keys(LAST_ARC.weaponSkills).map(k => ({ key: `system.weaponSkills.${k}.misc`, mode: 2, value: v })),
+      ...Object.keys(LAST_ARC.skills).map(k => ({ key: `system.skills.${k}.misc`, mode: 2, value: v }))
+    ];
+    await summon.createEmbeddedDocuments("ActiveEffect", [{ name: `Blood Frenzy (+${amount})`, img: "icons/svg/blood.svg", changes, flags: { [SYS()]: { summonerTurnEffect: true } } }]);
+    return true;
+  }
+});
+
+/**
+ * Start of the summoner's own turn: the Focus talents and Blood Frenzy
+ * wear off, the once-per-turn Focus resets, and Blood Pact costs 1d6 HP
+ * while an infernal is summoned (unsummoning it if that drops you to 0
+ * HP; Blood Frenzy gives the infernal the HP lost to attacks and checks).
+ */
+export async function startOfSummonerTurn(actor) {
+  if (actor.getFlag(SYS(), "focusUsed")) await actor.unsetFlag(SYS(), "focusUsed");
+  const active = getActiveSummon(actor);
+  if (!active) return;
+  await GM_OPS.clearSummonerTurnEffects({ summonerUuid: actor.uuid });
+  if (!hasTalent(actor, "Blood Pact") || active.kind !== "darkness") return;
+  const summon = game.actors.get(active.actorId);
+  if (getCreatureCategoryItem(summon)?.system?.category !== "infernal") return;
+  const roll = await new Roll("1d6").evaluate();
+  const hp = actor.system.resources.hp;
+  const after = Math.max(0, hp.value - roll.total);
+  await actor.update({ "system.resources.hp.value": after });
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `<div class="last-arc-attack"><div class="attack-note">${t("LASTARC.BloodPactLoss", { name: actor.name, amount: roll.total })}</div></div>` });
+  if (after <= 0) {
+    await GM_OPS.dismiss({ summonerUuid: actor.uuid, reason: "destroyed" });
+    return;
+  }
+  if (hasTalent(actor, "Blood Frenzy")) await GM_OPS.applyBloodFrenzy({ summonerUuid: actor.uuid, amount: roll.total });
+}
+
+/**
+ * Life Link (Evoker): while you have at least 1 HP, damage that would
+ * drop your elemental to 0 HP comes off your HP instead (not if it's more
+ * than your current HP). Life Bond: while your elemental has at least 1
+ * HP, damage that would drop you to 0 HP comes off its HP instead, any
+ * excess still yours. Called from LastArcActor#applyDamage with the
+ * damage left after DR and temporary HP.
+ * @returns {Promise<number>} The damage this actor still takes.
+ */
+export async function redirectLinkedDamage(actor, damage) {
+  if (!actor || damage <= 0) return damage;
+  const hpNow = actor.system.resources?.hp?.value ?? 0;
+  if (hpNow - damage > 0) return damage;
+
+  // Life Link: this actor is the elemental.
+  const info = actor.getFlag(SYS(), "summoned");
+  if (info && ["elemental", "aeon"].includes(info.kind) && !info.minion) {
+    const summoner = info.summonerUuid ? fromUuidSync(info.summonerUuid) : null;
+    const summonerHp = summoner?.system?.resources?.hp?.value ?? 0;
+    if (summoner && hasTalent(summoner, "Life Link") && summonerHp >= 1 && damage <= summonerHp) {
+      await summoner.applyDamage(damage, { ignoreDR: true, noLink: true });
+      await chat(summoner, `<div class="attack-note">${t("LASTARC.LifeLinkCard", { name: summoner.name, summon: actor.name, amount: damage })}</div>`);
+      return 0;
+    }
+  }
+
+  // Life Bond: this actor is the summoner.
+  if (hasTalent(actor, "Life Bond")) {
+    const active = activeElemental(actor);
+    const summon = active ? game.actors.get(active.actorId) : null;
+    const summonHp = summon?.system?.resources?.hp?.value ?? 0;
+    if (summon && summonHp >= 1) {
+      const absorbed = Math.min(damage, summonHp);
+      await summon.applyDamage(absorbed, { ignoreDR: true, noLink: true });
+      await chat(actor, `<div class="attack-note">${t("LASTARC.LifeBondCard", { name: actor.name, summon: summon.name, amount: absorbed })}</div>`);
+      return damage - absorbed;
+    }
+  }
+  return damage;
+}
+
+/**
+ * Mana Cede (Evoker): MP an Aeon is short for a spell comes from its
+ * summoner instead.
+ * @returns {{summoner: Actor, amount: number}|null}
+ */
+export function manaCedeFor(actor, cost) {
+  const info = actor?.getFlag(SYS(), "summoned");
+  if (info?.kind !== "aeon") return null;
+  const summoner = info.summonerUuid ? fromUuidSync(info.summonerUuid) : null;
+  if (!summoner || !hasTalent(summoner, "Mana Cede")) return null;
+  const short = cost - (actor.system.resources.mp.value ?? 0);
+  if (short <= 0 || short > (summoner.system.resources.mp.value ?? 0)) return null;
+  return { summoner, amount: short };
+}
+
 export const summoningApi = {
   summonAeon, summonElemental, summonCreature, commandSummon, unsummon, resetSummonDaily,
+  reanimateDead, soulHunt, unsummonMinion, commandAllUndead, useEncounterCommand, useFocus,
   getActiveSummon, getSummonDaily, getSummoningContext, AEONS
 };
