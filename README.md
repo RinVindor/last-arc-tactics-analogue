@@ -572,6 +572,19 @@ as the foundation for everything else:
   technick; both react to the attack that last targeted the character,
   the same way Block does.
 
+- **Technicks on the attack** (Chapter 6). The same dialog offers the
+  technicks the actor has: Rapid Strike (-2, or -5 under 13 Agi, for +1
+  die), Power Attack (spends two minor actions the first time each turn
+  for +1 die on melee attacks until the end of the turn), Mighty Strikes
+  (a number: that penalty to melee attacks for the same damage, double
+  with a two-handed weapon, until your next turn), Lunge (-2 Ref until
+  your next turn), Whirlwind Attack (Cleave against every creature
+  adjacent, or 2 squares away with a reach weapon, picked from the
+  map), Aiming (Deadly Aim +1 die unless using Rapid Shot; Focused Shot
+  offers a reroll on a miss), and Barrage with Volley (+2 dice, can
+  crit). Mighty Charge checks a mounted charge against the Break
+  Threshold before DR.
+
 ### Not yet built (candidates for the next pass)
 
 - "Can't fight, cast, or perform defensively while Grabbed" isn't

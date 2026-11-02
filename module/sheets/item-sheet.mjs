@@ -2,6 +2,7 @@ import { LAST_ARC } from "../helpers/config.mjs";
 import { EQUIPMENT_TYPES } from "../documents/item.mjs";
 import { getCategoryBenefitsForKey } from "../helpers/creature-category.mjs";
 import { playItemAnimation } from "../dice.mjs";
+import { defaultForSpell, resolveItemAnimation } from "../helpers/spell-animations.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
 import { SHARD_KINDS } from "../helpers/aetheryte.mjs";
@@ -373,7 +374,7 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       ui.notifications?.warn(game.i18n.localize("LASTARC.AnimationTestNeedsActor"));
       return;
     }
-    if (!this.item.system.animation?.path?.trim()) {
+    if (!resolveItemAnimation(this.item)) {
       ui.notifications?.warn(game.i18n.localize("LASTARC.AnimationTestNeedsPath"));
       return;
     }
@@ -490,8 +491,12 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.animationTypeOptions = [
       { key: "ranged", label: game.i18n.localize("LASTARC.AnimationTypeRanged") },
       { key: "melee", label: game.i18n.localize("LASTARC.AnimationTypeMelee") },
-      { key: "self", label: game.i18n.localize("LASTARC.AnimationTypeSelf") }
+      { key: "self", label: game.i18n.localize("LASTARC.AnimationTypeSelf") },
+      { key: "target", label: game.i18n.localize("LASTARC.AnimationTypeTarget") }
     ];
+    // A spell with a blank path plays its built-in default (see
+    // helpers/spell-animations.mjs) — shown as the path's placeholder.
+    context.defaultAnimationPath = defaultForSpell(this.item)?.file ?? "";
 
     // Chapter 16 per-category mechanical benefits — see
     // LAST_ARC.creatureCategoryBenefits — for whichever category is

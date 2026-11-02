@@ -850,7 +850,7 @@
     </div>
     <div class="field-row">
       <label>{{localize "LASTARC.AnimationPath"}}</label>
-      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="jb2a.magic_missile.blue">
+      <input type="text" name="system.animation.path" value="{{system.animation.path}}" placeholder="{{#if defaultAnimationPath}}{{defaultAnimationPath}}{{else}}jb2a.magic_missile.purple{{/if}}">
       <a data-action="testAnimation" title="{{localize 'LASTARC.AnimationTest'}}"><i class="fa-solid fa-play"></i></a>
     </div>
     <div class="field-row">
@@ -864,7 +864,7 @@
       <input type="number" class="narrow-input" name="system.animation.scale" value="{{system.animation.scale}}" step="0.1" min="0.1">
     </div>
     <div class="field-row description">
-      <label>{{localize "LASTARC.AnimationHint"}}</label>
+      <label>{{localize "LASTARC.AnimationSpellHint"}}</label>
     </div>
     {{/if}}
 
