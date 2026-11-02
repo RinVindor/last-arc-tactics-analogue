@@ -5,6 +5,7 @@ import { getRollOptions, rollOptionNotesHtml } from "./apps/roll-options-dialog.
 import { zodiacRollMode, singleTarget } from "./helpers/zodiac.mjs";
 import { critThreshold, itemRules, wornRules, itemRuleSum, wornRuleSum, breakOnNatural1, hpDamageDice, addDice, diceCount, spellcraftBonus, spellMpReduction, spellDamageRules, spellDefenceAdjustment, poisonDefenceBonus, confirmGearRule, hasFeature, performHealRules, performWhileSilenced, persistentBreakOnNatural1, stepPenalty, explodedDiceCount, damageTakenRules, effectiveDamageType, setDieSize, slayerApplies, blockRerollRules } from "./helpers/gear-rules.mjs";
 import { getActorToken, squaresBetween, weaponReach } from "./helpers/threat.mjs";
+import { resolveItemAnimation } from "./helpers/spell-animations.mjs";
 
 // Chapter 7: "a poison fades if it fails to beat the target's Fortitude
 // Defence 2 turns in a row" — every book poison uses this same
@@ -29,11 +30,13 @@ const POISON_FADE_AFTER_MISSES = 2;
  * @returns {Promise<void>}
  */
 export async function playItemAnimation(item, target = null) {
-  const anim = item?.system?.animation;
-  const path = anim?.path?.trim();
-  if (!path) return;
-
   if (!game.modules.get("sequencer")?.active || typeof Sequence === "undefined") return;
+
+  // The item's own path, or (spells) a built-in default — see
+  // helpers/spell-animations.mjs.
+  const anim = resolveItemAnimation(item);
+  if (!anim) return;
+  const path = anim.file;
 
   const actor = item.actor;
   const casterToken = canvas.tokens?.controlled?.find(t => t.actor?.id === actor?.id)
@@ -48,13 +51,23 @@ export async function playItemAnimation(item, target = null) {
 
   try {
     const sequence = new Sequence();
-    const effect = sequence.effect().file(path).scale(anim.scale || 1);
+    const effect = sequence.effect().file(path);
+    if (anim.size) effect.size(anim.size, { gridUnits: true });
+    else effect.scale(anim.scale || 1);
 
     if (anim.type === "ranged" && target) {
       effect.atLocation(casterToken).stretchTo(target);
+      // A second file on landing (e.g. Fireball's explosion), started a
+      // beat before the projectile finishes so the two overlap.
+      if (anim.impact && (!Sequencer.Database?.entryExists || Sequencer.Database.entryExists(anim.impact))) {
+        effect.waitUntilFinished(-400);
+        sequence.effect().file(anim.impact).atLocation(target);
+      }
     } else if (anim.type === "melee") {
       effect.atLocation(casterToken);
       if (target) effect.rotateTowards(target);
+    } else if (anim.type === "target") {
+      effect.atLocation(target ?? casterToken);
     } else {
       effect.atLocation(casterToken);
     }

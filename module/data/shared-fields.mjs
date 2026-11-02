@@ -53,7 +53,9 @@ export function animationSchema() {
     //    current target (a swing/slash-style JB2A asset).
     //  - "self": plays at the user's own token only — no target/
     //    rotation (a buff/aura/cast-only effect).
-    type: new StringField({ required: true, initial: "ranged", choices: ["ranged", "melee", "self"] }),
+    //  - "target": plays on the current target, or on the user's own
+    //    token when nothing's targeted (a heal/buff/debuff landing).
+    type: new StringField({ required: true, initial: "ranged", choices: ["ranged", "melee", "self", "target"] }),
     // Most JB2A effects already read well at their native size; this
     // only needs touching for an oversized/undersized target.
     scale: new NumberField({ required: true, initial: 1, min: 0.1 })
