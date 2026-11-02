@@ -176,8 +176,8 @@ export async function rollLastArcCheck({ actor, parts = [], data = {}, flavor = 
  * @param {boolean} [options.isRanged]     Whether this is a ranged attack — affects the Prone bonus/penalty below.
  * @returns {Promise<{roll: Roll, natural: number|null, outcome: string, targetDefence: number|null, target: Token|null}>}
  */
-async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0, attackerName = "", isRanged = false, critThreshold = 20, blockPenalty = 0, rerollOnes = false, weaponUuid = null, damageType = null } = {}) {
-  const target = Array.from(game.user.targets)[0];
+async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0, attackerName = "", isRanged = false, critThreshold = 20, blockPenalty = 0, rerollOnes = false, weaponUuid = null, damageType = null, targetToken = null } = {}) {
+  const target = targetToken ?? Array.from(game.user.targets)[0];
   const targetActor = target?.actor;
 
   // Concealment (Chapter 12): "-2 penalty to your attack roll" for
@@ -460,9 +460,10 @@ function primaryDieFaces(formula) {
  * @param {boolean} [options.charging]  Made as part of a Charge (Powerful Charge, mounted-charge weapons, Longinus).
  * @param {boolean} [options.cleave]    Made with the Cleave technick (Ragnarok).
  * @param {boolean} [options.aiming]    The attacker aimed at the target (Sarnga).
+ * @param {number} [options.flatBonus]  Extra flat damage from the attack (Mighty Strikes).
  * @returns {Promise<Roll>}
  */
-export async function rollWeaponDamage(weapon, { critical = false, ammo = null, target = null, extraDice = 0, charging = false, cleave = false, aiming = false } = {}) {
+export async function rollWeaponDamage(weapon, { critical = false, ammo = null, target = null, extraDice = 0, charging = false, cleave = false, aiming = false, flatBonus = 0 } = {}) {
   const actor = weapon.actor;
   const system = weapon.system;
   const targetActor = target?.actor ?? null;
@@ -480,7 +481,8 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   const damageBonus = (actor ? (actor.system.damageBonus ?? 0) : 0)
     + (system.totalDamageBonus ?? system.materialDamageBonus ?? 0)
     + (ammo?.system.damageBonus ?? 0)
-    + powerfulCharge;
+    + powerfulCharge
+    + flatBonus;
 
   let formula = system.damage.formula;
   // Knight's Lance: "when making a mounted charge, this weapon's damage dice become d10's".
@@ -575,7 +577,10 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     // Slayer weapons (dragons, undead, fliers...) and Sarnga while aiming
     // treat the target as weak to their damage.
     const slayer = slayerApplies(weapon, targetActor, { aiming });
-    const result = await targetActor.applyDamage(total, { damageType: effectiveType, ranged: !!system.ranged, forceWeak: !!slayer });
+    // Mighty Charge: a mounted charge's damage moves the target down the
+    // Break Gauge if it beats the Threshold before DR.
+    const mightyCharge = mountedCharge && hasFeature(actor, "Mighty Charge");
+    const result = await targetActor.applyDamage(total, { damageType: effectiveType, ranged: !!system.ranged, forceWeak: !!slayer, thresholdBeforeDR: mightyCharge });
     // Longinus (charging) and Ragnarok (Cleave): each exploding die moves
     // the target a step down the Break Gauge, but not to the bottom
     // unless the damage beat its Threshold.
@@ -1002,8 +1007,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const dualWieldPenalty = actor.system.dualWielding ? (actor.system.dualWieldPenalty ?? 0) : 0;
 
   const ranged = !!weapon.system.ranged;
-  const targets = Array.from(game.user.targets);
-  const firstTarget = targets[0] ?? null;
+  let targets = Array.from(game.user.targets);
+  let firstTarget = targets[0] ?? null;
   const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
   const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 
@@ -1020,6 +1025,10 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const volleyPenalty = stepPenalty(hasFeature(actor, "Volley II") ? -2 : -5, itemRuleSum(weapon, "volleyStep"));
   const ammoSaver = itemRules(weapon, "ammoSaver")[0] ?? null;
   const canUnseat = !ranged && weapon.system.category === "polearms" && hasFeature(actor, "Unseat");
+  const rapidStrikePenalty = (actor.system.attributes?.agi?.total ?? 10) >= 13 ? -2 : -5;
+  const powerAttackActive = !!actor.getFlag(game.system.id, "powerAttack");
+  // Mighty Strikes: -1/+1, rising by 1 at 4th level and every 4 levels (max 5).
+  const mightyStrikesMax = Math.min(5, 1 + Math.floor((actor.system.details?.level ?? 1) / 4));
   const unseatAnyAttack = itemRules(weapon, "unseatAnyAttack").length > 0;
 
   const extraOptions = [];
@@ -1035,6 +1044,31 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
       hint: mountedGear.length ? i18n("LASTARC.AtkOptChargeGear", { sources: [...new Set(mountedGear)].join(", ") }) : ""
     });
     if (hasFeature(actor, "Cleave")) extraOptions.push({ key: "cleave", label: i18n("LASTARC.AtkOptCleave") });
+    // Whirlwind Attack: Cleave against every creature adjacent to you, or
+    // (reach weapon) every creature 2 squares away.
+    if (hasFeature(actor, "Whirlwind Attack")) {
+      extraOptions.push({ key: "whirlwind", label: i18n("LASTARC.AtkOptWhirlwind") });
+      if (weaponReach(weapon) >= 2) extraOptions.push({ key: "whirlwindReach", label: i18n("LASTARC.AtkOptWhirlwindReach") });
+    }
+    // Rapid Strike: -2 to hit (-5 under 13 Agi) for +1 damage die.
+    if (hasFeature(actor, "Rapid Strike")) extraOptions.push({ key: "rapidStrike", label: i18n("LASTARC.AtkOptRapidStrike", { penalty: signed(rapidStrikePenalty) }) });
+    // Power Attack: two minor actions for +1 die on melee attacks until the end of the turn.
+    if (hasFeature(actor, "Power Attack")) {
+      extraOptions.push(powerAttackActive
+        ? { key: "powerAttack", label: i18n("LASTARC.AtkOptPowerAttackActive"), checked: true }
+        : { key: "powerAttack", label: i18n("LASTARC.AtkOptPowerAttack") });
+    }
+    // Mighty Strikes: up to -N to hit for +N damage (+2N two-handed) until your next turn.
+    if (hasFeature(actor, "Mighty Strikes")) {
+      extraOptions.push({
+        key: "mightyStrikes", type: "number", min: 0, max: mightyStrikesMax,
+        value: Math.min(mightyStrikesMax, actor.getFlag(game.system.id, "mightyStrikes") ?? 0),
+        label: i18n("LASTARC.AtkOptMightyStrikes", { max: mightyStrikesMax }),
+        hint: i18n(weapon.system.handedness === "two" ? "LASTARC.AtkOptMightyStrikesTwo" : "LASTARC.AtkOptMightyStrikesHint")
+      });
+    }
+    // Lunge: +1 reach for this attack, -2 Ref until your next turn.
+    if (hasFeature(actor, "Lunge")) extraOptions.push({ key: "lunge", label: i18n("LASTARC.AtkOptLunge") });
     if (canUnseat && !unseatAnyAttack) extraOptions.push({ key: "counterattack", label: i18n("LASTARC.AtkOptCounterattack") });
   }
   extraOptions.push({
@@ -1042,8 +1076,15 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     label: i18n("LASTARC.AtkOptFightDefensively", { penalty: signed(fightDefPenalty), ref: fightDefRef }),
     checked: !!actor.getFlag(game.system.id, "fightingDefensively")
   });
-  // Sarnga: "while aiming, your target is treated as weak".
-  if (itemRules(weapon, "weakWhenAiming").length) extraOptions.push({ key: "aiming", label: i18n("LASTARC.AtkOptAiming") });
+  // Aiming: Sarnga ("your target is treated as weak"), Deadly Aim (+1
+  // die), Focused Shot (reroll the attack, keeping the second result).
+  const aimGear = itemRules(weapon, "weakWhenAiming").length > 0;
+  const deadlyAim = ranged && hasFeature(actor, "Deadly Aim");
+  const focusedShot = ranged && hasFeature(actor, "Focused Shot");
+  if (aimGear || deadlyAim || focusedShot) {
+    const aimSources = [aimGear ? weapon.name : null, deadlyAim ? "Deadly Aim" : null, focusedShot ? "Focused Shot" : null].filter(Boolean);
+    extraOptions.push({ key: "aiming", label: i18n("LASTARC.AtkOptAiming"), hint: aimSources.join(", ") });
+  }
   if (ranged && hasFeature(actor, "Rapid Shot")) {
     extraOptions.push({ key: "rapidShot", label: i18n("LASTARC.AtkOptRapidShot", { penalty: signed(rapidShotPenalty) }) });
     if (ammoSaver?.rapidShotMp) extraOptions.push({ key: "saveRapidShot", label: i18n("LASTARC.AtkOptAmmoSaver", { item: weapon.name, mp: ammoSaver.rapidShotMp, option: "Rapid Shot" }) });
@@ -1051,6 +1092,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   if (ranged && hasFeature(actor, "Volley I")) {
     extraOptions.push({ key: "volley", label: i18n("LASTARC.AtkOptVolley", { penalty: signed(volleyPenalty) }) });
     if (ammoSaver?.volleyMp) extraOptions.push({ key: "saveVolley", label: i18n("LASTARC.AtkOptAmmoSaver", { item: weapon.name, mp: ammoSaver.volleyMp, option: "Volley" }) });
+    // Barrage: Volley on a single square for +2 dice, and it can crit.
+    if (hasFeature(actor, "Barrage")) extraOptions.push({ key: "barrage", label: i18n("LASTARC.AtkOptBarrage") });
   }
 
   // Situational modifier and shooting into melee (Chapter 10) come from
@@ -1071,9 +1114,44 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const cleave = !ranged && !!opt.cleave;
   const rapidShot = ranged && !!opt.rapidShot;
   const volley = ranged && !!opt.volley;
-  if ((charging && cleave) || (rapidShot && volley)) {
+  const whirlwind = !ranged && (!!opt.whirlwind || !!opt.whirlwindReach);
+  const cleaving = cleave || whirlwind;
+  const rapidStrike = !ranged && !!opt.rapidStrike;
+  const powerAttack = !ranged && !!opt.powerAttack;
+  const mightyStrikes = ranged ? 0 : Math.max(0, Math.min(mightyStrikesMax, Number(opt.mightyStrikes) || 0));
+  const lunge = !ranged && !!opt.lunge;
+  const aiming = !!opt.aiming;
+  const barrage = volley && !!opt.barrage;
+  if ((charging && cleaving) || (rapidShot && volley)) {
     ui.notifications?.warn(i18n("LASTARC.AtkOptionsConflict"));
     return null;
+  }
+  // Book restrictions: Rapid Strike not while charging or with Power
+  // Attack; Lunge not while charging, prone, or on a counterattack;
+  // Whirlwind Attack is a way of using Cleave (it counts as one).
+  if (rapidStrike && (charging || powerAttack)) { ui.notifications?.warn(i18n("LASTARC.AtkOptRapidStrikeConflict")); return null; }
+  if (lunge && (charging || opt.counterattack || actor.statuses?.has("prone"))) { ui.notifications?.warn(i18n("LASTARC.AtkOptLungeConflict")); return null; }
+
+  // Power Attack's two minor actions, spent the first time it's chosen this turn.
+  if (powerAttack && !powerAttackActive) {
+    const econ = actor.system.actionEconomy ?? {};
+    const free = [econ.minorUsed, econ.secondaryUsed, econ.primaryUsed].filter(u => !u).length;
+    if (free < 2) { ui.notifications?.warn(i18n("LASTARC.AtkOptPowerAttackNoActions")); return null; }
+    await actor.spendAction("minor");
+    await actor.spendAction("minor");
+    await actor.setFlag(game.system.id, "powerAttack", true);
+  }
+  if (mightyStrikes !== (actor.getFlag(game.system.id, "mightyStrikes") ?? 0)) await actor.setFlag(game.system.id, "mightyStrikes", mightyStrikes);
+
+  // Whirlwind Attack: every creature adjacent (or 2 squares away with reach).
+  if (whirlwind) {
+    const me = getActorToken(actor);
+    const ring = opt.whirlwindReach ? 2 : 1;
+    targets = me && canvas?.ready
+      ? canvas.tokens.placeables.filter(t => t !== me && t.actor && !t.document.hidden && Math.round(squaresBetween(me, t)) === ring)
+      : [];
+    firstTarget = targets[0] ?? null;
+    if (!targets.length) { ui.notifications?.warn(i18n("LASTARC.AtkOptWhirlwindNoTargets")); return null; }
   }
 
   // Ammunition: Rapid Shot uses 2, Volley 5; Pinaka can spend MP to use 1.
@@ -1105,7 +1183,16 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   if (opt.fightDefensively) { optionModifier += fightDefPenalty; notes.push(i18n("LASTARC.AtkNoteFightDefensively", { penalty: signed(fightDefPenalty), ref: fightDefRef })); }
   if (rapidShot) { optionModifier += rapidShotPenalty; notes.push(i18n("LASTARC.AtkNoteRapidShot", { penalty: signed(rapidShotPenalty) })); }
   if (volley) { optionModifier += volleyPenalty; notes.push(i18n("LASTARC.AtkNoteVolley", { penalty: signed(volleyPenalty) })); }
-  if (cleave) notes.push(i18n("LASTARC.AtkNoteCleave"));
+  if (cleaving) notes.push(i18n(whirlwind ? "LASTARC.AtkNoteWhirlwind" : "LASTARC.AtkNoteCleave"));
+  if (rapidStrike) { optionModifier += rapidStrikePenalty; notes.push(i18n("LASTARC.AtkNoteRapidStrike", { penalty: signed(rapidStrikePenalty) })); }
+  if (powerAttack) notes.push(i18n("LASTARC.AtkNotePowerAttack"));
+  if (mightyStrikes) {
+    optionModifier -= mightyStrikes;
+    notes.push(i18n("LASTARC.AtkNoteMightyStrikes", { penalty: signed(-mightyStrikes), bonus: signed(mightyStrikes * (weapon.system.handedness === "two" ? 2 : 1)) }));
+  }
+  if (lunge) notes.push(i18n("LASTARC.AtkNoteLunge"));
+  if (aiming) notes.push(i18n("LASTARC.AtkNoteAiming") + (deadlyAim && !rapidShot ? ` ${i18n("LASTARC.AtkNoteDeadlyAim")}` : ""));
+  if (barrage) notes.push(i18n("LASTARC.AtkNoteBarrage"));
   if (mpSpent) notes.push(i18n("LASTARC.AtkNoteMpSpent", { item: weapon.name, mp: mpSpent }));
 
   // Mounted Archery (Chapter 6) — only for ranged weapons, only while
@@ -1131,7 +1218,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const firstTargetId = firstTarget?.document?.uuid ?? null;
   const stackBonus = (appleshot && firstTargetId && appleshot.targetId === firstTargetId) ? (appleshot.bonus ?? 0) : 0;
   // Volley is an area attack, which can't crit.
-  const threshold = volley ? 21 : Math.max(2, critThreshold(actor, { ranged, weapon, ammo }) - stackBonus);
+  const threshold = (volley && !barrage) ? 21 : Math.max(2, critThreshold(actor, { ranged, weapon, ammo }) - stackBonus);
   if (stackBonus) notes.push(i18n("LASTARC.AtkNoteStackingCrit", { item: weapon.name, range: threshold, name: firstTarget.name }));
 
   const blockPenalty = itemRuleSum(weapon, "blockPenalty");
@@ -1148,7 +1235,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     blockPenalty,
     rerollOnes: itemRules(weapon, "rerollNatural1").length > 0,
     weaponUuid: weapon.uuid,
-    damageType: attackDamageType
+    damageType: attackDamageType,
+    targetToken: firstTarget
   };
   let resolved = await resolveAttackRoll(attackArgs);
   // Twin-Shot: roll twice; either roll that beats the target's Ref hits,
@@ -1166,12 +1254,19 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
       await kept.target.actor.setFlag(game.system.id, "incomingAttack", incomingAttackData(kept.roll.total, { actor, attackerName: actor.name, blockPenalty, weaponUuid: weapon.uuid, isRanged: ranged, damageType: attackDamageType }));
     }
   }
+  // Focused Shot: after aiming, reroll a missed shot, keeping the second result.
+  if (focusedShot && aiming && !["hit", "critical"].includes(resolved.outcome)
+      && await confirmGearRule({ source: "Focused Shot", label: i18n("LASTARC.FocusedShotPrompt", { total: resolved.roll.total }) })) {
+    const second = await resolveAttackRoll(attackArgs);
+    notes.push(i18n("LASTARC.AtkNoteFocusedShot", { first: resolved.roll.total, second: second.roll.total }));
+    resolved = second;
+  }
   const { roll, outcome, targetDefence, target, concealmentPenalty } = resolved;
   if (resolved.rerolledOnes) notes.push(i18n("LASTARC.AtkNoteRerolledOnes", { item: weapon.name, count: resolved.rerolledOnes }));
 
   // Cleave and Volley: the same roll against every other selected target.
   const results = [{ target, targetDefence, outcome }];
-  if ((cleave || volley) && targets.length > 1) {
+  if ((cleaving || volley) && targets.length > 1) {
     for (const t of targets.slice(1)) {
       results.push(await resolveExtraTarget(t, roll, { actor, isRanged: ranged, critThreshold: threshold, attackerName: actor.name, blockPenalty, weaponUuid: weapon.uuid, damageType: attackDamageType }));
     }
@@ -1197,6 +1292,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
 
   // Charging and fighting defensively last until the start of your next turn.
   if (charging) await applyTurnEffect(actor, "charging", i18n("LASTARC.TurnEffectCharging"), -2);
+  if (lunge) await applyTurnEffect(actor, "lunge", i18n("LASTARC.TurnEffectLunge"), -2);
   if (opt.fightDefensively) {
     await applyTurnEffect(actor, "fightingDefensively", i18n("LASTARC.TurnEffectFightingDefensively"), fightDefRef);
     await actor.setFlag(game.system.id, "fightingDefensively", true);
@@ -1236,7 +1332,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
 
   // Charge and Cleave attacks "cannot combo".
   if (outcome === "critical" && !ranged) {
-    lines.push(`<div class="attack-note">${game.i18n.localize((charging || cleave) ? "LASTARC.AtkNoteNoCombo" : "LASTARC.MeleeComboNote")}</div>`);
+    lines.push(`<div class="attack-note">${game.i18n.localize((charging || cleaving) ? "LASTARC.AtkNoteNoCombo" : "LASTARC.MeleeComboNote")}</div>`);
   }
 
   // Unseat (Chapter 6): a polearm counterattack (any attack with a
@@ -1279,10 +1375,14 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     if (!["critical", "hit"].includes(r.outcome)) continue;
     const beatsFort = refFortRules.length && r.target?.actor
       && roll.total >= (r.target.actor.system.defences?.fortitude?.total ?? Infinity);
-    const extraDice = (beatsFort ? refFortRules.reduce((a, x) => a + (Number(x.dice) || 0), 0) : 0) + (rapidShot ? 1 : 0) + (twinBothHit ? 1 : 0);
+    // Deadly Aim doesn't stack with Rapid Shot; Barrage adds +2 dice.
+    const optionDice = (rapidShot ? 1 : 0) + (twinBothHit ? 1 : 0) + (rapidStrike ? 1 : 0) + (powerAttack ? 1 : 0)
+      + (aiming && deadlyAim && !rapidShot ? 1 : 0) + (barrage ? 2 : 0);
+    const extraDice = (beatsFort ? refFortRules.reduce((a, x) => a + (Number(x.dice) || 0), 0) : 0) + optionDice;
     await rollWeaponDamage(weapon, {
       critical: ranged && r.outcome === "critical",
-      ammo, target: r.target, extraDice, charging, cleave, aiming: !!opt.aiming
+      ammo, target: r.target, extraDice, charging, cleave: cleaving, aiming,
+      flatBonus: mightyStrikes * (weapon.system.handedness === "two" ? 2 : 1)
     });
 
     // Injury Poison (Chapter 7): "attack and contracted via damage or

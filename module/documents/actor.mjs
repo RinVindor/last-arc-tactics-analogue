@@ -1065,7 +1065,7 @@ export default class LastArcActor extends Actor {
    * @param {string|null} [options.damageType] A LAST_ARC.damageTypes key to check against system.damageAffinities.
    * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, tempBefore:number, tempAfter:number, absorbedByTemp:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean, affinity:string, immune:boolean}>}
    */
-  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false } = {}) {
+  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false, thresholdBeforeDR = false } = {}) {
     let affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
     // A slayer weapon "treats" its quarry as weak (gear-rules.mjs#slayerApplies).
     if (forceWeak && affinity !== "immune") affinity = "weak";
@@ -1122,7 +1122,9 @@ export default class LastArcActor extends Actor {
     const hpAfter = Math.max(0, Math.min(hpMax, hpBefore - remainingDamage));
 
     const threshold = this.system.breakThreshold?.total ?? Infinity;
-    const beatsThreshold = damageDealt > 0 && damageDealt >= threshold;
+    // Mighty Charge checks the Threshold against the damage before DR.
+    const thresholdDamage = thresholdBeforeDR ? Math.round(adjustedAmount) : damageDealt;
+    const beatsThreshold = thresholdDamage > 0 && thresholdDamage >= threshold;
 
     const updateData = {
       "system.resources.hp.value": hpAfter,
@@ -1485,6 +1487,10 @@ export default class LastArcActor extends Actor {
     await this.unsetFlag(game.system.id, "charging");
     await this.unsetFlag(game.system.id, "fightingDefensively");
     await this.unsetFlag(game.system.id, "rangedAttackThisTurn");
+    // Mighty Strikes lasts until the start of your next turn; Power
+    // Attack only to the end of your turn (also cleared then).
+    await this.unsetFlag(game.system.id, "mightyStrikes");
+    await this.unsetFlag(game.system.id, "powerAttack");
     const turnEffects = this.effects.filter(e => e.getFlag(game.system.id, "turnEffect")).map(e => e.id);
     if (turnEffects.length) await this.deleteEmbeddedDocuments("ActiveEffect", turnEffects);
     return this.update({

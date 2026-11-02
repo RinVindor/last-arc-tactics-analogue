@@ -802,6 +802,8 @@ Hooks.on("updateCombat", async (combat, changed) => {
   lastTurnActor = null;
   if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
 
+  // Power Attack's +1 die lasts until the end of your turn.
+  if (actor.getFlag(game.system.id, "powerAttack")) await actor.unsetFlag(game.system.id, "powerAttack");
   await checkDrenchEndOfTurn(actor);
   await checkOilEndOfTurn(actor);
   await checkSleepEndOfTurn(actor);
