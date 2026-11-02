@@ -9,7 +9,7 @@ import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
 import { starSignSkillBonus } from "../helpers/zodiac.mjs";
 import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
-import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1 } from "../helpers/gear-rules.mjs";
+import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty } from "../helpers/gear-rules.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -880,7 +880,12 @@ export default class LastArcActor extends Actor {
   async rollSkill(skillKey) {
     const skill = this.system.skills[skillKey];
     const label = game.i18n.localize(LAST_ARC.skills[skillKey].label);
-    const situational = await askSituationalBonus(this, skillKey, label);
+    // Snipe (Chapter 5): right after a ranged attack this turn, offer the
+    // -10 (Scout's Bow: -5) to stay hidden, pre-ticked.
+    const extra = (skillKey === "stealth" && this.getFlag(game.system.id, "rangedAttackThisTurn"))
+      ? [{ source: game.i18n.localize("LASTARC.Snipe"), value: snipePenalty(this), label: game.i18n.localize("LASTARC.SnipeLabel"), checked: true }]
+      : [];
+    const situational = await askSituationalBonus(this, skillKey, label, extra);
     if (situational === null) return null;
     return rollLastArcCheck({
       actor: this,
@@ -1060,8 +1065,10 @@ export default class LastArcActor extends Actor {
    * @param {string|null} [options.damageType] A LAST_ARC.damageTypes key to check against system.damageAffinities.
    * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, tempBefore:number, tempAfter:number, absorbedByTemp:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean, affinity:string, immune:boolean}>}
    */
-  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false } = {}) {
-    const affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
+  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false } = {}) {
+    let affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
+    // A slayer weapon "treats" its quarry as weak (gear-rules.mjs#slayerApplies).
+    if (forceWeak && affinity !== "immune") affinity = "weak";
 
     if (affinity === "immune") {
       const hp = this.system.resources.hp;
@@ -1477,6 +1484,7 @@ export default class LastArcActor extends Actor {
     // Charging and fighting defensively last until the start of your next turn.
     await this.unsetFlag(game.system.id, "charging");
     await this.unsetFlag(game.system.id, "fightingDefensively");
+    await this.unsetFlag(game.system.id, "rangedAttackThisTurn");
     const turnEffects = this.effects.filter(e => e.getFlag(game.system.id, "turnEffect")).map(e => e.id);
     if (turnEffects.length) await this.deleteEmbeddedDocuments("ActiveEffect", turnEffects);
     return this.update({

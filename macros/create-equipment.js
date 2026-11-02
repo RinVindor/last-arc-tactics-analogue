@@ -550,6 +550,7 @@
       "name": "Earth Chopper",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"fae"}],
         "description": "<p>A powerful axe forged by the giants with the sole intent of destroying the faewood. Fae are treated as weak against this weapon’s damage.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -900,6 +901,7 @@
       "name": "Ogre Killer",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"giant"}],
         "description": "<p>This large axe was forged by the fae to topple the giants threatening their realm. Giants are treated as weak against this weapon’s damage. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -970,6 +972,7 @@
       "name": "Dwarven Warpick",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"construct"}],
         "description": "<p>A dwarven-made pickaxe, used to break down heavy, durable foes. Constructs are treated as weak against this weapon’s damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -1040,6 +1043,7 @@
       "name": "Crystal Parashu",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"elemental"}],
         "description": "<p>This enchanted battleaxe was imbued with the power of the djinn. Elementals are treated as weak against this weapon’s damage. Medium creatures may treat this weapon as either a 1-handed or 2-handed weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -2024,7 +2028,7 @@
       "name": "Coldsteel Cudgel",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"ice"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"ice","status":"drenched"}],
         "description": "<p>This icy mace emits a piercing cold energy. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -2165,7 +2169,7 @@
       "name": "Ore Hammer",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"fire"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"fire","status":"oiled"}],
         "description": "<p>A large, dwarven hammer bearing searing red runes. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -2518,7 +2522,7 @@
       "name": "Mjolnir",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"lightning"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning","status":"drenched"}],
         "description": "<p>This legendary hammer is said to have been created by Altair, the Wreckager. Mjolnir’s damage is treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched. Additionally, Mjolnir may be treated as a thrown weapon, regardless of your size, and returns to your hand at the end of your turn. Lastly, when thrown, each explosive damage die generates 2 additional dice, rather than 1.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -4280,7 +4284,7 @@
       "name": "Flame Partisan",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"fire"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"fire","status":"oiled"}],
         "description": "<p>This enchanted spear emits an aura of intense heat. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4351,7 +4355,7 @@
       "name": "Storm Spear",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"lightning"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning","status":"drenched"}],
         "description": "<p>This enchanted spear sparks with electrical energy. This weapon’s damage is treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4422,7 +4426,7 @@
       "name": "Ice Lance",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"ice"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"ice","status":"drenched"}],
         "description": "<p>An enchanted lance emanating an aura of bitter cold. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4845,7 +4849,7 @@
       "name": "Ascalon",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"chargeDice","value":2,"mounted":true}],
+        "gearRules": [{"kind":"chargeDice","value":2,"mounted":true},{"kind":"slayer","category":"dragon"}],
         "description": "<p>This legendary lance is known as the mighty slayer of dragons. Dragons are treated as weak against Ascalon’s damage. Additionally, mounted charges deal +2 dice of damage. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -5760,7 +5764,7 @@
       "name": "Coral Sword",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"lightning"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning","status":"drenched"}],
         "description": "<p>Made from fulgurite, this misnomer comes from the hilt’s odd shape. This weapon’s damage treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5831,7 +5835,7 @@
       "name": "Flametongue",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"fire"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"fire","status":"oiled"}],
         "description": "<p>This special blade was forged in the shape of a dragon’s forked tongue and radiates intense heat. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5902,7 +5906,7 @@
       "name": "Ice Brand",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"ice"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"ice","status":"drenched"}],
         "description": "<p>This enchanted blade emanates a freezing aura of cold that cuts to the bone. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5973,6 +5977,7 @@
       "name": "Phantom Edge",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"undead"}],
         "description": "<p>A blade forged with the intent of extinguishing the horrific undead. Undead are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -6463,6 +6468,7 @@
       "name": "Hell Sabre",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"celestial"}],
         "description": "<p>This accursed sword was cured in the corrupted blood of a powerful daemon. Celestials are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -6533,6 +6539,7 @@
       "name": "Dragon Slayer",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"dragon"}],
         "description": "<p>A mighty sword, forged to smite dragons. Dragons are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -6603,6 +6610,7 @@
       "name": "Daemonsbane",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"infernal"}],
         "description": "<p>A sword forged with the sole purpose of slaying daemons. Infernals are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -8365,6 +8373,7 @@
       "name": "Empyrean Sceptre",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellBreakRecovery","school":"white","value":1}],
         "description": "<p>This golden sceptre pulses with a divine power, increasing a healer’s capabilities. If a white magick spell you cast would move a target up the Break Gauge, the target moves an aditional +1 step up the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -9280,6 +9289,7 @@
       "name": "Scout’s Bow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"stealthSnipe","value":-5}],
         "description": "<p>A small bow favoured by scouts and skirmishers, as it aids them in concealing their location. The wielder only suffers a -5 penalty to Stealth checks made to hide after making a ranged attack, rather than the normal -10.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -9350,6 +9360,7 @@
       "name": "Aevis Striker",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","fly":true}],
         "description": "<p>A bow designed to take down flying creatures. Creatures with a natural fly speed are treated as weak against damage from this weapon. This is true even if said creature loses their fly speed due to another effect.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -10405,6 +10416,7 @@
       "name": "Hunting Crossbow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"beast"}],
         "description": "<p>A crossbow built for the purpose of hunting game. Beasts are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -10616,6 +10628,7 @@
       "name": "Twin-Shot",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"twinShot"}],
         "description": "<p>A deadly hand crossbow favoured by assassins. When you make an attack with this weapon, roll twice. As long as one roll beats the target’s Ref Defence, you hit. Should both rolls hit, the attack deals +1 damage die. Each attack consumes both bolts.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -10896,6 +10909,7 @@
       "name": "Wyrm Sniper",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"dragon"}],
         "description": "<p>A massive crossbow built to take down mighty dragons. Dragons are treated as weak against damage from this weapon. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -11037,6 +11051,7 @@
       "name": "Sarnga",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"weakWhenAiming"}],
         "description": "<p>A legendary crossbow created to rival Pinaka—it focuses incredible power into a single shot. While aiming, your target is treated as weak against Sarnga’s damage.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -11279,6 +11294,7 @@
       "name": "Poisoned Arrows (10)",
       "type": "ammunition",
       "system": {
+        "gearRules": [{"kind":"poisonAttack","value":2}],
         "description": "<p>Poisons applied to these arrows gain a +2 bonus to attack rolls.</p>",
         "quantity": 1,
         "bulk": 0,
@@ -11897,6 +11913,7 @@
       "name": "Heater Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"oncePerEncounter","keep":"second"}],
         "description": "<p>This classic shield is a staple for soldiers and knights alike. Once per encounter, you may reroll a block attempt, keeping the second result, even if worse.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -11998,6 +12015,7 @@
       "name": "Aspis",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"fightingDefensively","keep":"second"}],
         "description": "<p>A large round shield of ancient make, favoured by soldiers of old when using phalanx formations. When fighting defensively, you may reroll block attempts, keeping the second result, even if worse.</p><p>Block Bonus: +1</p>",
         "quantity": 1,
         "bulk": 2,
@@ -12099,6 +12117,7 @@
       "name": "Duelling Buckler",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockNoPenaltyOnNatural","min":19}],
         "description": "<p>This little round shield is favoured by swashbucklers, duellists, and gladiators. Whenever you roll a natural 19 or 20 to block, you cumulate no block penalty.</p><p>Block Bonus: +2</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12251,6 +12270,7 @@
       "name": "Bone Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockBreakChance","chance":60},{"kind":"cursedTurnLoss","chance":15}],
         "description": "<p>A cursed shield assembled from skeletal remains. Successful blocks have 60% chance (60 or less on d%) of moving the attacker -1 step on the Break Gauge. This is a death effect. Cursed Item: At the start of each turn, there is a 15% chance (15 or less on d%) you become flat-footed and unable to take any actions until the start of your next turn.</p><p>Block Bonus: +2</p>",
         "quantity": 1,
         "bulk": 1,
@@ -12301,7 +12321,7 @@
       "name": "Ice Shield",
       "type": "armor",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"ice"}],
+        "gearRules": [{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["ice"]},{"kind":"altDamageType","damageType":"ice","status":"drenched"}],
         "description": "<p>This enchanted shield is covered with magickal ice crystals. You may reroll block attempts against attacks and spells that deal cold damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as cold against creatures either immune, resistant, or weak to cold damage, or targets that are drenched.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12352,7 +12372,7 @@
       "name": "Storm Shield",
       "type": "armor",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"lightning"}],
+        "gearRules": [{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["lightning"]},{"kind":"altDamageType","damageType":"lightning","status":"drenched"}],
         "description": "<p>This magickal shield is imbued with a number of storm crystals. You may reroll block attempts against attacks and spells that deal electric damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as electric against enemies immune, resistant, or weak to electric damage, or targets that are drenched.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12403,7 +12423,7 @@
       "name": "Flame Shield",
       "type": "armor",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"fire"}],
+        "gearRules": [{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["fire"]},{"kind":"altDamageType","damageType":"fire","status":"oiled"}],
         "description": "<p>Forged to resemble a burning flame, this shield is adorned with blazing crystals. You may reroll block attempts against attacks and spells that deal fire damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as fire against enemies either immune, resistant, or weak to fire damage, or targets that are oiled.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12454,6 +12474,7 @@
       "name": "Mirror Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellEvasion","chance":20}],
         "description": "<p>This round shield has a magickal mirror on its face. You gain a 20% chance (20 or less on d%) to not be affected by a spell, including spells cast by allies. This percentage stacks with that provided from mirror mail.</p><p>Block Bonus: +4</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12555,7 +12576,7 @@
       "name": "Daemon Shield",
       "type": "armor",
       "system": {
-        "gearRules": [{"kind":"damageDiceTaken","value":1},{"kind":"altDamageType","damageType":"dark"}],
+        "gearRules": [{"kind":"damageDiceTaken","value":1},{"kind":"altDamageType","damageType":"dark"},{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["light"]},{"kind":"blockReflect","fraction":0.5}],
         "description": "<p>Forged using the heart of a daemon, this shield is a vessel of corruption. You may reroll block attempts against attacks and spells that deal holy damage, keeping the higher result. Successful blocks against melee attacks cause the attacker to suffer an amount of unaspected damage equal to half the damage they would have dealt to you. When using the Shield Bash technick, this shield’s damage is treated as dark against enemies immune, resistant, or weak to dark damage. Cursed Item: You suffer +1 die of damage from all sources.</p><p>Block Bonus: +4</p>",
         "quantity": 1,
         "bulk": 1,
@@ -12606,6 +12627,7 @@
       "name": "Svalinn",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["ice","lightning","fire"]}],
         "description": "<p>This legendary shield, forged by a great battle between the Primals, protected the ancient races from destruction. You may reroll block attempts against attacks and spells that deal cold, electric, or fire damage, keeping the higher result. Additionally, Svalinn may be used to block attacks and spells that target any defence.</p><p>Block Bonus: +5</p>",
         "quantity": 1,
         "bulk": 1,
@@ -12656,7 +12678,7 @@
       "name": "Pridwen",
       "type": "armor",
       "system": {
-        "gearRules": [{"kind":"altDamageType","damageType":"light"}],
+        "gearRules": [{"kind":"altDamageType","damageType":"light"},{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["dark"]},{"kind":"startTempHp","value":10}],
         "description": "<p>This blessed kite shield is one of the 9 divine artefacts. You may reroll block attempts against attacks and spells that deal dark damage, keeping the higher result. Additionally, at the start of your turn, you gain 10 temporary HP. Damage is subtracted from this HP first, and remains until the start of your next turn. When using the Shield Bash technick, Pridwen’s damage is treated as holy against enemies immune, resistant, or weak to holy damage. Evil creatures may not utilize Pridwen’s special qualities.</p><p>Block Bonus: +5</p>",
         "quantity": 1,
         "bulk": 2,
@@ -13988,6 +14010,7 @@
       "name": "Mirror Mail",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellEvasion","chance":20}],
         "description": "<p>The reflective surface of this odd-looking armour can repel magick. You gain a 20% chance (20 or less on d%) to not be affected by a spell, including spells cast by allies. This percentage stacks with that provided from mirror shield.</p>",
         "quantity": 1,
         "bulk": 1,

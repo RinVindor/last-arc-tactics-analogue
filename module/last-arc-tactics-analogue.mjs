@@ -54,6 +54,7 @@ import { createStatBlockActors, postStatBlockReport } from "./helpers/statblocks
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
 import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets } from "./helpers/sheet-theme.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
+import { startOfTurnGear } from "./helpers/gear-rules.mjs";
 import { triggerRecurringEffect } from "./dice.mjs";
 import { registerItemPilesIntegration } from "./helpers/item-piles-integration.mjs";
 import { registerLethalBlowHooks } from "./helpers/injuries.mjs";
@@ -698,6 +699,9 @@ Hooks.on("updateCombat", async (combat, changed) => {
   if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
 
   await actor.resetActions();
+  // Start-of-turn gear (Pridwen, Bone Shield) — after the reset, since a
+  // cursed turn loss spends the actions it just restored.
+  await startOfTurnGear(actor);
 });
 
 /**

@@ -67,6 +67,20 @@ export const PHYSICAL_TYPES = ["slashing", "piercing", "bludgeoning"];
  *  performHeal       {value}                                        HP healed per creature a performance affects
  *  persistentBreakOnNatural1 {method}                               a natural 1 on that Perform method's check: a persistent Break Gauge step
  *  performSilenced   {method}                                       that Perform method can be used while silenced
+ *  blockReroll       {when, damageTypes?, keep}                     reroll a failed Block: when "fightingDefensively", "oncePerEncounter"
+ *                                                                   or "damageType" (the attack's type is in damageTypes); keep "second" or "higher"
+ *  blockBreakChance  {chance}                                       a successful Block has chance% to move the attacker -1 Break Gauge step
+ *  blockNoPenaltyOnNatural {min}                                    a Block on a natural `min`+ adds no cumulative penalty
+ *  cursedTurnLoss    {chance}                                       chance% at the start of each turn to be flat-footed and lose the turn
+ *  startTempHp       {value}                                        temporary HP at the start of each turn, until the next
+ *  spellEvasion      {chance}                                       chance% to be unaffected by a spell (stacks)
+ *  slayer            {category?, fly?}                              targets of that creature category (or with a fly speed) are weak to this weapon
+ *  weakWhenAiming    {}                                             an aimed target is weak to this weapon (Sarnga)
+ *  twinShot          {}                                             roll twice: either hit hits, both hit +1 die; uses 2 ammunition
+ *  stealthSnipe      {value}                                        the Stealth penalty to stay hidden after a ranged attack (Snipe) becomes value
+ *  spellBreakRecovery {school, value}                               a spell of that school moving its target up the Break Gauge moves it `value` more
+ *  blockReflect      {fraction}                                     a successful Block against a melee attack deals that fraction of its damage back, unaspected
+ *  altDamageType also takes {status}: the type also applies against a target with that status (drenched, oiled).
  */
 export const KINDS = [
   "critRange", "spellcraftSchool", "spellMpCost", "spellDamage", "spellTargetDefence", "defenceVsSpell",
@@ -75,8 +89,43 @@ export const KINDS = [
   "stackingCrit", "rerollNatural1", "mountedRangedStep", "fightDefensively", "reachAdjacentStep", "chargeDice",
   "chargeDieSize", "breakPerExplosion", "altDamageType", "noChargeBlockPenalty", "defenceVsUnseat", "unseatAnyAttack",
   "volleyStep", "ammoSaver", "parryBonus", "parryBreak", "shieldBashDice", "shieldBashType", "noShieldBashMounted",
-  "damageDiceTaken", "explosionDiceTaken", "performHeal", "persistentBreakOnNatural1", "performSilenced"
+  "damageDiceTaken", "explosionDiceTaken", "performHeal", "persistentBreakOnNatural1", "performSilenced",
+  "blockReroll", "blockBreakChance", "blockNoPenaltyOnNatural", "cursedTurnLoss", "startTempHp", "spellEvasion",
+  "slayer", "weakWhenAiming", "twinShot", "stealthSnipe", "spellBreakRecovery", "blockReflect"
 ];
+
+/**
+ * Start-of-turn gear (called after the turn's action reset): Pridwen's
+ * temporary HP, and a cursed Bone Shield's 15% chance to leave the
+ * wearer flat-footed and unable to act until the start of their next
+ * turn (lifted again at that next turn's start).
+ */
+export async function startOfTurnGear(actor) {
+  const flag = game.system.id;
+  if (actor.getFlag(flag, "gearTurnLoss")) {
+    await actor.toggleStatusEffect("flatFooted", { active: false });
+    await actor.unsetFlag(flag, "gearTurnLoss");
+  }
+  const temp = sum(wornRules(actor, "startTempHp"));
+  if (temp > 0 && (actor.system.resources?.hp?.temp ?? 0) < temp) {
+    await actor.update({ "system.resources.hp.temp": temp });
+  }
+  for (const rule of wornRules(actor, "cursedTurnLoss")) {
+    const roll = await new Roll("1d100").evaluate();
+    const lost = roll.total <= (Number(rule.chance) || 0);
+    await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `<div class="last-arc-attack"><div class="attack-note">${
+      game.i18n.format(lost ? "LASTARC.GearTurnLost" : "LASTARC.GearTurnKept", { item: rule.source, name: actor.name, chance: rule.chance })}</div></div>` });
+    if (!lost) continue;
+    await actor.toggleStatusEffect("flatFooted", { active: true });
+    await actor.setFlag(flag, "gearTurnLoss", true);
+    await actor.update({
+      "system.actionEconomy.primaryUsed": true,
+      "system.actionEconomy.secondaryUsed": true,
+      "system.actionEconomy.minorUsed": true
+    });
+    break;
+  }
+}
 
 /** Penalty steps the book uses when an item "reduces the penalty by one step". */
 const PENALTY_STEPS = [-10, -5, -2, 0];
@@ -176,8 +225,27 @@ export function effectiveDamageType(item, damageType, targetActor) {
   for (const r of itemRules(item, "altDamageType")) {
     const affinity = targetActor.system?.damageAffinities?.[r.damageType] ?? "normal";
     if (affinity !== "normal") return r.damageType;
+    // "...or targets that are drenched" (cold/electric) / "oiled" (fire).
+    if (r.status && targetActor.statuses?.has(r.status)) return r.damageType;
   }
   return damageType;
+}
+
+/**
+ * Whether a weapon treats this target as weak to its damage: slayer
+ * weapons against a creature category ("Dragons are treated as weak
+ * against damage from this weapon") or anything with a natural fly
+ * speed, and Sarnga against an aimed target.
+ * @returns {string|null} The weapon's name if it applies.
+ */
+export function slayerApplies(item, targetActor, { aiming = false } = {}) {
+  if (!item || !targetActor) return null;
+  const category = targetActor.items?.find(i => i.type === "creatureCategory")?.system?.category ?? null;
+  // "...even if said creature loses their fly speed due to another effect": the base speed.
+  const flies = (targetActor._source?.system?.speed?.fly ?? 0) > 0;
+  const hit = itemRules(item, "slayer").some(r => (r.category && r.category === category) || (r.fly && flies));
+  if (hit || (aiming && itemRules(item, "weakWhenAiming").length)) return item.name;
+  return null;
 }
 
 /**
@@ -316,11 +384,13 @@ export async function breakOnNatural1(item) {
  * when the actor has none.
  * @returns {Promise<null|{value: number, note: string}>} null if cancelled.
  */
-export async function askSituationalBonus(actor, skill, label) {
-  const rules = situationalSkillRules(actor, skill);
+export async function askSituationalBonus(actor, skill, label, extraRules = []) {
+  // extraRules: situational modifiers that aren't gear (Snipe's Stealth
+  // penalty), shaped like a rule; `checked` pre-ticks the box.
+  const rules = [...extraRules, ...situationalSkillRules(actor, skill)];
   if (!rules.length) return { value: 0, note: "" };
   const escape = (s) => foundry.utils.escapeHTML(String(s ?? ""));
-  const boxes = rules.map((r, i) => `<label class="checkbox"><input type="checkbox" name="r${i}"> ${escape(r.source)}: ${Number(r.value) >= 0 ? "+" : ""}${Number(r.value)} ${escape(r.label)}</label>`).join("<br>");
+  const boxes = rules.map((r, i) => `<label class="checkbox"><input type="checkbox" name="r${i}" ${r.checked ? "checked" : ""}> ${escape(r.source)}: ${Number(r.value) >= 0 ? "+" : ""}${Number(r.value)} ${escape(r.label)}</label>`).join("<br>");
   let picked;
   try {
     picked = await foundry.applications.api.DialogV2.prompt({
@@ -364,6 +434,31 @@ export function performHealRules(actor, method) {
 /** Whether equipped gear lets the actor perform this method while silenced (Bloodstring Lyre). */
 export function performWhileSilenced(actor, method) {
   return wornRules(actor, "performSilenced").some(r => !r.method || r.method === method);
+}
+
+/**
+ * Snipe (Chapter 5): staying hidden right after a ranged attack is a
+ * Stealth check at -10; a Scout's Bow makes it -5.
+ */
+export function snipePenalty(actor) {
+  const rules = wornRules(actor, "stealthSnipe");
+  return rules.length ? Math.max(...rules.map(r => Number(r.value) || 0)) : -10;
+}
+
+/**
+ * The equipped shield's Block rerolls that apply to this incoming
+ * attack: Aspis (fighting defensively), Heater Shield (once per
+ * encounter), and the elemental shields against their damage types.
+ */
+export function blockRerollRules(actor, shield, incoming) {
+  const defensive = !!actor.getFlag(game.system.id, "fightingDefensively");
+  const combatId = game.combat?.id ?? "none";
+  return itemRules(shield, "blockReroll").filter(r => {
+    if (r.when === "fightingDefensively") return defensive;
+    if (r.when === "oncePerEncounter") return shield.getFlag(game.system.id, "blockRerollUsed") !== combatId;
+    if (r.when === "damageType") return !!incoming?.damageType && (r.damageTypes ?? []).includes(incoming.damageType);
+    return false;
+  });
 }
 
 /** Ask whether a situational gear rule applies right now (e.g. "while outdoors"). */

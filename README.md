@@ -494,19 +494,37 @@ as the foundation for everything else:
   weapons that hamper Block, breaking on a natural 1, poison strength,
   defensive Perform penalties and the hook prosthetic. Situational ones
   (outdoors, against beasts, feinting, gathering) are offered as
-  checkboxes on the roll. 96 items carry rules; see
+  checkboxes on the roll. 119 items carry rules; see
   `module/helpers/gear-rules.mjs`. Rules tied to an action are applied
   by that action: mounted charges (Ascalon, Knight's Lance, Longinus),
   Cleave (Ragnarok), Volley and Rapid Shot (Dwarven Crossbow, Pinaka),
   fighting defensively (War-Door), reach weapons against adjacent
   targets (Brandestoc), Unseat (Halberd, Ecranche), Parry (Main-Gauche,
   Sword Breaker), Shield Bash (Ogre Shield, Orcish Madu, Spiked Pavis,
-  Daemon Shield), Block (Ogre Shield, Ecranche), Appleshot's stacking
-  crit range, Failnaught with Light Arrows, Shielded Armour and the
-  Daemon Shield's curse on incoming damage, the Bloodstring Lyre, and
-  every weapon "treated as holy/dark/fire... against targets immune,
-  resistant, or weak" to that type. Twin-Shot, Poisoned Arrows, Scout's
-  Bow and the Empyrean Sceptre stay in the item's description.
+  Daemon Shield), Appleshot's stacking crit range, Failnaught with
+  Light Arrows, Twin-Shot's two rolls, Sarnga while aiming, Poisoned
+  Arrows' poison bonus, Scout's Bow on a Snipe Stealth check, Shielded
+  Armour and the Daemon Shield's curse on incoming damage, the
+  Bloodstring Lyre, Mirror Shield and Mirror Mail against spells, the
+  Empyrean Sceptre on healing white magick, and every weapon "treated
+  as holy/dark/fire... against targets immune, resistant, or weak" to
+  that type (or drenched/oiled). Slayer weapons treat their creature
+  category (dragons, undead, beasts... from the creature's category
+  item) or anything with a fly speed as weak to their damage.
+
+- **Block, Parry and shields.** A successful Block or Parry undoes the
+  damage the blocked attack dealt (it's rolled when the attack hits).
+  Shields add their own effects: rerolls on a failed block (Aspis while
+  fighting defensively, Heater Shield once per encounter, the elemental
+  shields and Svalinn, Pridwen and the Daemon Shield against their
+  damage types, and the Ogre Shield on natural 1s), no added penalty (
+  Duelling Buckler on 19-20, Ecranche on a mounted charge), and effects
+  on the attacker (Bone Shield's 60% Break Gauge step, the Daemon
+  Shield's half damage back). At the start of each turn Pridwen grants
+  10 temporary HP and the Bone Shield's curse may cost the turn. Using
+  the Fight Defensively action gives +5 Ref (+10 trained in Acrobatics)
+  until your next turn. Healing spells whose result moves the target up
+  the Break Gauge now move it.
 
 - **Attack options** (Chapters 6 and 10). The weapon attack's Roll
   Options dialog offers the choices the actor can make: Charging (+2,
