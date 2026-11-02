@@ -125,7 +125,11 @@ export default class LastArcActor extends Actor {
           featureHpBonus: unlocked.reduce((sum, f) => sum + (f.system.hpBonus ?? 0), 0),
           featureMpBonus: unlocked.reduce((sum, f) => sum + (f.system.mpBonus ?? 0), 0),
           featureTrainedSkillsBonus: unlocked.reduce((sum, f) => sum + (f.system.trainedSkillsBonus ?? 0), 0),
-          featureTalentPicksBonus: unlocked.reduce((sum, f) => sum + (f.system.talentPicksBonus ?? 0), 0),
+          // A "Talent" row of a class table ("Initiate: Talent (Level 3)",
+          // "Archmage: Talent (3)") is one pick even where an older build
+          // of the feature left talentPicksBonus at 0.
+          featureTalentPicksBonus: unlocked.reduce((sum, f) => sum + (f.system.talentPicksBonus
+            || (/^[^:]+: Talent \(/.test(f.name) ? 1 : 0)), 0),
           featureDefenceBonus
         };
       })
