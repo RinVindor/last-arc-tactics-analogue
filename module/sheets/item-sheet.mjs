@@ -36,7 +36,7 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   /** @override */
   static DEFAULT_OPTIONS = {
     classes: ["last-arc", "sheet", "item"],
-    position: { width: 480, height: 520 },
+    position: { width: 580, height: 600 },
     window: { resizable: true },
     form: {
       submitOnChange: true,
@@ -118,6 +118,7 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   _onRender(context, options) {
     super._onRender(context, options);
     applySheetTheme(this.element);
+    LastArcItemSheet.#groupFields(this.element);
 
     // Gear rules (helpers/gear-rules.mjs) are edited as a JSON list and
     // saved on their own, so a typo is reported instead of wiping them.
@@ -145,6 +146,30 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
           else el.readOnly = true;
         }
       }
+    }
+  }
+
+  /**
+   * Wrap each bare <label> and the control right after it in a .la-field
+   * so a .field-row can lay its fields out as a grid (label above input)
+   * instead of every label and input wrapping onto its own line. Labels
+   * that hold their own input (checkbox toggles) are left alone.
+   */
+  static #groupFields(root) {
+    const CONTROL = "INPUT, SELECT, TEXTAREA, PROSE-MIRROR";
+    for (const row of root.querySelectorAll(".sheet-body .field-row")) {
+      if (row.classList.contains("description")) continue;
+      for (const label of [...row.children]) {
+        if (label.tagName !== "LABEL" || label.querySelector("input")) continue;
+        const control = label.nextElementSibling;
+        if (!control?.matches(CONTROL)) continue;
+        const field = document.createElement("div");
+        field.className = "la-field";
+        if (control.matches("input[type='checkbox']")) field.classList.add("la-field-check");
+        label.before(field);
+        field.append(label, control);
+      }
+      if (row.querySelector(":scope > .la-field")) row.classList.add("la-grid");
     }
   }
 
@@ -387,6 +412,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.item = this.item;
     context.system = this.item.system;
     context.itemTab = this.itemTab;
+    context.enrichedDescription = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+      this.item.system.description ?? "", { relativeTo: this.item, secrets: this.item.isOwner }
+    );
     // Advanced Class entry-requirement eligibility (see item.mjs's
     // prepareDerivedData) — null for a world/compendium item with no
     // actor to check against, an object of met/unmet flags once this
@@ -481,7 +509,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       key, label: game.i18n.localize(l)
     }));
     if (this.item.type === "artillery") {
-      context.artilleryRangeHint = LAST_ARC.artilleryTypes[this.item.system.artilleryType]?.range ?? null;
+      // "0-2 / 3-4 / 5-10 / 11-20" -> one cell per band, shown as a table.
+      const range = LAST_ARC.artilleryTypes[this.item.system.artilleryType]?.range;
+      context.artilleryRangeBands = range ? range.split("/").map(r => r.trim()) : null;
     }
 
     // JB2A animation (see data/shared-fields.mjs's animationSchema) —

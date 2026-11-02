@@ -150,7 +150,7 @@
 
     <section class="vehicle-section">
       <h3>{{localize "LASTARC.Biography"}}</h3>
-      <textarea name="system.details.biography" class="biography">{{system.details.biography}}</textarea>
+      <prose-mirror name="system.details.biography" class="biography" value="{{system.details.biography}}" toggled>{{{enrichedBiography}}}</prose-mirror>
     </section>
     {{/if}}
 
