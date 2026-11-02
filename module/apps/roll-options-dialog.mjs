@@ -52,11 +52,14 @@ function threatsForCount(detected, count) {
  * @param {boolean} [options.isRanged]    Attack only: offer the shooting-into-melee option.
  * @param {string} [options.method]       Perform only: instrument/dance/oratory.
  * @param {boolean} [options.skipDialog]  Roll with the defaults, no dialog.
+ * @param {Array<{key: string, label: string, hint?: string, checked?: boolean}>} [options.extraOptions]
+ *   Extra checkboxes the caller resolves itself (charging, Cleave, Rapid
+ *   Shot...); their state comes back in `extra`.
  * @returns {Promise<null|{modifier: number, situational: number, defensively: boolean,
  *   defensivePenalty: number, threatCount: number, intoMelee: boolean, intoMeleePenalty: number,
- *   provokes: boolean, notes: string[]}>}  null if the player cancelled.
+ *   provokes: boolean, extra: Object<string, boolean>, notes: string[]}>}  null if the player cancelled.
  */
-export async function getRollOptions({ actor, kind, title = "", isRanged = false, method = "instrument", skipDialog = false } = {}) {
+export async function getRollOptions({ actor, kind, title = "", isRanged = false, method = "instrument", skipDialog = false, extraOptions = [] } = {}) {
   const token = getActorToken(actor);
   const casting = kind === "spell" || kind === "perform";
 
@@ -79,7 +82,8 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
     situational: 0,
     defensively: defaultDefensively,
     threatCount: defaultCount,
-    intoMelee: defaultIntoMelee
+    intoMelee: defaultIntoMelee,
+    extra: Object.fromEntries(extraOptions.map(o => [o.key, !!o.checked]))
   };
 
   const showDialog = !skipDialog && game.settings.get(game.system.id, ROLL_OPTIONS_SETTING_KEY);
@@ -124,6 +128,14 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
         </div>`);
     }
 
+    for (const o of extraOptions) {
+      rows.push(`
+        <div class="form-group">
+          <label><input type="checkbox" name="extra-${escape(o.key)}" ${o.checked ? "checked" : ""}> ${escape(o.label)}</label>
+          ${o.hint ? `<p class="hint">${escape(o.hint)}</p>` : ""}
+        </div>`);
+    }
+
     const result = await foundry.applications.api.DialogV2.wait({
       window: { title: i18n("LASTARC.RollOptionsTitle", { name: title }) },
       classes: ["last-arc-roll-options"],
@@ -141,7 +153,8 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
               situational: parseInt(els.situational?.value, 10) || 0,
               defensively: !!els.defensively?.checked && !grabbed,
               threatCount: Math.max(0, parseInt(els.threatCount?.value, 10) || 0),
-              intoMelee: !!els.intoMelee?.checked
+              intoMelee: !!els.intoMelee?.checked,
+              extra: Object.fromEntries(extraOptions.map(o => [o.key, !!els[`extra-${o.key}`]?.checked]))
             };
           }
         },
@@ -229,6 +242,7 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
     intoMelee: appliedIntoMelee !== 0 || (kind === "attack" && isRanged && choice.intoMelee),
     intoMeleePenalty: appliedIntoMelee,
     provokes,
+    extra: choice.extra ?? {},
     notes
   };
 }

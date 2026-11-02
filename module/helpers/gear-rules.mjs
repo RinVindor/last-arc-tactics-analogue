@@ -39,12 +39,60 @@ export const PHYSICAL_TYPES = ["slashing", "piercing", "bludgeoning"];
  *  severedArm        {value}                                        a severed arm's penalty becomes value
  *  skillField        {skill, field, value}                          a Lore/Perform field's total
  *  situationalSkill  {skill, value, label}                          offered on that skill's roll
+ *
+ * Rules tied to an action (the attack's Roll Options, Block, Parry,
+ * Shield Bash, performances):
+ *  critRange (ammo)  {attack, value, ammo}                          only when firing ammunition whose name starts with `ammo`
+ *  stackingCrit      {value}                                        hits on one target widen this weapon's crit range against it (Appleshot)
+ *  rerollNatural1    {}                                             this weapon's attacks / this shield's blocks reroll natural 1s
+ *  mountedRangedStep {value}                                        this weapon's mounted ranged penalty is `value` steps better
+ *  fightDefensively  {value}                                        the wearer's fighting-defensively attack penalty becomes value
+ *  reachAdjacentStep {value}                                        this reach weapon's penalty against adjacent targets is `value` steps better
+ *  chargeDice        {value, mounted?}                              extra damage dice when charging (mounted only if set)
+ *  chargeDieSize     {faces, mounted?}                              damage dice become d`faces` when charging
+ *  breakPerExplosion {when: "charge"|"cleave"}                      each exploding die moves the target -1 Break Gauge step
+ *  altDamageType     {damageType}                                   damage counts as that type against targets immune, resistant or weak to it
+ *  noChargeBlockPenalty {}                                         the wearer's Blocks build no penalty during a mounted charge
+ *  defenceVsUnseat   {value}                                        the wearer's Fort against Unseat
+ *  unseatAnyAttack   {}                                             Unseat applies to this weapon's attacks, not just counterattacks
+ *  volleyStep        {value}                                        this weapon's Volley penalty is `value` steps better
+ *  ammoSaver         {rapidShotMp, volleyMp}                        spend MP to fire Rapid Shot / Volley with 1 ammunition
+ *  parryBonus        {value}                                        this weapon's parry rolls
+ *  parryBreak        {margin}                                       a parry with this weapon that beats a weapon attack by margin breaks it a step
+ *  shieldBashDice    {value}                                        this shield's Shield Bash damage dice
+ *  shieldBashType    {damageType}                                   this shield's Shield Bash damage type
+ *  noShieldBashMounted {}                                          this shield can't Shield Bash while mounted
+ *  damageDiceTaken   {value}                                        the wearer takes this many extra dice from every damage roll
+ *  explosionDiceTaken {damageClass, value}                          each exploding die against the wearer adds `value` dice (normally +1)
+ *  performHeal       {value}                                        HP healed per creature a performance affects
+ *  persistentBreakOnNatural1 {method}                               a natural 1 on that Perform method's check: a persistent Break Gauge step
+ *  performSilenced   {method}                                       that Perform method can be used while silenced
  */
 export const KINDS = [
   "critRange", "spellcraftSchool", "spellMpCost", "spellDamage", "spellTargetDefence", "defenceVsSpell",
   "defenceVsPoison", "damageDiceAtHp", "drAtHp", "drVsRanged", "weaponDamageDice", "beatRefFortDice",
-  "breakOnNatural1", "blockPenalty", "poisonAttack", "performDefensive", "severedArm", "skillField", "situationalSkill"
+  "breakOnNatural1", "blockPenalty", "poisonAttack", "performDefensive", "severedArm", "skillField", "situationalSkill",
+  "stackingCrit", "rerollNatural1", "mountedRangedStep", "fightDefensively", "reachAdjacentStep", "chargeDice",
+  "chargeDieSize", "breakPerExplosion", "altDamageType", "noChargeBlockPenalty", "defenceVsUnseat", "unseatAnyAttack",
+  "volleyStep", "ammoSaver", "parryBonus", "parryBreak", "shieldBashDice", "shieldBashType", "noShieldBashMounted",
+  "damageDiceTaken", "explosionDiceTaken", "performHeal", "persistentBreakOnNatural1", "performSilenced"
 ];
+
+/** Penalty steps the book uses when an item "reduces the penalty by one step". */
+const PENALTY_STEPS = [-10, -5, -2, 0];
+
+/** Move a penalty `steps` places up the -10 / -5 / -2 / 0 ladder. */
+export function stepPenalty(penalty, steps = 1) {
+  if (!steps || penalty >= 0) return penalty;
+  let i = PENALTY_STEPS.findIndex(p => penalty <= p);
+  if (i < 0) i = PENALTY_STEPS.length - 1;
+  return PENALTY_STEPS[Math.min(PENALTY_STEPS.length - 1, i + steps)];
+}
+
+/** Whether the actor has a technick, talent or class feature by this name. */
+export function hasFeature(actor, name) {
+  return !!actor?.items?.some(i => ["technick", "talent", "classFeature"].includes(i.type) && i.name === name);
+}
 
 const WORN_TYPES = ["weapon", "armor", "accessory", "instrument", "prosthetic"];
 
@@ -73,9 +121,72 @@ export function hpState(actor) {
 /** Critical/combo threshold for an attack: 20 minus every applicable critRange rule. */
 export function critThreshold(actor, { ranged = false, weapon = null, ammo = null } = {}) {
   const attack = ranged ? "ranged" : "melee";
+  const ammoName = String(ammo?.name ?? "").toLowerCase();
   const rules = [...wornRules(actor, "critRange"), ...itemRules(weapon, "critRange"), ...itemRules(ammo, "critRange")]
-    .filter(r => !r.attack || r.attack === "any" || r.attack === attack);
+    .filter(r => !r.attack || r.attack === "any" || r.attack === attack)
+    .filter(r => !r.ammo || ammoName.startsWith(String(r.ammo).toLowerCase()));
   return Math.max(2, 20 - sum(rules));
+}
+
+/** Sum of a numeric field over one item's rules of `kind`. */
+export function itemRuleSum(item, kind, field = "value") {
+  return sum(itemRules(item, kind), field);
+}
+
+/** Sum of a numeric field over the actor's equipped gear's rules of `kind`. */
+export function wornRuleSum(actor, kind, field = "value") {
+  return sum(wornRules(actor, kind), field);
+}
+
+/**
+ * Count the dice that exploded in a damage roll (NOTE 7) — the "for each
+ * explosive die" of Longinus, Ragnarok and Shielded Armour.
+ */
+export function explodedDiceCount(roll) {
+  return (roll?.dice ?? []).reduce((a, d) => a + d.results.filter(r => r.exploded).length, 0);
+}
+
+/**
+ * Damage a target takes from gear it wears, before the roll: the cursed
+ * Daemon Shield's +1 die from every source, and Shielded Armour's
+ * "explosive dice generate -1 damage die" against physical damage.
+ * explodeShift is added to the dice each explosion generates (normally
+ * 1), so Shielded Armour's -1 stops the attacker's dice exploding.
+ * @returns {{dice: number, explodeShift: number, sources: string[]}}
+ */
+export function damageTakenRules(targetActor, damageType) {
+  if (!targetActor) return { dice: 0, explodeShift: 0, sources: [] };
+  const taken = wornRules(targetActor, "damageDiceTaken");
+  const cls = PHYSICAL_TYPES.includes(damageType) ? "physical" : (ELEMENTAL_TYPES.includes(damageType) ? "elemental" : null);
+  const explode = wornRules(targetActor, "explosionDiceTaken").filter(r => !r.damageClass || r.damageClass === cls);
+  return {
+    dice: sum(taken),
+    explodeShift: sum(explode),
+    sources: [...taken, ...explode].map(r => r.source)
+  };
+}
+
+/**
+ * The damage type to apply: an item that "is treated as holy against
+ * targets immune, resistant, or weak to holy damage" switches to that
+ * type when the target has any affinity for it.
+ */
+export function effectiveDamageType(item, damageType, targetActor) {
+  if (!targetActor) return damageType;
+  for (const r of itemRules(item, "altDamageType")) {
+    const affinity = targetActor.system?.damageAffinities?.[r.damageType] ?? "normal";
+    if (affinity !== "normal") return r.damageType;
+  }
+  return damageType;
+}
+
+/**
+ * Change every die in a formula to d`faces` (Knight's Lance: "this
+ * weapon's damage dice become d10's").
+ */
+export function setDieSize(formula, faces) {
+  if (!faces) return formula;
+  return String(formula).replace(/(\d*)d(\d+)/g, (m, n) => `${n || 1}d${faces}`);
 }
 
 /** Extra damage dice from "while at maximum HP" / "at or below 1/4 HP" gear, for a damage type. */
@@ -224,6 +335,35 @@ export async function askSituationalBonus(actor, skill, label) {
   const value = picked.reduce((a, r) => a + (Number(r.value) || 0), 0);
   const note = picked.length ? ` (${picked.map(r => `${r.source} ${Number(r.value) >= 0 ? "+" : ""}${Number(r.value)}`).join(", ")})` : "";
   return { value, note };
+}
+
+/**
+ * A natural 1 on a Perform check with a cursed instrument (Bloodstring
+ * Lyre) moves the performer a persistent step down the Break Gauge for
+ * the rest of the encounter. The step is kept in a flag that raises the
+ * actor's persistent floor (LastArcActor#prepareDerivedData) and is
+ * cleared when the encounter ends.
+ * @returns {Promise<string|null>} The item's name if it triggered.
+ */
+export async function persistentBreakOnNatural1(actor, method, natural) {
+  if (natural !== 1) return null;
+  const rule = wornRules(actor, "persistentBreakOnNatural1").find(r => !r.method || r.method === method);
+  if (!rule) return null;
+  const flag = game.system.id;
+  await actor.setFlag(flag, "gearPersistentSteps", (actor.getFlag(flag, "gearPersistentSteps") ?? 0) + 1);
+  await actor.update({ "system.breakGauge.value": Math.min(5, (actor.system.breakGauge?.value ?? 0) + 1) });
+  return rule.source;
+}
+
+/** HP healed per creature a performance affects (Bloodstring Lyre), for an instrument method. */
+export function performHealRules(actor, method) {
+  const rules = wornRules(actor, "performHeal").filter(r => !r.method || r.method === method);
+  return { value: sum(rules), sources: rules.map(r => r.source) };
+}
+
+/** Whether equipped gear lets the actor perform this method while silenced (Bloodstring Lyre). */
+export function performWhileSilenced(actor, method) {
+  return wornRules(actor, "performSilenced").some(r => !r.method || r.method === method);
 }
 
 /** Ask whether a situational gear rule applies right now (e.g. "while outdoors"). */

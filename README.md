@@ -494,10 +494,33 @@ as the foundation for everything else:
   weapons that hamper Block, breaking on a natural 1, poison strength,
   defensive Perform penalties and the hook prosthetic. Situational ones
   (outdoors, against beasts, feinting, gathering) are offered as
-  checkboxes on the roll. 57 items carry rules; see
-  `module/helpers/gear-rules.mjs`. Effects that depend on actions the
-  system doesn't model (shield bash dice, Unseat, parry, mounted
-  charges, specific arrows) stay in the item's description.
+  checkboxes on the roll. 96 items carry rules; see
+  `module/helpers/gear-rules.mjs`. Rules tied to an action are applied
+  by that action: mounted charges (Ascalon, Knight's Lance, Longinus),
+  Cleave (Ragnarok), Volley and Rapid Shot (Dwarven Crossbow, Pinaka),
+  fighting defensively (War-Door), reach weapons against adjacent
+  targets (Brandestoc), Unseat (Halberd, Ecranche), Parry (Main-Gauche,
+  Sword Breaker), Shield Bash (Ogre Shield, Orcish Madu, Spiked Pavis,
+  Daemon Shield), Block (Ogre Shield, Ecranche), Appleshot's stacking
+  crit range, Failnaught with Light Arrows, Shielded Armour and the
+  Daemon Shield's curse on incoming damage, the Bloodstring Lyre, and
+  every weapon "treated as holy/dark/fire... against targets immune,
+  resistant, or weak" to that type. Twin-Shot, Poisoned Arrows, Scout's
+  Bow and the Empyrean Sceptre stay in the item's description.
+
+- **Attack options** (Chapters 6 and 10). The weapon attack's Roll
+  Options dialog offers the choices the actor can make: Charging (+2,
+  +4 with Powerful Charge; -2 Ref until your next turn; can't combo;
+  with the sheet's Mounted toggle, the Mounted Charge talent's +1 die
+  and mounted-charge weapons apply), Fighting defensively (-5 to hit,
+  +2 Ref, +5 if trained in Acrobatics), Cleave, Rapid Shot and Volley
+  when the actor has them, and Counterattack for Unseat with a
+  polearm. Cleave and Volley roll once against every selected target;
+  Rapid Shot and Volley use 2 and 5 ammunition. Swords and knives get
+  a Parry button for characters with the Parry class feature, and
+  shields a Shield Bash button for characters with the Shield Bash
+  technick; both react to the attack that last targeted the character,
+  the same way Block does.
 
 ### Not yet built (candidates for the next pass)
 
@@ -589,7 +612,7 @@ macros/create-aetheryte-shards.js  Paste into a Foundry Macro to bulk-create the
 macros/create-last-resorts.js  Paste into a Foundry Macro to bulk-create the 52 Chapter 17 Last Resorts and the 52 Relics that teach them, filed into a Last Resorts folder
 macros/create-zodiac.js  Paste into a Foundry Macro to bulk-create the 13 Chapter 17 Star Signs (the 1d12 chart plus Ophiuchus), filed into a Zodiac folder
 macros/create-afflictions.js  Paste into a Foundry Macro to bulk-create the 3 Chapter 15 Afflictions, their 12 talents, and the Dark Reliquary, filed into an Afflictions folder
-macros/update-equipment-bonuses.js  For worlds that already ran create-equipment.js: sets every weapon's Atk Bonus and every shield's block bonus from the Chapter 7 tables, and adds the flat equipment bonuses (Blessed Ankh, Black Garb, Mage's Habit, etc.) as Active Effects that apply while equipped
+macros/update-equipment-bonuses.js  For worlds that already ran create-equipment.js: sets every weapon's Atk Bonus and every shield's block bonus from the Chapter 7 tables, sets every item's gear rules, and adds the flat equipment bonuses (Blessed Ankh, Black Garb, Mage's Habit, etc.) as Active Effects that apply while equipped
 macros/build-compendiums.js  Maintainer tool: copies the content the other macros create in a world into this system's compendium packs, keeping folders and IDs
 macros/create-npc-codex.js  Paste into a Foundry Macro to create the 34 Chapter 15 NPC Codex characters as NPC actors, calibrated to their printed stat blocks, in an NPC Codex folder (run the other content macros first)
 macros/create-bestiary-v04.js  Paste into a Foundry Macro to create the 33 v.04 Bestiary creatures missing from create-bestiary-actors.js, calibrated to their printed stat blocks, in the Bestiary folders

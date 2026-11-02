@@ -822,6 +822,17 @@ Hooks.on("combatStart", async (combat) => {
 });
 
 /**
+ * Persistent Break Gauge steps from cursed gear (Bloodstring Lyre) last
+ * for the encounter: cleared when the combat ends.
+ */
+Hooks.on("deleteCombat", async (combat) => {
+  if (!game.user.isActiveGM) return;
+  for (const actor of combat.combatants.map(c => c.actor)) {
+    if (actor?.getFlag(game.system.id, "gearPersistentSteps")) await actor.unsetFlag(game.system.id, "gearPersistentSteps");
+  }
+});
+
+/**
  * Generic manual "Reroll" chat button (Chapter 5's "Rerolling Skills"
  * framework, generalized): "A number of racial traits, talents, and
  * class features allow a character to reroll skill checks, either

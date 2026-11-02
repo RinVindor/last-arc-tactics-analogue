@@ -9,7 +9,7 @@ import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
 import { starSignSkillBonus } from "../helpers/zodiac.mjs";
 import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
-import { skillFieldBonus, askSituationalBonus, extraDR } from "../helpers/gear-rules.mjs";
+import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1 } from "../helpers/gear-rules.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -408,6 +408,8 @@ export default class LastArcActor extends Actor {
     // injury ActiveEffects helpers/injuries.mjs creates. Read below by
     // skills, Bulk, and speed, and by rollAttribute/shiftBreakGauge. -----
     const injuries = getInjurySummary(this);
+    // Persistent steps from cursed gear (Bloodstring Lyre), for the encounter.
+    injuries.persistentSteps += this.getFlag(game.system.id, "gearPersistentSteps") ?? 0;
     system.injuries = injuries;
 
     // ----- Equipped armour: find the most-restrictive Max Agility Bonus
@@ -903,13 +905,20 @@ export default class LastArcActor extends Actor {
     const label = `${game.i18n.localize(LAST_ARC.skills[field.skill]?.label ?? field.skill)} (${field.label})`;
     const situational = await askSituationalBonus(this, field.skill, label);
     if (situational === null) return null;
-    return rollLastArcCheck({
+    const roll = await rollLastArcCheck({
       actor: this,
       parts: ["@total"],
       data: { total: field.total + situational.value },
       flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note,
       misfortuneApplies: true
     });
+    // Bloodstring Lyre: a natural 1 on a Perform (Instrument) check.
+    if (field.skill === "perform") {
+      const source = await persistentBreakOnNatural1(this, field.field, roll?.dice?.[0]?.total);
+      if (source) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content: `<div class="last-arc-attack"><div class="attack-note">${
+        game.i18n.format("LASTARC.GearPersistentBreak", { item: source, name: this.name })}</div></div>` });
+    }
+    return roll;
   }
 
   /**
@@ -1465,6 +1474,11 @@ export default class LastArcActor extends Actor {
    */
   async resetActions() {
     await this.unsetFlag(game.system.id, "blocksThisRound");
+    // Charging and fighting defensively last until the start of your next turn.
+    await this.unsetFlag(game.system.id, "charging");
+    await this.unsetFlag(game.system.id, "fightingDefensively");
+    const turnEffects = this.effects.filter(e => e.getFlag(game.system.id, "turnEffect")).map(e => e.id);
+    if (turnEffects.length) await this.deleteEmbeddedDocuments("ActiveEffect", turnEffects);
     return this.update({
       "system.actionEconomy.primaryUsed": false,
       "system.actionEconomy.secondaryUsed": false,

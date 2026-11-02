@@ -2,7 +2,8 @@ import { LAST_ARC } from "../helpers/config.mjs";
 import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "../documents/item.mjs";
 import { getCurrencyDefinitions, CURRENCY_PERSONAL_KEY } from "../helpers/currencies.mjs";
 import { RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
-import { tryRemoveRecurringEffect, triggerRecurringEffect } from "../dice.mjs";
+import { tryRemoveRecurringEffect, triggerRecurringEffect, rollParry, rollShieldBash } from "../dice.mjs";
+import { hasFeature } from "../helpers/gear-rules.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { getSummoningContext, summonAeon, summonElemental, commandSummon, unsummon, resetSummonDaily } from "../helpers/summoning.mjs";
 import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
@@ -41,6 +42,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemDelete: LastArcCharacterSheet.#onItemDelete,
       itemRollAttack: LastArcCharacterSheet.#onItemRollAttack,
       itemRollDamage: LastArcCharacterSheet.#onItemRollDamage,
+      itemParry: LastArcCharacterSheet.#onItemParry,
+      itemShieldBash: LastArcCharacterSheet.#onItemShieldBash,
       itemRollCast: LastArcCharacterSheet.#onItemRollCast,
       itemRollPerform: LastArcCharacterSheet.#onItemRollPerform,
       itemRollUse: LastArcCharacterSheet.#onItemRollUse,
@@ -611,6 +614,9 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     const bySort = (a, b) => (a.sort ?? 0) - (b.sort ?? 0);
     context.weapons = this.actor.items.filter(i => i.type === "weapon" && inPersonal(i)).sort(bySort);
     context.armors = this.actor.items.filter(i => i.type === "armor" && inPersonal(i)).sort(bySort);
+    // Parry (Sabreur) and Shield Bash buttons on the weapon and shield rows.
+    context.canParry = hasFeature(this.actor, "Parry");
+    context.canShieldBash = hasFeature(this.actor, "Shield Bash");
     context.gear = this.actor.items.filter(i => i.type === "gear" && inPersonal(i)).sort(bySort);
     context.instruments = this.actor.items.filter(i => i.type === "instrument" && inPersonal(i)).sort(bySort);
     context.accessories = this.actor.items.filter(i => i.type === "accessory" && inPersonal(i)).sort(bySort);
@@ -1175,6 +1181,16 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     const ammoUuid = li?.querySelector(".ammo-select")?.value || null;
     // Shift-click skips the Roll Options dialog.
     this.actor.items.get(itemId)?.rollAttack(ammoUuid, { skipDialog: event.shiftKey });
+  }
+
+  static #onItemParry(event, target) {
+    const item = this.actor.items.get(target.closest("[data-item-id]")?.dataset.itemId);
+    if (item) rollParry(item);
+  }
+
+  static #onItemShieldBash(event, target) {
+    const item = this.actor.items.get(target.closest("[data-item-id]")?.dataset.itemId);
+    if (item) rollShieldBash(item);
   }
 
   static #onItemRollDamage(event, target) {

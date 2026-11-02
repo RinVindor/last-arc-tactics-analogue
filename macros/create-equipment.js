@@ -1250,7 +1250,7 @@
       "name": "Golden Axe",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"beatRefFortDice","dice":2}],
+        "gearRules": [{"kind":"beatRefFortDice","dice":2},{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary axe is one of the 9 divine artefacts, passed down from the gods themselves. Golden Axe’s damage is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, should your attack roll beat the target’s Ref and Fort Defence, it deals +2 damage dice. Evil creatures may not utilize Golden Axe’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -1321,6 +1321,7 @@
       "name": "Ragnarok",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakPerExplosion","when":"cleave"},{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>This legendary greataxe, forged from the fires of war and turmoil, spreads destruction on a massive scale. Ragnarok’s damage is treated as dark against targets either immune, resistant, or weak to dark damage. Additionally, when you use the Cleave technick, the target(s) is moved -1 step on the Break Gauge for each explosive die. Targets cannot be moved to the bottom of the Break Gauge by this effect, unless the damage beat their Threshold. This is a death effect. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -2023,6 +2024,7 @@
       "name": "Coldsteel Cudgel",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"ice"}],
         "description": "<p>This icy mace emits a piercing cold energy. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -2163,6 +2165,7 @@
       "name": "Ore Hammer",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"fire"}],
         "description": "<p>A large, dwarven hammer bearing searing red runes. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -2515,6 +2518,7 @@
       "name": "Mjolnir",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning"}],
         "description": "<p>This legendary hammer is said to have been created by Altair, the Wreckager. Mjolnir’s damage is treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched. Additionally, Mjolnir may be treated as a thrown weapon, regardless of your size, and returns to your hand at the end of your turn. Lastly, when thrown, each explosive damage die generates 2 additional dice, rather than 1.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -2585,6 +2589,7 @@
       "name": "Sharur",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary great mace is one of the 9 divine artefacts. Sharur’s is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, should your attack roll beat both a target’s Ref and Fort Defence, the target becomes flat-footed and may take no actions until the start of your next turn. This is a stun. Evil creatures may not utilize Sharur’s special qualities. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -3148,6 +3153,7 @@
       "name": "Main-Gauche",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"parryBonus","value":2}],
         "description": "<p>An ornate parrying dagger, favoured by duellists. You gain a +2 bonus on attack rolls made to parry.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -3359,6 +3365,7 @@
       "name": "Sword Breaker",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"parryBreak","margin":5}],
         "description": "<p>This intricate dagger is forged with a number of deep serrations, allowing the user to catch and break a foes weapon. Whenever you parry a melee attack made with a weapon and beat the opponent’s attack roll by 5 or more, the opponent’s weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -3709,6 +3716,7 @@
       "name": "Carnwenhan",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>A legendary dagger, said to be the counterpart to Caliburn, and one of the 9 divine artefacts. Carnwhenhan’s damage is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, should you spend a hero point to reroll or add to an attack roll, the hero point is refunded if the attack still misses. Evil creatures may not utilize Carnwhenhan’s special qualities.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -4060,6 +4068,7 @@
       "name": "Knight’s Lance",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"chargeDieSize","faces":10,"mounted":true}],
         "description": "<p>A proper lance befitting a mounted champion. When making a mounted charge, this weapon’s damage dice become d10’s. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4130,6 +4139,7 @@
       "name": "Brandestoc",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"reachAdjacentStep","value":1}],
         "description": "<p>A large polearm with as much blade as haft. When attacking adjacent targets, reduce the penalty to -2, or suffer no penalty if you have the Pole Fighter technick. This weapon requires 17 Str to be wielded 1-handed by medium creatures and may not be wielded by small creatures. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4270,6 +4280,7 @@
       "name": "Flame Partisan",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"fire"}],
         "description": "<p>This enchanted spear emits an aura of intense heat. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4340,6 +4351,7 @@
       "name": "Storm Spear",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning"}],
         "description": "<p>This enchanted spear sparks with electrical energy. This weapon’s damage is treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4410,6 +4422,7 @@
       "name": "Ice Lance",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"ice"}],
         "description": "<p>An enchanted lance emanating an aura of bitter cold. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4691,6 +4704,7 @@
       "name": "Halberd",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"unseatAnyAttack"}],
         "description": "<p>A versatile polearm, bearing both axe and spear at its head. Should your attack roll beat both a target’s Ref and Fort Defence, the Unseat technick may be applied to the attack, even though it is not a counterattack. This weapon grants you reach 2. This weapon requires 17 Str to be wielded 1-handed by medium creatures and may not be wielded by small creatures.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4831,6 +4845,7 @@
       "name": "Ascalon",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"chargeDice","value":2,"mounted":true}],
         "description": "<p>This legendary lance is known as the mighty slayer of dragons. Dragons are treated as weak against Ascalon’s damage. Additionally, mounted charges deal +2 dice of damage. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4901,6 +4916,7 @@
       "name": "Longinus",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakPerExplosion","when":"charge"},{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary bident is one of the 9 divine relics. Longinus’ damage is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, when charging, the target is moved -1 step on the Break Gauge for each explosive die. Targets cannot be moved to the bottom of the Break Gauge by this effect, unless the damage beat their Threshold. This is a stun. This weapon grants you reach 2. This weapon requires 17 Str to be wielded 1-handed by medium creatures and may not be wielded by small creatures. Evil creatures may not utilize Longinus’ special qualities.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4971,6 +4987,7 @@
       "name": "Gungnir",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>This dark, malevolent spear is said to be carried by the pale rider of death. Gungnir’s damage is treated as dark against targets either immune, resistant, or weak to dark damage. Additionally, should your attack roll beat both the target’s Ref and Will Defence, the target becomes cursed with withering. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -5743,6 +5760,7 @@
       "name": "Coral Sword",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning"}],
         "description": "<p>Made from fulgurite, this misnomer comes from the hilt’s odd shape. This weapon’s damage treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5813,6 +5831,7 @@
       "name": "Flametongue",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"fire"}],
         "description": "<p>This special blade was forged in the shape of a dragon’s forked tongue and radiates intense heat. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5883,6 +5902,7 @@
       "name": "Ice Brand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"ice"}],
         "description": "<p>This enchanted blade emanates a freezing aura of cold that cuts to the bone. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -6863,6 +6883,7 @@
       "name": "Tyrfing",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>The corruptive power of this cursed sword preys upon pride and fear, slowly twisting the heart and mind of any foolish enough to take it up—until it consumes them entirely. Tyrfing’s damage ignores DR and is treated as dark against targets either immune, resistant, or weak to dark damage. Additionally, when you kill a creature with Tyrfing, you immediately gain a hero point. Requires 15 Str to wield. Cursed Item: Whenever Tyrfing grants you a hero point, roll 1d6. On the result of a 6, your ethos shifts 1 step toward corrupt evil. If you are already corrupt evil, you instead lose control of your character... forever.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -6933,6 +6954,7 @@
       "name": "Caliburn",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary blade was forged by the celestials themselves and is one of the 9 divine artefacts. Caliburn’s damage is treated as holy against targets that are immune, resistant, or weak to holy damage. Additionally, when you spend a hero point to reroll or add to an attack roll, the hero point is immediately refunded if the attack hits. Medium creatures may treat this as either a 1-handed or 2-handed weapon. Evil creatures may not utilize Caliburn’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -8835,7 +8857,7 @@
       "name": "Was-sceptre",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"spellTargetDefence","school":"black","defence":"fortitude","value":-2}],
+        "gearRules": [{"kind":"spellTargetDefence","school":"black","defence":"fortitude","value":-2},{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>Also known as the sceptre of domination, this legendary artifact holds a terrible power over all forces of chaos and darkness. When you cast a non-white magick spell that deals damage, its damage is treated as dark against any target either immune, resistant, or weak to dark damage. Additionally, targets suffer a -2 to their Fort Defence against your black spells. Good creatures may not utilize the Was-Sceptre’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -8906,7 +8928,7 @@
       "name": "Nehushtan",
       "type": "weapon",
       "system": {
-        "gearRules": [{"kind":"spellTargetDefence","school":"white","defence":"will","value":-2}],
+        "gearRules": [{"kind":"spellTargetDefence","school":"white","defence":"will","value":-2},{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary staff is said to be blessed by the Goddess herself and is one of the 9 divine artefacts. When you cast a non-black magick spell that deals damage, Nehushtan’s damage is treated as holy against target’s either immune, resistant, or weak to holy damage. Additionally, targets suffer a -2 to their Will Defence against your white magick spells. Evil creatures may not utilize Nehushtan’s special qualities.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -9468,6 +9490,7 @@
       "name": "Recurve Bow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"mountedRangedStep","value":1}],
         "description": "<p>A bow designed for mounted combat. Reduces ranged attack penalties while mounted by 1 step (-10 to -5, -5 to -2, or -2 to 0).</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -9819,6 +9842,7 @@
       "name": "Pinaka",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"ammoSaver","rapidShotMp":2,"volleyMp":12}],
         "description": "<p>A legendary bow that can fire a volley of arrows with a single shot. Its rival is the famed crossbow: Sarnga. You may spend 2 MP to reduce the ammunition needed to use the Rapid Shot technick to 1, or 12 MP to reduce the ammunition needed to use the Volley talent to 1.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -9959,6 +9983,7 @@
       "name": "Failnaught",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"critRange","attack":"ranged","value":1,"ammo":"Light Arrows"},{"kind":"rerollNatural1"}],
         "description": "<p>This legendary bow is one of the 9 divine artefacts. You don’t miss on a natural 1, instead rerolling until a natural 2 or higher is achieved. Additionally, when shooting a light arrow, your critical range is increased by 1 (19-20). This stacks with other abilities and items that increase your critical range. Requires 15 Str to wield. Evil creatures may not utilize Failnaught’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -10450,6 +10475,7 @@
       "name": "Dwarven Crossbow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"volleyStep","value":1}],
         "description": "<p>An advanced dwarven-made crossbow, able to fire a cluster of bolts in a single shot. You reduce the penalties to use the Volley talent by one step (-5 to -2, or -2 to 0).</p>",
         "quantity": 1,
         "bulk": 2,
@@ -10940,6 +10966,7 @@
       "name": "Appleshot",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"stackingCrit","value":1}],
         "description": "<p>A famous crossbow used to overthrow a tyrant king, it is said to split its own bolts, able to hit the same spot repeatedly. Successful hits against a single target, that do not result in a critical hit, increase the critical range of Appleshot’s next attack against the same target by 1. This effect stacks with itself and lasts until a critical hit is achieved or a different target is attacked, whichever comes first.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -11787,7 +11814,6 @@
         "availability": "common",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 0,
           "dc": 15,
           "material1": {
             "name": "",
@@ -11804,6 +11830,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 0,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11837,7 +11864,6 @@
         "availability": "common",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 0,
           "dc": 15,
           "material1": {
             "name": "",
@@ -11854,6 +11880,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 0,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11887,7 +11914,6 @@
         "availability": "uncommon",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 0,
           "dc": 20,
           "material1": {
             "name": "",
@@ -11904,6 +11930,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 0,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11920,6 +11947,7 @@
       "name": "Orcish Madu",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"shieldBashDice","value":1},{"kind":"shieldBashType","damageType":"piercing"}],
         "description": "<p>Though tiny, this round shield is fitted with large horns or tusks. When using the Shield Bash technick, this shield deals +1 die of damage. Additionally, this shield deals piercing damage rather than blunt damage. Medium creatures may treat this as either a 1-handed or light shield.</p><p>Block Bonus: +1</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -11937,7 +11965,6 @@
         "availability": "common",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 1,
           "dc": 20,
           "material1": {
             "name": "Beast Horn",
@@ -11954,6 +11981,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 1,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11987,7 +12015,6 @@
         "availability": "rare",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 1,
           "dc": 20,
           "material1": {
             "name": "Orichalcum",
@@ -12004,6 +12031,7 @@
         },
         "category": "shield",
         "skill": "twoHanded",
+        "blockBonus": 1,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12020,6 +12048,7 @@
       "name": "Spiked Pavis",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"shieldBashDice","value":1},{"kind":"shieldBashType","damageType":"piercing"}],
         "description": "<p>This shield comes to a hard pointed spike on its bottom edge. When using the Shield Bash technick, this shield deals +1 die of damage. Additionally, this shield deals piercing damage rather than blunt damage.</p><p>Block Bonus: +1</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12037,7 +12066,6 @@
         "availability": "uncommon",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 1,
           "dc": 25,
           "material1": {
             "name": "",
@@ -12054,6 +12082,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 1,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12087,7 +12116,6 @@
         "availability": "uncommon",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 2,
           "dc": 25,
           "material1": {
             "name": "Mythril",
@@ -12104,6 +12132,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 2,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12120,6 +12149,7 @@
       "name": "Ecranche",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"noChargeBlockPenalty"},{"kind":"defenceVsUnseat","value":5},{"kind":"noShieldBashMounted"}],
         "description": "<p>A shield made specifically for mounted combat. You cumulate no block penalties while making a mounted charge. Additionally, you gain a +5 bonus to your Fort Defence against the Unseat technick. However, you may not use the Shield Bash technick while mounted. Medium creatures may treat this as either a 1-handed or light shield.</p><p>Block Bonus: +2</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12137,7 +12167,6 @@
         "availability": "common",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 2,
           "dc": 25,
           "material1": {
             "name": "",
@@ -12154,6 +12183,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 2,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12170,6 +12200,7 @@
       "name": "War-Door",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"fightDefensively","value":-2}],
         "description": "<p>This large tower shield helps protect the wielder from the worst of attacks. You suffer only a -2 penalty when fighting defensively, rather than the normal -5.</p><p>Block Bonus: +2</p>",
         "quantity": 1,
         "bulk": 2,
@@ -12187,7 +12218,6 @@
         "availability": "uncommon",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 2,
           "dc": 25,
           "material1": {
             "name": "Adamantite",
@@ -12204,6 +12234,7 @@
         },
         "category": "shield",
         "skill": "twoHanded",
+        "blockBonus": 2,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12237,7 +12268,6 @@
         "availability": "epic",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 2,
           "dc": 30,
           "material1": {
             "name": "Cursed Bone",
@@ -12254,6 +12284,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 2,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12270,6 +12301,7 @@
       "name": "Ice Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"ice"}],
         "description": "<p>This enchanted shield is covered with magickal ice crystals. You may reroll block attempts against attacks and spells that deal cold damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as cold against creatures either immune, resistant, or weak to cold damage, or targets that are drenched.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12287,7 +12319,6 @@
         "availability": "rare",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 3,
           "dc": 30,
           "material1": {
             "name": "Ice Crystal",
@@ -12304,6 +12335,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 3,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12320,6 +12352,7 @@
       "name": "Storm Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning"}],
         "description": "<p>This magickal shield is imbued with a number of storm crystals. You may reroll block attempts against attacks and spells that deal electric damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as electric against enemies immune, resistant, or weak to electric damage, or targets that are drenched.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12337,7 +12370,6 @@
         "availability": "rare",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 3,
           "dc": 30,
           "material1": {
             "name": "Storm Crystal",
@@ -12354,6 +12386,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 3,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12370,6 +12403,7 @@
       "name": "Flame Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"fire"}],
         "description": "<p>Forged to resemble a burning flame, this shield is adorned with blazing crystals. You may reroll block attempts against attacks and spells that deal fire damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as fire against enemies either immune, resistant, or weak to fire damage, or targets that are oiled.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12387,7 +12421,6 @@
         "availability": "rare",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 3,
           "dc": 30,
           "material1": {
             "name": "Fire Crystal",
@@ -12404,6 +12437,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 3,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12437,7 +12471,6 @@
         "availability": "exotic",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 4,
           "dc": 35,
           "material1": {
             "name": "Mythril",
@@ -12454,6 +12487,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 4,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12470,6 +12504,7 @@
       "name": "Ogre Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"shieldBashDice","value":1},{"kind":"rerollNatural1"}],
         "description": "<p>This intimidating shield appears to grant the wielder greater strength when bashing. When using the Shield Bash technick, this shield deals +1 die of damage. Additionally, you may reroll natural 1s on block attempts, until a natural 2 or higher is achieved.</p><p>Block Bonus: +4</p>",
         "quantity": 1,
         "bulk": 2,
@@ -12487,7 +12522,6 @@
         "availability": "exotic",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 4,
           "dc": 35,
           "material1": {
             "name": "Giant Hide",
@@ -12504,6 +12538,7 @@
         },
         "category": "shield",
         "skill": "twoHanded",
+        "blockBonus": 4,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12520,6 +12555,7 @@
       "name": "Daemon Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"damageDiceTaken","value":1},{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>Forged using the heart of a daemon, this shield is a vessel of corruption. You may reroll block attempts against attacks and spells that deal holy damage, keeping the higher result. Successful blocks against melee attacks cause the attacker to suffer an amount of unaspected damage equal to half the damage they would have dealt to you. When using the Shield Bash technick, this shield’s damage is treated as dark against enemies immune, resistant, or weak to dark damage. Cursed Item: You suffer +1 die of damage from all sources.</p><p>Block Bonus: +4</p>",
         "quantity": 1,
         "bulk": 1,
@@ -12537,7 +12573,6 @@
         "availability": "epic",
         "crafting": {
           "skill": "smithing",
-          "blockBonus": 4,
           "dc": 40,
           "material1": {
             "name": "Daemon Flesh",
@@ -12554,6 +12589,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 4,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12587,7 +12623,6 @@
         "availability": "legendary",
         "crafting": {
           "skill": "",
-          "blockBonus": 5,
           "dc": null,
           "material1": {
             "name": "",
@@ -12604,6 +12639,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 5,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12620,6 +12656,7 @@
       "name": "Pridwen",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This blessed kite shield is one of the 9 divine artefacts. You may reroll block attempts against attacks and spells that deal dark damage, keeping the higher result. Additionally, at the start of your turn, you gain 10 temporary HP. Damage is subtracted from this HP first, and remains until the start of your next turn. When using the Shield Bash technick, Pridwen’s damage is treated as holy against enemies immune, resistant, or weak to holy damage. Evil creatures may not utilize Pridwen’s special qualities.</p><p>Block Bonus: +5</p>",
         "quantity": 1,
         "bulk": 2,
@@ -12637,7 +12674,6 @@
         "availability": "legendary",
         "crafting": {
           "skill": "",
-          "blockBonus": 5,
           "dc": null,
           "material1": {
             "name": "",
@@ -12654,6 +12690,7 @@
         },
         "category": "shield",
         "skill": "twoHanded",
+        "blockBonus": 5,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -13803,6 +13840,7 @@
       "name": "Shielded Armour",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"explosionDiceTaken","damageClass":"physical","value":-1}],
         "description": "<p>This bulky armour is heavily fortified with additional plates. When you take physical damage, explosive dice generate -1 damage die per explosive die.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -15488,6 +15526,7 @@
       "name": "Bloodstring Lyre",
       "type": "instrument",
       "system": {
+        "gearRules": [{"kind":"performHeal","method":"instrument","value":1},{"kind":"persistentBreakOnNatural1","method":"instrument"},{"kind":"performSilenced","method":"instrument"}],
         "description": "<p>Each haunting note from this instrument siphons life to weave melodies of sorrow and despair. You can make Perform Instrument checks while silenced. Additionally, you heal 1 HP for each creature affected by your bardic performance. This healing does not damage you while zombified. Cursed Item: When you roll a natural 1 on a Perform Instrument check, you move -1 persistent step on the Break Gauge. This condition persists for the duration of the encounter.</p>",
         "quantity": 1,
         "bulk": 1,

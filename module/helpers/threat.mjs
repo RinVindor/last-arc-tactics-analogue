@@ -69,7 +69,7 @@ function isActive(token) {
 const hasTechnick = (actor, name) => actor.items.some(i => i.type === "technick" && i.name === name);
 
 /** Reads "reach 2" (the book's wording on reach weapons) from a weapon's properties or description. */
-function weaponReach(weapon) {
+export function weaponReach(weapon) {
   const text = `${weapon.system.properties ?? ""} ${weapon.system.description ?? ""}`;
   const match = text.match(/reach\s*(\d+)/i);
   return match ? Number(match[1]) : 1;
