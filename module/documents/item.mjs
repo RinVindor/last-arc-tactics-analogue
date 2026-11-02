@@ -91,6 +91,17 @@ export default class LastArcItem extends Item {
           // stale/unresolvable reference — drop it
         }
       }
+      // A class with no links at all (copied from an older build of the
+      // compendium, or made before create-class-features.js ran) falls
+      // back to the features named for it ("Initiate: Talent (Level 1)"),
+      // from the world's Items or the loaded Classes compendium.
+      if (!uuids.length && this.name) {
+        const prefix = `${this.name}: `;
+        const named = d => d.type === "classFeature" && d.name.startsWith(prefix) && d.system;
+        const fromWorld = game.items?.filter(named) ?? [];
+        const pack = game.packs?.get(`${game.system.id}.classes`);
+        resolved.push(...(fromWorld.length ? fromWorld : (pack?.contents ?? []).filter(named)));
+      }
       resolved.sort((a, b) => (a.system.level - b.system.level) || a.name.localeCompare(b.name));
       this.system.features = resolved;
     }

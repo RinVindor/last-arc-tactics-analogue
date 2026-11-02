@@ -695,7 +695,12 @@ Hooks.once("ready", () => registerSummoningSocket());
 let classPackLoad = null;
 const isClassItem = i => i.type === "class" || i.type === "advancedClass";
 function usesClassPack(item) {
-  return isClassItem(item) && (item.system?.featureUuids ?? []).some(u => u.startsWith(`Compendium.${game.system.id}.classes.`));
+  if (!isClassItem(item)) return false;
+  const uuids = item.system?.featureUuids ?? [];
+  // No links at all: LastArcItem falls back to the features named for
+  // the class, which may only exist in the compendium.
+  if (!uuids.length) return !game.items.some(i => i.type === "classFeature" && i.name.startsWith(`${item.name}: `));
+  return uuids.some(u => u.startsWith(`Compendium.${game.system.id}.classes.`));
 }
 function loadClassFeaturePack() {
   const pack = game.packs.get(`${game.system.id}.classes`);
