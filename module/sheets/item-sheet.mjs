@@ -117,6 +117,22 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   _onRender(context, options) {
     super._onRender(context, options);
     applySheetTheme(this.element);
+
+    // Gear rules (helpers/gear-rules.mjs) are edited as a JSON list and
+    // saved on their own, so a typo is reported instead of wiping them.
+    const rulesInput = this.element.querySelector("textarea[data-gear-rules]");
+    rulesInput?.addEventListener("change", (event) => {
+      event.stopPropagation();
+      let rules;
+      try {
+        rules = JSON.parse(rulesInput.value.trim() || "[]");
+        if (!Array.isArray(rules) || rules.some(r => typeof r !== "object" || !r?.kind)) throw new Error("not a list of rules");
+      } catch (err) {
+        ui.notifications.warn(game.i18n.format("LASTARC.GearRulesInvalid", { error: err.message }));
+        return;
+      }
+      this.item.update({ "system.gearRules": rules });
+    });
     this.#dragDrop.forEach(d => d.bind(this.element));
 
     const form = this.element.querySelector("form.last-arc-item");
@@ -416,6 +432,7 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       key, label: game.i18n.localize(label)
     }));
     context.isEquipment = EQUIPMENT_TYPES.includes(this.item.type);
+    context.gearRulesJson = JSON.stringify(this.item.system.gearRules ?? [], null, 1);
     context.isConceptualItem = CONCEPTUAL_TYPES.includes(this.item.type);
     // Chapter 17 optional rules (see helpers/optional-rules.mjs).
     context.aetheryteEnabled = optionalRuleEnabled("aetheryteShards");

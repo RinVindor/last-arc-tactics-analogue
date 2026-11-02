@@ -9,6 +9,7 @@ import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
 import { starSignSkillBonus } from "../helpers/zodiac.mjs";
 import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
+import { skillFieldBonus, askSituationalBonus, extraDR } from "../helpers/gear-rules.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -742,6 +743,20 @@ export default class LastArcActor extends Actor {
         + (injuries.checkPenalty[skill.attribute] ?? 0);
     }
 
+    // ----- Skill fields (Chapter 5): each Lore field / Perform category is
+    // its own skill. It starts from the base skill's untrained total (so
+    // every general bonus to Lore or Perform still applies), then adds its
+    // own Trained bonus, misc, and any gear bonus for that field. -----
+    system.skillFieldTotals = (system.skillFields ?? []).map((f, index) => {
+      const base = system.skills[f.skill];
+      if (!base) return { ...f, index, total: 0 };
+      const baseTrained = (base.trained && base.isClassSkill) ? LAST_ARC.trainedSkillBonus : 0;
+      const label = LAST_ARC.skillFields[f.skill]?.[f.field] ?? f.field;
+      const total = base.total - baseTrained + (f.trained ? LAST_ARC.trainedSkillBonus : 0) + (f.misc ?? 0)
+        + skillFieldBonus(this, f.skill, f.field);
+      return { ...f, index, label, total };
+    });
+
     // ----- Weapon Skills (Chapter 5): non-proficient use applies a flat
     // penalty rather than a Trained bonus; also affected by Break Gauge
     // and Armour Check Penalty (every Weapon Skill is on that list). -----
@@ -863,15 +878,36 @@ export default class LastArcActor extends Actor {
   async rollSkill(skillKey) {
     const skill = this.system.skills[skillKey];
     const label = game.i18n.localize(LAST_ARC.skills[skillKey].label);
+    const situational = await askSituationalBonus(this, skillKey, label);
+    if (situational === null) return null;
     return rollLastArcCheck({
       actor: this,
       parts: ["@total"],
-      data: { total: skill.total },
-      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }),
+      data: { total: skill.total + situational.value },
+      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note,
       // Curse: Misfortune (Chapter 13) automatically forces a reroll-
       // keep-lower on "attack rolls and skill checks" — this is a real
       // named Skill check, so it's in scope (rollAttribute/
       // rollWeaponSkill/rollDefence below deliberately are not).
+      misfortuneApplies: true
+    });
+  }
+
+  /**
+   * Roll one Lore field or Perform category (system.skillFields[index]).
+   * @param {number} index
+   */
+  async rollSkillField(index) {
+    const field = this.system.skillFieldTotals?.[index];
+    if (!field) return null;
+    const label = `${game.i18n.localize(LAST_ARC.skills[field.skill]?.label ?? field.skill)} (${field.label})`;
+    const situational = await askSituationalBonus(this, field.skill, label);
+    if (situational === null) return null;
+    return rollLastArcCheck({
+      actor: this,
+      parts: ["@total"],
+      data: { total: field.total + situational.value },
+      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note,
       misfortuneApplies: true
     });
   }
@@ -1015,7 +1051,7 @@ export default class LastArcActor extends Actor {
    * @param {string|null} [options.damageType] A LAST_ARC.damageTypes key to check against system.damageAffinities.
    * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, tempBefore:number, tempAfter:number, absorbedByTemp:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean, affinity:string, immune:boolean}>}
    */
-  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null } = {}) {
+  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false } = {}) {
     const affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
 
     if (affinity === "immune") {
@@ -1049,7 +1085,9 @@ export default class LastArcActor extends Actor {
       adjustedAmount *= 0.5;
     }
 
-    const dr = ignoreDR ? 0 : (this.system.damageReduction?.total ?? 0);
+    // Gear rules: extra DR at or below 1/4 HP, or against ranged weapons
+    // (helpers/gear-rules.mjs#extraDR).
+    const dr = ignoreDR ? 0 : (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value;
     const damageDealt = Math.max(0, Math.round(adjustedAmount) - dr);
 
     const hp = this.system.resources.hp;

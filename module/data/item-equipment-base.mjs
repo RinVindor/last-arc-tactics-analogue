@@ -72,6 +72,11 @@ export default class LastArcEquipmentBaseData extends LastArcItemBaseData {
     // Material's bonus applies). Lunar counts +2 DR steps, capped at the
     // armour category's maximum DR. Applied in LastArcItem#
     // prepareDerivedData only while the optional rule is on.
+    // Conditional bonuses printed on the item (Chapter 7) that an Active
+    // Effect can't express — see helpers/gear-rules.mjs for the kinds and
+    // where each one is applied.
+    schema.gearRules = new foundry.data.fields.ArrayField(new foundry.data.fields.ObjectField(), { required: true, initial: [] });
+
     schema.infusion = new SchemaField({
       stellar: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 }),
       solar: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 }),

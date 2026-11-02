@@ -30,6 +30,7 @@
  * getInjurySummary() (see LastArcActor#_prepareCharacterData).
  */
 
+import { severedArmOverride } from "./gear-rules.mjs";
 import { LAST_ARC } from "./config.mjs";
 
 export const INJURY_FLAG = "injury";
@@ -62,8 +63,11 @@ export function getInjurySummary(actor) {
     if (!def) continue;
     summary[key] += 1;
     summary.persistentSteps += def.persistentSteps ?? 0;
+    // A prosthetic hook (Chapter 7) softens a severed arm's penalties.
+    const armOverride = key === "severedArm" ? severedArmOverride(actor) : null;
     for (const [attr, value] of Object.entries(def.checkPenalty ?? {})) {
-      summary.checkPenalty[attr] = (summary.checkPenalty[attr] ?? 0) + value;
+      const applied = armOverride !== null ? Math.max(value, armOverride) : value;
+      summary.checkPenalty[attr] = (summary.checkPenalty[attr] ?? 0) + applied;
     }
   }
   return summary;

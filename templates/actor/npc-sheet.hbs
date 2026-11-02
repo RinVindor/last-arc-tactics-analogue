@@ -527,6 +527,21 @@
               </button>
             </td>
           </tr>
+          {{#each s.fields as |f|}}
+          <tr class="skill-field-row">
+            <td></td>
+            <td class="skill-field-label">&nbsp;&nbsp;{{f.label}}</td>
+            <td class="center"><input type="checkbox" data-skill-field-index="{{f.index}}" data-skill-field-prop="trained" {{#if f.trained}}checked{{/if}}></td>
+            <td class="center"><input type="number" class="misc-input always-editable" data-skill-field-index="{{f.index}}" data-skill-field-prop="misc" value="{{f.misc}}"></td>
+            <td class="center">
+              <button type="button" class="roll-button" data-action="rollSkillField" data-index="{{f.index}}">{{signed f.total}}</button>
+              <a data-action="removeSkillField" data-index="{{f.index}}" title="{{localize 'LASTARC.SkillFieldRemove'}}"><i class="fa-solid fa-xmark"></i></a>
+            </td>
+          </tr>
+          {{/each}}
+          {{#if s.hasFields}}
+          <tr class="skill-field-add"><td></td><td colspan="4"><a data-action="addSkillField" data-key="{{s.key}}"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.SkillFieldAdd"}}</a></td></tr>
+          {{/if}}
           {{/each}}
         </tbody>
       </table>

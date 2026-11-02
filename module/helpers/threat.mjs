@@ -21,6 +21,7 @@
  */
 
 import { LAST_ARC } from "./config.mjs";
+import { performDefensiveOverride } from "./gear-rules.mjs";
 
 const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
 
@@ -173,7 +174,13 @@ export function alliesAdjacentToTarget(attackerToken, targetToken) {
  */
 export function defensivePenalty({ actor, kind, method = "instrument", threats = [] }) {
   if (!threats.length) return 0;
-  const base = kind === "spell" ? -5 : (LAST_ARC.performMethods[method]?.meleePenalty ?? -5);
+  let base = kind === "spell" ? -5 : (LAST_ARC.performMethods[method]?.meleePenalty ?? -5);
+  // Gear rules: an instrument that softens performing defensively
+  // (Meister's Rebec: -2 instead of -5).
+  if (kind === "perform" && method === "instrument" && actor) {
+    const override = performDefensiveOverride(actor);
+    if (override !== null) base = Math.max(base, override);
+  }
   const disrupted = base === -2 ? -5 : base * 2;
   const each = threats.map(t => (t.disruptive ? disrupted : base));
   if (kind === "spell" && actor && hasTechnick(actor, "Combat Casting")) return Math.min(...each);

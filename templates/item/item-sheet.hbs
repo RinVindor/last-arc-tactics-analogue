@@ -111,6 +111,13 @@
       <input type="number" name="system.crafting.material3.quantity" value="{{system.crafting.material3.quantity}}" min="1">
     </div>
 
+    <div class="field-row description" style="margin-top: 4px;">
+      <label title="{{localize 'LASTARC.GearRulesHint'}}">{{localize "LASTARC.GearRules"}}</label>
+    </div>
+    <div class="field-row">
+      <textarea class="always-editable" data-gear-rules rows="3" title="{{localize 'LASTARC.GearRulesHint'}}">{{gearRulesJson}}</textarea>
+    </div>
+
     {{#if aetheryteEnabled}}
     <div class="field-row description" style="margin-top: 4px;">
       <label>{{localize "LASTARC.ShardInfusions"}}</label>

@@ -50,6 +50,9 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemInfuseShard: LastArcCharacterSheet.#onItemInfuseShard,
       itemStudyRelic: LastArcCharacterSheet.#onItemStudyRelic,
       itemTriggerTrap: LastArcCharacterSheet.#onItemTriggerTrap,
+      rollSkillField: LastArcCharacterSheet.#onRollSkillField,
+      addSkillField: LastArcCharacterSheet.#onAddSkillField,
+      removeSkillField: LastArcCharacterSheet.#onRemoveSkillField,
       resetLastResortDay: LastArcCharacterSheet.#onResetLastResortDay,
       effectCreate: LastArcCharacterSheet.#onEffectCreate,
       effectEdit: LastArcCharacterSheet.#onEffectEdit,
@@ -494,7 +497,10 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
             ? game.i18n.format("LASTARC.SkillSizeBonusHint", {
                 bonus: sizeBonus > 0 ? `+${sizeBonus}` : `${sizeBonus}`
               })
-            : "")
+            : ""),
+        // Lore fields / Perform categories added to this actor (Chapter 5).
+        hasFields: key in LAST_ARC.skillFields,
+        fields: (system.skillFieldTotals ?? []).filter(f => f.skill === key)
       };
     });
 
@@ -827,6 +833,21 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    */
   _onRender(context, options) {
     super._onRender(context, options);
+
+    // Skill field rows (Lore fields / Perform categories) save through
+    // their own handler: system.skillFields is an array, which a plain
+    // form field name can't update one entry of safely.
+    for (const input of this.element.querySelectorAll("[data-skill-field-index]")) {
+      input.addEventListener("change", (event) => {
+        event.stopPropagation();
+        const index = Number(input.dataset.skillFieldIndex);
+        const fields = foundry.utils.deepClone(this.actor.system.toObject().skillFields ?? []);
+        if (!fields[index]) return;
+        if (input.dataset.skillFieldProp === "trained") fields[index].trained = input.checked;
+        else fields[index].misc = Number(input.value) || 0;
+        this.actor.update({ "system.skillFields": fields });
+      });
+    }
 
     // Inherited by NPC/Beast sheets too (both extend this class), so this
     // one call covers all three — see helpers/sheet-theme.mjs.
@@ -1336,6 +1357,50 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   static #onItemStudyRelic(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     this.actor.items.get(itemId)?.study();
+  }
+
+  /** Roll one Lore field / Perform category. */
+  static #onRollSkillField(event, target) {
+    this.actor.rollSkillField(Number(target.dataset.index));
+  }
+
+  /**
+   * Add a Lore field / Perform category: one of the book's (Chapter 5),
+   * or a custom name for a field the GM allows.
+   */
+  static async #onAddSkillField(event, target) {
+    const skill = target.dataset.key;
+    const presets = LAST_ARC.skillFields[skill] ?? {};
+    const have = new Set((this.actor.system.skillFields ?? []).filter(f => f.skill === skill).map(f => f.field));
+    const options = Object.entries(presets).filter(([k]) => !have.has(k))
+      .map(([k, label]) => `<option value="${k}">${label}</option>`).join("");
+    let field;
+    try {
+      field = await foundry.applications.api.DialogV2.prompt({
+        window: { title: game.i18n.localize("LASTARC.SkillFieldAdd") },
+        content: `<div class="form-group"><label>${game.i18n.localize("LASTARC.SkillFieldPick")}</label>
+          <select name="preset"><option value="">${game.i18n.localize("LASTARC.SkillFieldCustom")}</option>${options}</select></div>
+          <div class="form-group"><label>${game.i18n.localize("LASTARC.SkillFieldCustomName")}</label><input type="text" name="custom"></div>`,
+        ok: {
+          label: game.i18n.localize("LASTARC.AddItem"),
+          callback: (evt, button) => button.form.elements.preset.value || button.form.elements.custom.value.trim()
+        }
+      });
+    } catch (err) {
+      return;
+    }
+    if (!field) return;
+    const fields = foundry.utils.deepClone(this.actor.system.toObject().skillFields ?? []);
+    fields.push({ skill, field, trained: false, misc: 0 });
+    await this.actor.update({ "system.skillFields": fields });
+  }
+
+  /** Remove a Lore field / Perform category. */
+  static async #onRemoveSkillField(event, target) {
+    const index = Number(target.dataset.index);
+    const fields = foundry.utils.deepClone(this.actor.system.toObject().skillFields ?? []);
+    fields.splice(index, 1);
+    await this.actor.update({ "system.skillFields": fields });
   }
 
   /** Trigger a trap or hazard against the user's targets (Chapter 14). */

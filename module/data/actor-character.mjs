@@ -169,6 +169,20 @@ export default class LastArcCharacterData extends foundry.abstract.TypeDataModel
       }, {})
     );
 
+    // ----- Skill fields (Chapter 5) — Lore and Perform are "a number of
+    // separate skills": each field of study (Arcane, Mystic, Occult,
+    // Social, Terrestrial) or performance category (Dance, Instrument,
+    // Oratory) is trained on its own. The base Lore/Perform row stays as
+    // the untrained check; each field added here gets its own Trained
+    // box, misc and total (LastArcActor#_prepareCharacterData). `field`
+    // is a LAST_ARC.skillFields key or any custom name. -----
+    schema.skillFields = new ArrayField(new SchemaField({
+      skill: new StringField({ required: true, initial: "lore", choices: Object.keys(LAST_ARC.skillFields) }),
+      field: new StringField({ required: true, initial: "" }),
+      trained: new BooleanField({ required: true, initial: false }),
+      misc: new NumberField({ required: true, integer: true, initial: 0 })
+    }), { required: true, initial: [] });
+
     // ----- Weapon Skills (Chapter 5) — a distinct category from Skills
     // above. "proficient" defaults true; being non-proficient with a
     // weapon skill applies a flat penalty rather than skills' Trained

@@ -89,6 +89,13 @@ LAST_ARC.skills = {
 // Trained skills grant a flat +5 bonus to skill checks (Chapter 3).
 LAST_ARC.trainedSkillBonus = 5;
 
+// Skills that are "a number of separate skills" (Chapter 5, p.67-70):
+// each field is trained on its own. Custom fields can be added too.
+LAST_ARC.skillFields = {
+  lore: { arcane: "Arcane", mystic: "Mystic", occult: "Occult", social: "Social", terrestrial: "Terrestrial" },
+  perform: { dance: "Dance", instrument: "Instrument", oratory: "Oratory" }
+};
+
 /* -------------------------------------------- */
 /*  Weapon Skills (Chapter 5)                    */
 /* -------------------------------------------- */

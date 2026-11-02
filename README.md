@@ -477,6 +477,28 @@ as the foundation for everything else:
   printed stat block. Creature abilities are reference Action items in
   rules shorthand; descriptions and flavour text aren't included.
 
+- **Skill fields** (Chapter 5). Lore and Perform are "a number of
+  separate skills": under each, **Add field** adds one of the book's
+  fields (Arcane, Mystic, Occult, Social, Terrestrial; Dance,
+  Instrument, Oratory) or a custom one. Each field has its own Trained
+  box, misc and roll button; it starts from the base skill's untrained
+  total, so general Lore/Perform bonuses still apply. Performances roll
+  the actor's Perform field for their method when there is one.
+
+- **Gear rules** (Chapter 7). Conditional equipment bonuses live in
+  each item's `system.gearRules` list (editable as JSON on the item
+  sheet) and are applied by the roll code: crit/combo range,
+  Spellcraft and damage by school, MP cost, Defences against spells or
+  poison, extra dice at full or 1/4 HP, DR at 1/4 HP or against ranged
+  weapons, cursed weapons' fewer dice, Golden Axe's extra dice,
+  weapons that hamper Block, breaking on a natural 1, poison strength,
+  defensive Perform penalties and the hook prosthetic. Situational ones
+  (outdoors, against beasts, feinting, gathering) are offered as
+  checkboxes on the roll. 57 items carry rules; see
+  `module/helpers/gear-rules.mjs`. Effects that depend on actions the
+  system doesn't model (shield bash dice, Unseat, parry, mounted
+  charges, specific arrows) stay in the item's description.
+
 ### Not yet built (candidates for the next pass)
 
 - "Can't fight, cast, or perform defensively while Grabbed" isn't

@@ -128,6 +128,7 @@
       "name": "Stone Hatchet",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>A primitive stone hatchet, commonly used by less civilized and sophisticated groups. When you roll a natural 1 on an attack roll, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -408,6 +409,7 @@
       "name": "Francisca",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"blockPenalty","value":-2}],
         "description": "<p>A deadly handaxe designed to shatter shields. Targets suffer a -2 penalty to block or parry this weapon. Additionally, when thrown, each explosive damage die generates 2 additional dice, rather than 1.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -1248,6 +1250,7 @@
       "name": "Golden Axe",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"beatRefFortDice","dice":2}],
         "description": "<p>This legendary axe is one of the 9 divine artefacts, passed down from the gods themselves. Golden Axe’s damage is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, should your attack roll beat the target’s Ref and Fort Defence, it deals +2 damage dice. Evil creatures may not utilize Golden Axe’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -1388,6 +1391,7 @@
       "name": "Goblin Club",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>This dinky little club is hardly effective, but extremely cheap. When you roll a natural 1 on an attack roll, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -1668,6 +1672,7 @@
       "name": "Flanged Mace",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"blockPenalty","value":-2}],
         "description": "<p>A war mace forged to break the enemy’s guard. Targets suffer a -2 penalty to block or parry this weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -2228,6 +2233,7 @@
       "name": "Gigas Mallet",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"blockPenalty","value":-2}],
         "description": "<p>This massive hammer packs the power of a giant in each hit. Targets suffer a -2 penalty to block or parry this weapon. Additionally, should your attack roll beat both a target’s Ref and Fort Defence, the Bull Rush technick may be applied to the attack, even without charging. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -2298,6 +2304,7 @@
       "name": "Bone Club",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"weaponDamageDice","value":-2}],
         "description": "<p>A cursed bone taken from the leg of an ancient and corrupted being. Should your attack roll beat both a target’s Ref and Fort Defence, the target becomes diseased and zombified. Cursed Item: This weapon deals -2 damage dice on all successful attacks.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -2648,6 +2655,7 @@
       "name": "Bronze Knife",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>This cheap knife is common amongst beggars and peasants, as it is an extremely cheap weapon for self-defence. When you roll a natural 1 on an attack roll, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -2788,6 +2796,7 @@
       "name": "Field Khukuri",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"situationalSkill","skill":"survival","value":2,"label":"gathering materials with a survival kit"}],
         "description": "<p>An oddly curved knife favoured by hunters and scouts. This weapon may be used with a survival kit, granting you a +2 bonus toward Survival checks made to gather materials.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -2858,6 +2867,7 @@
       "name": "Poisoner’s Stiletto",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"poisonAttack","value":2}],
         "description": "<p>A long, narrow blade allows the dagger to be plunged deep into its victim, ensuring the poison’s efficacy. Poisons applied to this weapon gain a +2 bonus to their attack roll.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -3278,6 +3288,7 @@
       "name": "Sacrificial Dagger",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"weaponDamageDice","value":-2}],
         "description": "<p>The twisted blade of this sinister kris is corrupted by pure evil. All damage dealt by this weapon is unaspected. Additionally, it gains a bonus to damage rolls equal to the highest level creature this weapon has killed. Cursed Item: This weapon deals -2 damage dice on all successful attacks.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -3768,6 +3779,7 @@
       "name": "Garden Fork",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>Grandly nicknamed the “peasant’s lance,” these trusty pitchforks have defended countless fields, chickens, and occasionally—entire realms. Whenever you roll a natural 1 on an attack roll, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -4538,6 +4550,7 @@
       "name": "Beastmaster’s Ankus",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"situationalSkill","skill":"persuasion","value":2,"label":"against a beast"}],
         "description": "<p>This shortspear bears a large hook, used to better train and command beasts. You gain a +2 bonus to Persuasion checks made against beasts. Additionally, as a reaction, if your pet is targeted by a fear or mind effect; you may make a Persuasion check, using the check in place of your pet’s Will Defence. The pet must be within line of sight of you to gain the benefit of this effect.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5028,6 +5041,7 @@
       "name": "Copper Sword",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>This shortsword is forged from copper, making it both very cheap and very weak. When you roll a natural 1 on an attack, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -5238,6 +5252,7 @@
       "name": "Rapier",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"situationalSkill","skill":"deception","value":2,"label":"to feint"}],
         "description": "<p>A light thrusting sword favoured by duellists. You gain a +2 to Deception checks made to feint. Small creatures may treat this as either a 1-handed or light weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7128,6 +7143,7 @@
       "name": "Gaia Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"green","damageType":"physical","dice":1}],
         "description": "<p>This old wand carries within it the power of nature. When you cast a green magick spell that deals physical damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7198,6 +7214,7 @@
       "name": "Fire Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"fire","dice":1}],
         "description": "<p>A small wand infused with the power of fire. When you cast a red magick spell that deals fire damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7268,6 +7285,7 @@
       "name": "Nimbus Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"lightning","dice":1}],
         "description": "<p>A small wand charged with electrical energy. When you cast a red magick spell that deals electric damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7338,6 +7356,7 @@
       "name": "Ice Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"ice","dice":1}],
         "description": "<p>A small wand imbued with a seething cold energy. When you cast a red magick spell that deals cold damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7688,6 +7707,7 @@
       "name": "Bone Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"black","damageType":"dark","dice":1}],
         "description": "<p>This dark wand was crafted from the cursed bone of an ancient revenant. When you cast a black magick spell that deals dark damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7758,6 +7778,7 @@
       "name": "Holy Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"white","damageType":"light","dice":1}],
         "description": "<p>A wand enchanted with divine power. When you cast a white magick spell that deals holy damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7828,6 +7849,7 @@
       "name": "Sage’s Staff",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"green","damageType":"physical","perDie":1}],
         "description": "<p>A staff made from magickal, petrified wood. When you cast a green magick spell that deals physical damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -7968,6 +7990,7 @@
       "name": "Inferno Staff",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"fire","perDie":1}],
         "description": "<p>A powerful staff infused with the fiery wrath of Sirius. When you cast a red magick spell that deals fire damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8038,6 +8061,7 @@
       "name": "Storm Staff",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"lightning","perDie":1}],
         "description": "<p>A special staff charged with the mighty power of the storm. When you cast a red magick spell that deals electric damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8108,6 +8132,7 @@
       "name": "Aurora Staff",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"ice","perDie":1}],
         "description": "<p>This staff radiates a chilling cold from a glowing blue crystal. When you cast a red magick spell that deals cold damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8528,6 +8553,7 @@
       "name": "Bishop’s Crosier",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"white","damageType":"light","perDie":1}],
         "description": "<p>A holy staff adorned with celestial iconography. When you cast a white magick spell that deals holy damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8738,6 +8764,7 @@
       "name": "Thyrsus",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"green","dice":2,"situational":true,"label":"Casting outdoors? (+2 dice of damage)"}],
         "description": "<p>This legendary staff was cut from the sacred tree of Myrth by the very archdruids who make up its form. Whenever you cast a green magick spell that deals physical damage, each explosive damage die generates 2 additional dice, rather than 1. Additionally, while outdoors, your green spells deal +2 dice of damage. Ranged attacks may deal your choice of blunt, piercing, or slashing damage.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8808,6 +8835,7 @@
       "name": "Was-sceptre",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellTargetDefence","school":"black","defence":"fortitude","value":-2}],
         "description": "<p>Also known as the sceptre of domination, this legendary artifact holds a terrible power over all forces of chaos and darkness. When you cast a non-white magick spell that deals damage, its damage is treated as dark against any target either immune, resistant, or weak to dark damage. Additionally, targets suffer a -2 to their Fort Defence against your black spells. Good creatures may not utilize the Was-Sceptre’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -8878,6 +8906,7 @@
       "name": "Nehushtan",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellTargetDefence","school":"white","defence":"will","value":-2}],
         "description": "<p>This legendary staff is said to be blessed by the Goddess herself and is one of the 9 divine artefacts. When you cast a non-black magick spell that deals damage, Nehushtan’s damage is treated as holy against target’s either immune, resistant, or weak to holy damage. Additionally, targets suffer a -2 to their Will Defence against your white magick spells. Evil creatures may not utilize Nehushtan’s special qualities.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8948,6 +8977,7 @@
       "name": "Goblin Bow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>A pitiful excuse of a bow, stringed together by savage goblins. It is extremely weak and cheap but will do in a pinch. When you roll a natural 1 on an attack, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -9578,6 +9608,7 @@
       "name": "Siege Bow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"blockPenalty","value":-2}],
         "description": "<p>A powerful great bow that packs immense force into each shot. When your attack roll beats both a target’s Ref and Fort Defence, the target is moved 2 squares directly away from you. Additionally, any attempts to negate the attack suffer a -2 penalty. Requires 15 Str to use.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -9998,6 +10029,7 @@
       "name": "Slingbow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>A simple, sling power crossbow. When you roll a natural 1 on an attack, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -11306,6 +11338,7 @@
       "name": "Assassin Arrows (10)",
       "type": "ammunition",
       "system": {
+        "gearRules": [{"kind":"critRange","attack":"any","value":1}],
         "description": "<p>The critical range of your attacks increases by 1 (19-20).</p>",
         "quantity": 1,
         "bulk": 0,
@@ -11736,6 +11769,7 @@
       "name": "Bronze Pelta",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>A light, crescent-shaped shield forged from bronze. When you roll a natural 1 on an attack, this shield moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12930,6 +12964,7 @@
       "name": "Wooden Breastplate",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"defenceVsPoison","value":5}],
         "description": "<p>This chest piece is enchanted with sylvan magick. You gain a +5 bonus to your Fort Defence against poison.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -13275,6 +13310,7 @@
       "name": "Dancer’s Mail",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"skillField","skill":"perform","field":"dance","value":2}],
         "description": "<p>An arrangement of elegant light plates, interwoven with flowing finery. You gain a +2 bonus to Perform Dance checks.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -13324,6 +13360,7 @@
       "name": "Magick Armour",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["reflex","fortitude","will"],"value":5,"requiresMp":true}],
         "description": "<p>An ornate suit of enchanted mail that feeds on the wearer’s magickal energy. You gain a +5 bonus to all defences against spells. However, at the start of each turn, you lose 1d6 MP. While at 0 MP, you lose this effect.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -13569,6 +13606,7 @@
       "name": "Iron Cuirass",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"drVsRanged","value":2}],
         "description": "<p>A sturdy metal breastplate. You gain +2 DR against ranged attacks.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14403,6 +14441,7 @@
       "name": "Enchanter’s Djellaba",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"blue","value":2}],
         "description": "<p>This extravagant robe has a strange, hypnotic effect. You gain a +2 bonus to Spellcraft checks made to cast blue magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14452,6 +14491,7 @@
       "name": "Druid’s Fleece",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"green","value":2}],
         "description": "<p>A magickal garb made of natural and bestial elements. You gain a +2 bonus to Spellcraft checks made to cast green magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14501,6 +14541,7 @@
       "name": "Glimmering Robes",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["reflex","fortitude","will"],"value":5}],
         "description": "<p>These ensorcelled robes seem to reflect magick. You gain a +5 bonus to all your defences against spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14550,6 +14591,7 @@
       "name": "Cleric’s Chimere",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"white","value":2}],
         "description": "<p>Holy robes worn by Hieratium devotees. You gain a +2 bonus to Spellcraft checks made to cast white magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14599,6 +14641,7 @@
       "name": "Sorcerer’s Kaftan",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"black","value":2}],
         "description": "<p>Dark robes, oft seen on acolytes of the infernals. You gain a +2 bonus to Spellcraft checks made to cast black magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14648,6 +14691,7 @@
       "name": "Magus Robes",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"red","value":2}],
         "description": "<p>Robes of powerful, destructive sorcery. You gain a +2 bonus to all Spellcraft checks made to cast red magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14795,6 +14839,7 @@
       "name": "Dark Dalmatica",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["will"],"school":"white","value":5}],
         "description": "<p>Robes adorned with occult iconography. You gain resistance to holy damage. Additionally, you gain a +5 bonus to your Will Defence against white magick.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14843,7 +14888,9 @@
     "item": {
       "name": "Radiant Raiment",
       "type": "armor",
+      "effects": [{"name":"Radiant Raiment Resistance","img":"icons/svg/aura.svg","transfer":true,"changes":[{"key":"system.damageAffinities.dark","mode":5,"value":"resistant"}]}],
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["fortitude"],"school":"black","value":5}],
         "description": "<p>Robes imbued with the radiant power of the Goddess. You gain resistance to dark damage and gain a +5 bonus to your Fort Defence against black magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14990,7 +15037,9 @@
     "item": {
       "name": "Magister’s Houppelande",
       "type": "armor",
+      "effects": [{"name":"Magister's Houppelande Resistance","img":"icons/svg/aura.svg","transfer":true,"changes":[{"key":"system.damageAffinities.fire","mode":5,"value":"resistant"},{"key":"system.damageAffinities.ice","mode":5,"value":"resistant"},{"key":"system.damageAffinities.lightning","mode":5,"value":"resistant"},{"key":"system.damageAffinities.earth","mode":5,"value":"resistant"},{"key":"system.damageAffinities.wind","mode":5,"value":"resistant"}]}],
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["fortitude","will"],"value":5}],
         "description": "<p>Reserved for the most elite archmagi, these robes signify one’s status and power within the Aetherion Society. You gain resistance to all elemental damage, and gain a +5 bonus to Fort and Will Defence against spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -15482,6 +15531,7 @@
       "name": "Meister’s Rebec",
       "type": "instrument",
       "system": {
+        "gearRules": [{"kind":"performDefensive","value":-2}],
         "description": "<p>These gilded instruments are reserved for true masters of the musical arts. You can make Perform Instrument checks while silenced. Additionally, while performing defensively, you only suffer a -2 penalty to Perform Instrument checks, rather than the normal -5.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -16204,6 +16254,7 @@
       "name": "Magick Ring",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"damageDiceAtHp","damageClass":"elemental","hp":"quarter","dice":1}],
         "description": "<p>These enchanted rings help magick users tap into their latent power. When you deal elemental damage, while at or below 1/4 your maximum HP, you deal +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16246,6 +16297,7 @@
       "name": "Steel Gorget",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"drAtHp","hp":"quarter","value":5}],
         "description": "<p>This piece of armour guards the neck from vital strikes. While at or below 1/4 your maximum HP, you gain 5 DR. This stacks with all other DR.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16330,6 +16382,7 @@
       "name": "Steel Bracers",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"damageDiceAtHp","damageClass":"physical","hp":"quarter","dice":1}],
         "description": "<p>These armoured bracers have ornate carvings of mighty beasts. When you deal physical damage, while at or below 1/4 your maximum HP, you deal +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16456,6 +16509,7 @@
       "name": "Power Bangle",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"damageDiceAtHp","damageClass":"physical","hp":"max","dice":1}],
         "description": "<p>An enchanted bangle that enhances the wearer’s physical might. When you deal physical damage, while at maximum HP, you deal +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16498,6 +16552,7 @@
       "name": "Power Stone",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"damageDiceAtHp","damageClass":"elemental","hp":"max","dice":1}],
         "description": "<p>The magickal stone on this necklace enhances elemental effects. When you deal elemental damage, while at maximum HP, you deal +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -17257,6 +17312,7 @@
       "name": "Hunter’s Cowl",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"critRange","attack":"ranged","value":1}],
         "description": "<p>While appearing unremarkable, this hood hones the aim of the archer that wears it. Your critical range with ranged weapons is increased by 1 (19-20). This stacks with other abilities and items that increase their critical range.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -17678,6 +17734,7 @@
       "name": "Sage’s Ring",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"spellMpCost","value":5}],
         "description": "<p>These ancient rings are highly sought after by spellcasters wishing to take their power to greater heights. Reduces the MP cost of spells you cast by 5. This cannot reduce a spell’s MP cost to less than 1/2 its base cost.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -17720,6 +17777,7 @@
       "name": "Duelling Glove",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"critRange","attack":"melee","value":1}],
         "description": "<p>A stylish glove, oft worn by flashy duellists. Your combo range with melee weapons is increased by 1 (19-20). This stacks with other abilities and items that increase their combo range.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -17846,6 +17904,7 @@
       "name": "Hand, Hook",
       "type": "prosthetic",
       "system": {
+        "gearRules": [{"kind":"severedArm","value":-2}],
         "description": "<p>A simple hook, oft associated with freebooters and buccaneers. When worn, reduces the penalties of a severed arm to -2, rather than -5. Additionally, treats your unarmed damage, with this hand, as piercing.</p>",
         "quantity": 1,
         "bulk": 0.1,
