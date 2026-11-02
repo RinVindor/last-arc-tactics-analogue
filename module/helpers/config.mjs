@@ -1027,3 +1027,24 @@ LAST_ARC.vehicleMovementTypes = {
   fly: "LASTARC.VehicleMovementFly",
   sail: "LASTARC.VehicleMovementSail"
 };
+
+// Nonheroic characters (Chapter 15, p.249): the townsfolk, guards and
+// labourers of the world. 3 + Vit HP a level, no MP, d10 initiative, no
+// talents or hero points, and their levels don't add to Defences (see
+// LastArcActor#_prepareCharacterData). The sheets' "Add Nonheroic Class"
+// button and create-starter-classes.js both build the class from this.
+LAST_ARC.nonheroicClass = {
+  name: "Nonheroic",
+  page: 249,
+  hitDie: { start: 3, perLevel: 3 },
+  manaDie: { start: 0, perLevel: 0 },
+  initiativeDie: "d10",
+  defenceBonus: { reflex: 0, fortitude: 0, will: 0 },
+  trainedSkills: 4,
+  classSkills: "1-Handed, 2-Handed, Acrobatics, Alchemy, Athletics, Deception, Disable, Light Weapon, Lore (taken individually), Medicine, Perception, Perform (taken individually), Persuasion, Pilot, Ranged, Ride, Smithing, Stealth, Survival, Unarmed",
+  startingTechnicks: [
+    "Armour Proficiency (light)", "Armour Proficiency (heavy)", "Shield Proficiency", "Skill Focus", "Skill Training",
+    "Weapon Proficiency (axes)", "Weapon Proficiency (bludgeons)", "Weapon Proficiency (bows)", "Weapon Proficiency (crossbows)",
+    "Weapon Proficiency (knives)", "Weapon Proficiency (polearms)", "Weapon Proficiency (swords)"
+  ]
+};

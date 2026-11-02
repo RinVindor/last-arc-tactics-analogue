@@ -1,6 +1,6 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 
-const { HTMLField, StringField, NumberField, SchemaField, ArrayField } = foundry.data.fields;
+const { HTMLField, StringField, NumberField, SchemaField, ArrayField, BooleanField } = foundry.data.fields;
 
 /**
  * Shared data model for both the "class" and "advancedClass" Item types
@@ -68,6 +68,11 @@ export default class LastArcClassData extends foundry.abstract.TypeDataModel {
       description: new HTMLField({ required: false, initial: "" }),
 
       level: new NumberField({ required: true, integer: true, initial: 1, min: 1 }),
+
+      // Nonheroic (Chapter 15, p.249): these levels don't add to Defences,
+      // and a character with only nonheroic levels gets no hero points
+      // (see LastArcActor#_prepareCharacterData).
+      nonheroic: new BooleanField({ required: true, initial: false }),
 
       hitDie: new SchemaField({
         start: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),

@@ -41,6 +41,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       changeTab: LastArcCharacterSheet.#onChangeTab,
       changeMainTab: LastArcCharacterSheet.#onChangeMainTab,
       itemCreate: LastArcCharacterSheet.#onItemCreate,
+      createNonheroicClass: LastArcCharacterSheet.#onCreateNonheroicClass,
       itemEdit: LastArcCharacterSheet.#onItemEdit,
       itemDelete: LastArcCharacterSheet.#onItemDelete,
       itemRollAttack: LastArcCharacterSheet.#onItemRollAttack,
@@ -1166,6 +1167,41 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       type: game.i18n.localize(`TYPES.Item.${type}`)
     });
     await Item.create({ name, type }, { parent: this.actor });
+  }
+
+  /**
+   * Add the Nonheroic class (Chapter 15, p.249). Copies the world's own
+   * "Nonheroic" class item when there is one (it carries the Starting
+   * Technicks feature); otherwise builds it from LAST_ARC.nonheroicClass.
+   */
+  static async #onCreateNonheroicClass() {
+    const n = LAST_ARC.nonheroicClass;
+    const world = game.items.find(i => i.type === "class" && i.system.nonheroic);
+    let data;
+    if (world) {
+      data = world.toObject();
+      delete data._id; delete data.folder; delete data.sort; delete data.ownership;
+      data.system.level = 1;
+    } else {
+      data = {
+        name: n.name,
+        type: "class",
+        system: {
+          description: `<p>${game.i18n.localize("LASTARC.NonheroicDescription")}</p>`
+            + `<p><strong>${game.i18n.localize("LASTARC.ClassSkills")}</strong> (${game.i18n.format("LASTARC.TrainedInPlusInt", { count: n.trainedSkills })}): ${n.classSkills}.</p>`
+            + `<p><strong>${game.i18n.localize("LASTARC.StartingTechnicks")}</strong>: ${game.i18n.format("LASTARC.NonheroicStartingTechnicks", { list: n.startingTechnicks.join(", ") })}</p>`
+            + `<p><em>Rules Cyclopedia, p.${n.page}.</em></p>`,
+          level: 1,
+          nonheroic: true,
+          hitDie: n.hitDie,
+          manaDie: n.manaDie,
+          initiativeDie: n.initiativeDie,
+          defenceBonus: n.defenceBonus,
+          trainedSkills: n.trainedSkills
+        }
+      };
+    }
+    await Item.create(data, { parent: this.actor });
   }
 
   static #onItemEdit(event, target) {

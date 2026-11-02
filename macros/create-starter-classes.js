@@ -14,14 +14,12 @@
  * create-advanced-classes.js (17 classes) and create-summoner.js
  * (Summoner).
  *
- * None of the six come with their real Chapter 3 level-by-level
- * features (Talents, Bonus Technicks, etc.) built in yet — those aren't
- * simple flat bonuses, so they aren't seeded here. Create each one as
- * its own "Class Feature" Item (Items sidebar > Create Item > type
- * "Class Feature") and drag it onto the matching Class item's General
- * tab to reference it; a feature with numeric bonuses set (HP/MP/
- * Defence/Trained Skills) is then applied automatically once a
- * character's level in that class reaches it.
+ * Also creates the Nonheroic class (Chapter 15, p.249) for NPCs, with
+ * its one feature: a Starting Technicks choice.
+ *
+ * The six classes' level-by-level features (Talents, Bonus Technicks,
+ * Starting Technicks) come from create-class-features.js. Whichever of
+ * the two macros runs second links them onto the class items.
  *
  * Safe to re-run: every class is matched by name first and reused rather
  * than duplicated, and the folder is reused if it already exists.
@@ -107,6 +105,24 @@ const CLASSES = [
   }
 ];
 
+// Nonheroic characters (Chapter 15, p.249) — kept in step with
+// LAST_ARC.nonheroicClass in module/helpers/config.mjs.
+const NONHEROIC = {
+  name: "Nonheroic",
+  page: 249,
+  hitDie: { start: 3, perLevel: 3 },
+  manaDie: { start: 0, perLevel: 0 },
+  initiativeDie: "d10",
+  defenceBonus: { reflex: 0, fortitude: 0, will: 0 },
+  trainedSkills: 4,
+  classSkills: "1-Handed, 2-Handed, Acrobatics, Alchemy, Athletics, Deception, Disable, Light Weapon, Lore (taken individually), Medicine, Perception, Perform (taken individually), Persuasion, Pilot, Ranged, Ride, Smithing, Stealth, Survival, Unarmed",
+  startingTechnicks: [
+    "Armour Proficiency (light)", "Armour Proficiency (heavy)", "Shield Proficiency", "Skill Focus", "Skill Training",
+    "Weapon Proficiency (axes)", "Weapon Proficiency (bludgeons)", "Weapon Proficiency (bows)", "Weapon Proficiency (crossbows)",
+    "Weapon Proficiency (knives)", "Weapon Proficiency (polearms)", "Weapon Proficiency (swords)"
+  ]
+};
+
 (async () => {
   const SYSTEM_ID = "last-arc-tactics-analogue";
   if (game.system.id !== SYSTEM_ID) {
@@ -155,8 +171,60 @@ const CLASSES = [
     created = await Item.createDocuments(toCreate);
   }
 
+  // ----- Nonheroic (Chapter 15, p.249): townsfolk, guards and other NPCs -----
+  let nonheroic = game.items.find(i => i.type === "class" && i.name === NONHEROIC.name);
+  if (!nonheroic) {
+    nonheroic = await Item.create({
+      name: NONHEROIC.name,
+      type: "class",
+      folder: classesFolder.id,
+      system: {
+        description: `<p>Nonheroic characters are the merchants, labourers and everyday citizens of the world. They don't gain talents or hero points, their nonheroic levels don't add to their Defences, and they gain one attribute increase every 4th level instead of two. They gain technicks normally as they level.</p>`
+          + `<p><strong>Class Skills</strong> (trained in ${NONHEROIC.trainedSkills} + Int modifier): ${NONHEROIC.classSkills}.</p>`
+          + `<p><em>Rules Cyclopedia, Nonheroic Characters (p.${NONHEROIC.page}).</em></p>`,
+        level: 1,
+        nonheroic: true,
+        hitDie: NONHEROIC.hitDie,
+        manaDie: NONHEROIC.manaDie,
+        initiativeDie: NONHEROIC.initiativeDie,
+        defenceBonus: NONHEROIC.defenceBonus,
+        trainedSkills: NONHEROIC.trainedSkills
+      }
+    });
+    created.push(nonheroic);
+  } else skipped.push(NONHEROIC.name);
+  // Its one feature: three starting technicks picked from a list.
+  const featuresRoot = await getOrCreateFolder("Class Features");
+  const nonheroicFolder = await getOrCreateFolder(NONHEROIC.name, featuresRoot.id);
+  const startingName = `${NONHEROIC.name}: Starting Technicks`;
+  if (!game.items.some(i => i.type === "classFeature" && i.name === startingName)) {
+    await Item.create({
+      name: startingName, type: "classFeature", folder: nonheroicFolder.id,
+      system: {
+        level: 1,
+        description: `<p>Choose three starting technicks from: ${NONHEROIC.startingTechnicks.join(", ")}.</p><p>Drag each chosen Technick onto the character sheet.</p>`
+      }
+    });
+  }
+
+  // ----- Link each class's Class Features ("Bard: Talent (Level 1)", ...)
+  // when create-class-features.js ran before this macro did. -----
+  let linked = 0;
+  for (const name of [...CLASSES.map(c => c.name), NONHEROIC.name]) {
+    const classItem = game.items.find(i => i.type === "class" && i.name === name);
+    if (!classItem) continue;
+    const current = Array.isArray(classItem.system.featureUuids) ? [...classItem.system.featureUuids] : [];
+    const missing = game.items
+      .filter(i => i.type === "classFeature" && i.name.startsWith(`${name}: `) && !current.includes(i.uuid))
+      .map(i => i.uuid);
+    if (!missing.length) continue;
+    await classItem.update({ "system.featureUuids": [...current, ...missing] });
+    linked += missing.length;
+  }
+
   const message = `<div class="last-arc-attack"><strong>Create Starter Classes</strong>`
     + `<div class="attack-note">Created ${created.length} class${created.length === 1 ? "" : "es"}${skipped.length ? `, skipped ${skipped.length} already present` : ""}.</div>`
+    + (linked ? `<div class="attack-note">Linked ${linked} Class Feature(s) onto their classes.</div>` : "")
     + `<div class="attack-note">Filed into the Classes folder in the Items sidebar — drag any onto a character or NPC sheet to add that class.</div></div>`;
 
   ui.notifications.info(`Last Arc: created ${created.length} starter Class item(s)${skipped.length ? `, skipped ${skipped.length} existing` : ""}.`);

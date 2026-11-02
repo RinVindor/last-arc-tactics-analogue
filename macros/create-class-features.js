@@ -36,7 +36,10 @@
  * Finally, for each class whose world Class item already exists
  * (created by create-starter-classes.js — Bard/Initiate/Mage/Ranger/
  * Rogue/Warrior), this macro references that class's 21 new Class
- * Features onto it automatically — nothing left to drag by hand.
+ * Features onto it automatically — nothing left to drag by hand. Run
+ * in the other order, create-starter-classes.js links them instead.
+ * Re-running it also links any class item that's missing its features
+ * and gives each "Talent (Level N)" feature its talent pick.
  *
  * Safe to re-run: every Item is matched by name+type first and reused
  * rather than duplicated, and a Class item's featureUuids only gets a
@@ -268,8 +271,12 @@
     for (const level of TALENT_LEVELS) {
       const feature = await findOrCreate("classFeature", `${cls.name}: Talent (Level ${level})`, {
         description: `<p>Choose one talent from any ${cls.name} Talent Tree you meet the prerequisites for. No talent may be taken more than once unless it says otherwise.</p><p>Drag your chosen Talent item onto your character sheet (Main &gt; Classes &gt; Talents) once you've picked it.</p>`,
-        level
+        level,
+        talentPicksBonus: 1
       }, ICON_FEATURE, classFeatureFolder.id);
+      // Earlier runs made these without the pick, so the sheet's Talents
+      // counter never grew with base-class levels.
+      if ((feature.system.talentPicksBonus ?? 0) !== 1) await feature.update({ "system.talentPicksBonus": 1 });
       featureUuids.push(feature.uuid);
     }
 

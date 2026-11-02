@@ -1244,6 +1244,10 @@
     <div class="field-row">
       <label>Level</label>
       <input type="number" name="system.level" value="{{system.level}}" min="1">
+      {{#if (eq item.type "class")}}
+      <label title="{{localize 'LASTARC.NonheroicHint'}}">{{localize "LASTARC.Nonheroic"}}</label>
+      <input type="checkbox" name="system.nonheroic" {{checked system.nonheroic}} title="{{localize 'LASTARC.NonheroicHint'}}">
+      {{/if}}
     </div>
     <div class="field-row">
       <label>Hit Die (start)</label>
