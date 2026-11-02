@@ -150,16 +150,46 @@ export function hasFeature(actor, name) {
     && (i.system.features ?? []).some(f => f?.name === name && (f.system?.level ?? 1) <= (i.system.level ?? 1)));
 }
 
-/** How many unlocked ranks of a ranked class feature ("Advolution 1", "Advolution 2") the actor has. */
+/**
+ * How many unlocked ranks of a ranked class feature ("Advolution 1", "Advolution 2") the actor has.
+ * A loose feature item counts as its printed rank, so an NPC Codex actor
+ * carrying only "Army of Darkness 5" is rank 5.
+ */
 export function featureRank(actor, name) {
-  const pattern = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s+\\d+)?$`);
+  const pattern = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s+(\\d+))?$`);
   let rank = 0;
+  let looseCount = 0;
+  let looseMax = 0;
   for (const i of actor?.items ?? []) {
     if (["class", "advancedClass"].includes(i.type)) {
       rank += (i.system.features ?? []).filter(f => pattern.test(f?.name ?? "") && (f.system?.level ?? 1) <= (i.system.level ?? 1)).length;
-    } else if (["classFeature", "talent"].includes(i.type) && pattern.test(i.name)) rank++;
+    } else if (["classFeature", "talent"].includes(i.type)) {
+      const m = i.name.match(pattern);
+      if (!m) continue;
+      looseCount++;
+      looseMax = Math.max(looseMax, Number(m[1] ?? 1));
+    }
   }
-  return rank;
+  return rank + Math.max(looseCount, looseMax);
+}
+
+/**
+ * The actor's level in a class by name: a class or advanced-class item of
+ * that name, or else the NPC Codex's single stand-in class item, whose name
+ * lists every class ("Initiate 9 / Necromancer 10").
+ */
+export function classLevelOf(actor, name) {
+  const items = actor?.items ?? [];
+  const cls = items.find(i => ["class", "advancedClass"].includes(i.type) && i.name === name);
+  if (cls) return cls.system.level ?? 1;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`(?:^|/)\\s*${escaped}\\s+(\\d+)\\s*(?:/|$)`);
+  for (const i of items) {
+    if (i.type !== "class") continue;
+    const m = i.name.match(pattern);
+    if (m) return Number(m[1]);
+  }
+  return 0;
 }
 
 const WORN_TYPES = ["weapon", "armor", "accessory", "instrument", "prosthetic"];

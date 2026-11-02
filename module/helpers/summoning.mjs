@@ -9,7 +9,7 @@ import { buildRecurringEffectData, applyRecurringEffect } from "./recurring-effe
 import { rollD20Contested, postD20Roll, rollExplodingDamage } from "../dice.mjs";
 import { pickPlacement } from "./placement.mjs";
 import { playEffectAt, footprintCenter } from "./animations.mjs";
-import { hasFeature, featureRank } from "./gear-rules.mjs";
+import { hasFeature, featureRank, classLevelOf } from "./gear-rules.mjs";
 
 /**
  * Summoning (Rules Cyclopedia): Summon Elemental (Conjurer talent, p.43),
@@ -71,8 +71,7 @@ export function getSummonDaily(actor) {
 
 /** The summoner's Summoner advanced-class level (0 if none). */
 export function getSummonerClassLevel(actor) {
-  const cls = actor?.items.find(i => i.type === "advancedClass" && i.name === "Summoner");
-  return cls ? (cls.system.level ?? 1) : 0;
+  return classLevelOf(actor, "Summoner");
 }
 
 function hasTalent(actor, name) {
@@ -318,8 +317,7 @@ function isEvil(actor) {
 
 /** The actor's level in an advanced class (0 if none). */
 function advancedClassLevel(actor, name) {
-  const cls = actor?.items.find(i => i.type === "advancedClass" && i.name === name);
-  return cls ? (cls.system.level ?? 1) : 0;
+  return classLevelOf(actor, name);
 }
 
 /**
