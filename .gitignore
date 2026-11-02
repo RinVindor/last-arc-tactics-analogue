@@ -1,0 +1,5 @@
+# Foundry rewrites these every time a pack is opened; only the data files matter.
+packs/**/LOCK
+packs/**/LOG
+packs/**/LOG.old
+packs/**/lost/

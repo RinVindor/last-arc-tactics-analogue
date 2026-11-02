@@ -1,2 +1,2 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Foundry compendium packs are LevelDB databases: never convert line endings.
+packs/** binary
