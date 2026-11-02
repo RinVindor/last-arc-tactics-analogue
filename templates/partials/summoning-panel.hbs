@@ -3,6 +3,7 @@
 <div class="summoning-panel">
   <div class="summoning-header">
     <strong>{{localize "LASTARC.Summoning"}}</strong>
+    <button type="button" class="roll-button" data-action="openSummonMenu"><i class="fa-solid fa-hat-wizard"></i> {{localize "LASTARC.SummonMenuOpen"}}</button>
     {{#if summoning.canSummonAeon}}
     <span class="summoning-meta">
       {{localize "LASTARC.SummonerLevelShort"}} {{summoning.classLevel}} ·
@@ -37,9 +38,9 @@
       <span class="summoning-meta">{{localize "LASTARC.SummonNoIdolsHint"}}</span>
       {{/each}}
     {{/if}}
-    {{#if summoning.canSummonElemental}}
-    <button type="button" class="roll-button" data-action="summonElemental">{{localize "LASTARC.SummonElemental"}}</button>
-    {{/if}}
+    {{#each summoning.creatureModes as |m|}}
+    <button type="button" class="roll-button" data-action="openSummonMenu">{{m.label}}</button>
+    {{/each}}
   </div>
   {{/if}}
   <a class="summoning-reset" data-action="resetSummonDaily" title="{{localize 'LASTARC.SummonResetDailyTooltip'}}"><i class="fa-solid fa-rotate-left"></i> {{localize "LASTARC.SummonResetDaily"}}</a>

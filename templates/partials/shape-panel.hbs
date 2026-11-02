@@ -1,0 +1,23 @@
+{{!-- Beast Shape (Animist talent / Druid) — see helpers/shapeshift.mjs. --}}
+{{#if shapeshift}}
+<div class="summoning-panel shape-panel">
+  <div class="summoning-header">
+    <strong>{{localize "LASTARC.BeastShape"}}</strong>
+    <button type="button" class="roll-button" data-action="openShapeMenu"><i class="fa-solid fa-paw"></i> {{localize "LASTARC.ShapeMenuOpen"}}</button>
+    <span class="summoning-meta">{{localize "LASTARC.ShapeFormsKnown" count=shapeshift.forms.length max=shapeshift.maxForms}} · {{shapeshift.duration}} {{localize "LASTARC.SummonTurns"}}</span>
+  </div>
+  {{#if shapeshift.active}}
+  <div class="summoning-active">
+    <i class="fa-solid fa-paw"></i> {{shapeshift.active.formName}}
+    <span class="summoning-meta">{{shapeshift.active.turnsRemaining}} {{localize "LASTARC.SummonMoreTurns"}}</span>
+    <button type="button" class="roll-button" data-action="revertShape">{{localize "LASTARC.ShapeRevert"}}</button>
+  </div>
+  {{else}}
+  <div class="summoning-buttons">
+    {{#each shapeshift.forms as |f|}}
+    <button type="button" class="roll-button" data-action="openShapeMenu" title="{{f.mpCost}} MP">{{f.name}}</button>
+    {{/each}}
+  </div>
+  {{/if}}
+</div>
+{{/if}}

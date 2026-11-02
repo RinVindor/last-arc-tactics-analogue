@@ -138,9 +138,28 @@ export function stepPenalty(penalty, steps = 1) {
   return PENALTY_STEPS[Math.min(PENALTY_STEPS.length - 1, i + steps)];
 }
 
-/** Whether the actor has a technick, talent or class feature by this name. */
+/**
+ * Whether the actor has a technick, talent or class feature by this name.
+ * Class features usually live on the class itself (system.features, the
+ * ones its level has reached), not as items of their own.
+ */
 export function hasFeature(actor, name) {
-  return !!actor?.items?.some(i => ["technick", "talent", "classFeature"].includes(i.type) && i.name === name);
+  if (!actor?.items) return false;
+  if (actor.items.some(i => ["technick", "talent", "classFeature"].includes(i.type) && i.name === name)) return true;
+  return actor.items.some(i => ["class", "advancedClass"].includes(i.type)
+    && (i.system.features ?? []).some(f => f?.name === name && (f.system?.level ?? 1) <= (i.system.level ?? 1)));
+}
+
+/** How many unlocked ranks of a ranked class feature ("Advolution 1", "Advolution 2") the actor has. */
+export function featureRank(actor, name) {
+  const pattern = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s+\\d+)?$`);
+  let rank = 0;
+  for (const i of actor?.items ?? []) {
+    if (["class", "advancedClass"].includes(i.type)) {
+      rank += (i.system.features ?? []).filter(f => pattern.test(f?.name ?? "") && (f.system?.level ?? 1) <= (i.system.level ?? 1)).length;
+    } else if (["classFeature", "talent"].includes(i.type) && pattern.test(i.name)) rank++;
+  }
+  return rank;
 }
 
 const WORN_TYPES = ["weapon", "armor", "accessory", "instrument", "prosthetic"];

@@ -1,0 +1,63 @@
+{{!-- Summon menu (apps/summon-menu.mjs). --}}
+<div class="summon-menu-body">
+  <p class="summon-menu-meta">{{localize "LASTARC.SummonMenuMp"}}: <strong>{{mp}}</strong></p>
+
+  {{#if ctx.active}}
+  <section class="summon-menu-section">
+    <h3>{{localize "LASTARC.SummonMenuActive"}}</h3>
+    <div class="summon-menu-active">
+      <strong>{{ctx.active.name}}</strong>
+      {{#if ctx.active.hasDuration}}<span class="summoning-meta">{{#if ctx.active.final}}{{localize "LASTARC.SummonFinalTurn"}}{{else}}{{ctx.active.turnsRemaining}} {{localize "LASTARC.SummonMoreTurns"}}{{/if}}</span>{{/if}}
+      <button type="button" data-action="command">{{localize "LASTARC.SummonCommand"}} ({{ctx.commandCostLabel}})</button>
+      <button type="button" data-action="unsummon">{{localize "LASTARC.Unsummon"}}</button>
+    </div>
+    <p class="hint">{{localize "LASTARC.SummonMenuOneAtATime"}}</p>
+  </section>
+  {{/if}}
+
+  {{#if ctx.canSummonAeon}}
+  <section class="summon-menu-section">
+    <h3>{{localize "LASTARC.SummonAeon"}}</h3>
+    <p class="hint">{{localize "LASTARC.SummonerLevelShort"}} {{ctx.classLevel}} · {{ctx.aeonMpCost}} MP · {{ctx.durationTurns}} {{localize "LASTARC.SummonTurns"}} · {{localize "LASTARC.AstralConduit"}} {{ctx.conduitRemaining}}/{{ctx.conduitMax}}</p>
+    <div class="summon-menu-grid">
+      {{#each aeons as |a|}}
+      <button type="button" class="summon-card {{#if a.usedToday}}used-today{{/if}}" data-action="summonAeon" data-aeon="{{a.key}}" {{#if ../ctx.active}}disabled{{/if}}>
+        <span class="summon-card-name">{{a.name}}</span>
+        <span class="summon-card-sub">{{a.title}}{{#if a.element}} · {{a.element}}{{/if}}</span>
+        {{#if a.usedToday}}<span class="summon-card-sub">{{localize "LASTARC.SummonUsesConduit"}}</span>{{/if}}
+      </button>
+      {{else}}
+      <p class="hint">{{localize "LASTARC.SummonNoIdolsHint"}}</p>
+      {{/each}}
+    </div>
+  </section>
+  {{/if}}
+
+  {{#each modes as |m|}}
+  <section class="summon-menu-section">
+    <h3>{{m.label}}</h3>
+    <p class="hint">{{localize "LASTARC.SummonMenuCap" level=m.cap}}</p>
+    {{#if m.canCallOfTheWild}}
+    <label class="summon-menu-toggle"><input type="checkbox" data-action="toggleCallOfTheWild" {{#if m.callOfTheWild}}checked{{/if}}> {{localize "LASTARC.SummonCallOfTheWildToggle"}}</label>
+    {{/if}}
+    {{#if m.canAstralFlow}}
+    <label class="summon-menu-toggle"><input type="checkbox" data-action="toggleAstralFlow" {{#if m.astralFlow}}checked{{/if}}> {{localize "LASTARC.SummonUseAstralFlow"}}</label>
+    {{/if}}
+    <div class="summon-menu-grid">
+      {{#each m.creatures as |c|}}
+      <button type="button" class="summon-card" data-action="summonCreature" data-mode="{{m.mode}}" data-id="{{c.id}}" {{#if ../../ctx.active}}disabled{{/if}}>
+        <img src="{{c.img}}" alt="">
+        <span class="summon-card-name">{{c.name}}</span>
+        <span class="summon-card-sub">{{localize "LASTARC.Level"}} {{c.level}} · {{c.size}} · {{c.mp}} MP</span>
+      </button>
+      {{else}}
+      <p class="hint">{{localize "LASTARC.SummonMenuNoCreatures"}}</p>
+      {{/each}}
+    </div>
+  </section>
+  {{/each}}
+
+  {{#unless hasAnything}}
+  <p class="hint">{{localize "LASTARC.SummonMenuNothing"}}</p>
+  {{/unless}}
+</div>

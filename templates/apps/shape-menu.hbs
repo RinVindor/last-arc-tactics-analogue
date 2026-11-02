@@ -1,0 +1,49 @@
+{{!-- Beast Shape menu (apps/shape-menu.mjs). --}}
+<div class="summon-menu-body">
+  <p class="summon-menu-meta">
+    {{localize "LASTARC.SummonMenuMp"}}: <strong>{{mp}}</strong> ·
+    {{localize "LASTARC.ShapeFormsKnown" count=ctx.forms.length max=ctx.maxForms}} ·
+    {{ctx.duration}} {{localize "LASTARC.SummonTurns"}}
+  </p>
+
+  {{#if ctx.active}}
+  <section class="summon-menu-section">
+    <h3>{{localize "LASTARC.ShapeActive"}}</h3>
+    <div class="summon-menu-active">
+      <strong>{{ctx.active.formName}}</strong>
+      <span class="summoning-meta">{{ctx.active.turnsRemaining}} {{localize "LASTARC.SummonMoreTurns"}}</span>
+      <button type="button" data-action="revert">{{localize "LASTARC.ShapeRevert"}}</button>
+    </div>
+    <p class="hint">{{localize "LASTARC.ShapeRevertHint"}}</p>
+  </section>
+  {{/if}}
+
+  <section class="summon-menu-section">
+    <h3>{{localize "LASTARC.ShapeForms"}}</h3>
+    <div class="summon-menu-grid">
+      {{#each ctx.forms as |f|}}
+      <div class="summon-card shape-card {{#if f.missing}}missing{{/if}}">
+        <img src="{{f.img}}" alt="">
+        <span class="summon-card-name">{{f.name}}</span>
+        <span class="summon-card-sub">{{localize "LASTARC.Level"}} {{f.level}} · {{f.sizeLabel}} · {{f.mpCost}} MP</span>
+        <div class="shape-card-buttons">
+          <button type="button" data-action="take" data-index="{{f.index}}" {{#if ../ctx.active}}disabled{{/if}} {{#if f.missing}}disabled{{/if}}>{{localize "LASTARC.ShapeTake"}}</button>
+          <a data-action="forget" data-index="{{f.index}}" title="{{localize 'LASTARC.ShapeForget'}}"><i class="fa-solid fa-trash"></i></a>
+        </div>
+        {{#if f.missing}}<span class="summon-card-sub">{{localize "LASTARC.ShapeMissingSource"}}</span>{{/if}}
+      </div>
+      {{else}}
+      <p class="hint">{{localize "LASTARC.ShapeNoForms"}}</p>
+      {{/each}}
+    </div>
+  </section>
+
+  <section class="summon-menu-section">
+    <h3>{{localize "LASTARC.ShapeLearn"}}</h3>
+    <p class="hint">{{localize "LASTARC.ShapeLearnHint" sizes=ctx.sizes}}</p>
+    {{#if full}}<p class="hint">{{localize "LASTARC.ShapeLearnFull"}}</p>{{/if}}
+    <button type="button" data-action="learn" {{#unless targetName}}disabled{{/unless}}>
+      {{#if targetName}}{{localize "LASTARC.ShapeLearnTarget" name=targetName}}{{else}}{{localize "LASTARC.ShapeTargetBeast"}}{{/if}}
+    </button>
+  </section>
+</div>
