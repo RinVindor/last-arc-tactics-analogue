@@ -9,6 +9,7 @@ import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
 import { starSignSkillBonus } from "../helpers/zodiac.mjs";
 import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
+import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty } from "../helpers/gear-rules.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -407,6 +408,8 @@ export default class LastArcActor extends Actor {
     // injury ActiveEffects helpers/injuries.mjs creates. Read below by
     // skills, Bulk, and speed, and by rollAttribute/shiftBreakGauge. -----
     const injuries = getInjurySummary(this);
+    // Persistent steps from cursed gear (Bloodstring Lyre), for the encounter.
+    injuries.persistentSteps += this.getFlag(game.system.id, "gearPersistentSteps") ?? 0;
     system.injuries = injuries;
 
     // ----- Equipped armour: find the most-restrictive Max Agility Bonus
@@ -425,6 +428,8 @@ export default class LastArcActor extends Actor {
     let equippedShieldSkill = equippedShield?.system.skill || null;
     if (equippedShieldSkill === "twoHanded" && system.attributes.str.total >= 15) equippedShieldSkill = "oneHanded";
     system.equippedShieldSkill = equippedShieldSkill;
+    // The shield's own bonus column (Chapter 7), added to Block rolls.
+    system.equippedShieldBlockBonus = equippedShield?.system.blockBonus ?? 0;
 
     // Armour Training ("treat the max Agi bonus of light armour as 1
     // higher... If you are not proficient in the armour you are
@@ -740,6 +745,20 @@ export default class LastArcActor extends Actor {
         + (injuries.checkPenalty[skill.attribute] ?? 0);
     }
 
+    // ----- Skill fields (Chapter 5): each Lore field / Perform category is
+    // its own skill. It starts from the base skill's untrained total (so
+    // every general bonus to Lore or Perform still applies), then adds its
+    // own Trained bonus, misc, and any gear bonus for that field. -----
+    system.skillFieldTotals = (system.skillFields ?? []).map((f, index) => {
+      const base = system.skills[f.skill];
+      if (!base) return { ...f, index, total: 0 };
+      const baseTrained = (base.trained && base.isClassSkill) ? LAST_ARC.trainedSkillBonus : 0;
+      const label = LAST_ARC.skillFields[f.skill]?.[f.field] ?? f.field;
+      const total = base.total - baseTrained + (f.trained ? LAST_ARC.trainedSkillBonus : 0) + (f.misc ?? 0)
+        + skillFieldBonus(this, f.skill, f.field);
+      return { ...f, index, label, total };
+    });
+
     // ----- Weapon Skills (Chapter 5): non-proficient use applies a flat
     // penalty rather than a Trained bonus; also affected by Break Gauge
     // and Armour Check Penalty (every Weapon Skill is on that list). -----
@@ -861,17 +880,50 @@ export default class LastArcActor extends Actor {
   async rollSkill(skillKey) {
     const skill = this.system.skills[skillKey];
     const label = game.i18n.localize(LAST_ARC.skills[skillKey].label);
+    // Snipe (Chapter 5): right after a ranged attack this turn, offer the
+    // -10 (Scout's Bow: -5) to stay hidden, pre-ticked.
+    const extra = (skillKey === "stealth" && this.getFlag(game.system.id, "rangedAttackThisTurn"))
+      ? [{ source: game.i18n.localize("LASTARC.Snipe"), value: snipePenalty(this), label: game.i18n.localize("LASTARC.SnipeLabel"), checked: true }]
+      : [];
+    const situational = await askSituationalBonus(this, skillKey, label, extra);
+    if (situational === null) return null;
     return rollLastArcCheck({
       actor: this,
       parts: ["@total"],
-      data: { total: skill.total },
-      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }),
+      data: { total: skill.total + situational.value },
+      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note,
       // Curse: Misfortune (Chapter 13) automatically forces a reroll-
       // keep-lower on "attack rolls and skill checks" — this is a real
       // named Skill check, so it's in scope (rollAttribute/
       // rollWeaponSkill/rollDefence below deliberately are not).
       misfortuneApplies: true
     });
+  }
+
+  /**
+   * Roll one Lore field or Perform category (system.skillFields[index]).
+   * @param {number} index
+   */
+  async rollSkillField(index) {
+    const field = this.system.skillFieldTotals?.[index];
+    if (!field) return null;
+    const label = `${game.i18n.localize(LAST_ARC.skills[field.skill]?.label ?? field.skill)} (${field.label})`;
+    const situational = await askSituationalBonus(this, field.skill, label);
+    if (situational === null) return null;
+    const roll = await rollLastArcCheck({
+      actor: this,
+      parts: ["@total"],
+      data: { total: field.total + situational.value },
+      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note,
+      misfortuneApplies: true
+    });
+    // Bloodstring Lyre: a natural 1 on a Perform (Instrument) check.
+    if (field.skill === "perform") {
+      const source = await persistentBreakOnNatural1(this, field.field, roll?.dice?.[0]?.total);
+      if (source) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content: `<div class="last-arc-attack"><div class="attack-note">${
+        game.i18n.format("LASTARC.GearPersistentBreak", { item: source, name: this.name })}</div></div>` });
+    }
+    return roll;
   }
 
   /**
@@ -1013,8 +1065,10 @@ export default class LastArcActor extends Actor {
    * @param {string|null} [options.damageType] A LAST_ARC.damageTypes key to check against system.damageAffinities.
    * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, tempBefore:number, tempAfter:number, absorbedByTemp:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean, affinity:string, immune:boolean}>}
    */
-  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null } = {}) {
-    const affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
+  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false } = {}) {
+    let affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
+    // A slayer weapon "treats" its quarry as weak (gear-rules.mjs#slayerApplies).
+    if (forceWeak && affinity !== "immune") affinity = "weak";
 
     if (affinity === "immune") {
       const hp = this.system.resources.hp;
@@ -1047,7 +1101,9 @@ export default class LastArcActor extends Actor {
       adjustedAmount *= 0.5;
     }
 
-    const dr = ignoreDR ? 0 : (this.system.damageReduction?.total ?? 0);
+    // Gear rules: extra DR at or below 1/4 HP, or against ranged weapons
+    // (helpers/gear-rules.mjs#extraDR).
+    const dr = ignoreDR ? 0 : (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value;
     const damageDealt = Math.max(0, Math.round(adjustedAmount) - dr);
 
     const hp = this.system.resources.hp;
@@ -1425,6 +1481,12 @@ export default class LastArcActor extends Actor {
    */
   async resetActions() {
     await this.unsetFlag(game.system.id, "blocksThisRound");
+    // Charging and fighting defensively last until the start of your next turn.
+    await this.unsetFlag(game.system.id, "charging");
+    await this.unsetFlag(game.system.id, "fightingDefensively");
+    await this.unsetFlag(game.system.id, "rangedAttackThisTurn");
+    const turnEffects = this.effects.filter(e => e.getFlag(game.system.id, "turnEffect")).map(e => e.id);
+    if (turnEffects.length) await this.deleteEmbeddedDocuments("ActiveEffect", turnEffects);
     return this.update({
       "system.actionEconomy.primaryUsed": false,
       "system.actionEconomy.secondaryUsed": false,

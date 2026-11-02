@@ -111,6 +111,13 @@
       <input type="number" name="system.crafting.material3.quantity" value="{{system.crafting.material3.quantity}}" min="1">
     </div>
 
+    <div class="field-row description" style="margin-top: 4px;">
+      <label title="{{localize 'LASTARC.GearRulesHint'}}">{{localize "LASTARC.GearRules"}}</label>
+    </div>
+    <div class="field-row">
+      <textarea class="always-editable" data-gear-rules rows="3" title="{{localize 'LASTARC.GearRulesHint'}}">{{gearRulesJson}}</textarea>
+    </div>
+
     {{#if aetheryteEnabled}}
     <div class="field-row description" style="margin-top: 4px;">
       <label>{{localize "LASTARC.ShardInfusions"}}</label>
@@ -148,6 +155,9 @@
       </select>
     </div>
     <div class="field-row">
+      <label>Atk Bonus</label>
+      <input type="number" class="narrow-input" name="system.attackBonus" value="{{system.attackBonus}}"
+             title="The weapon table's Atk Bonus column (Chapter 7), added to every attack roll with this weapon.">
       <label>Damage Formula</label>
       <input type="text" name="system.damage.formula" value="{{system.damage.formula}}">
       <label>Damage Type</label>
@@ -234,6 +244,9 @@
         <option value="shield" {{#if (eq system.category "shield")}}selected{{/if}}>Shield</option>
       </select>
       {{#if (eq system.category "shield")}}
+      <label>Block Bonus</label>
+      <input type="number" class="narrow-input" name="system.blockBonus" value="{{system.blockBonus}}"
+             title="The shield table's bonus column (Chapter 7), added to Block rolls with this shield.">
       <label>Block Skill</label>
       <select name="system.skill" title="Which Weapon Skill resolves this shield's Block roll (Chapter 7's Shield Sizes).">
         <option value="" {{#unless system.skill}}selected{{/unless}}></option>

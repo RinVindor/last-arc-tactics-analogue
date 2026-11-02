@@ -3,6 +3,8 @@ import { RECURRING_FLAG, buildRecurringEffectData, applyRecurringEffect } from "
 import { hasAdditionalTrait } from "./helpers/additional-traits.mjs";
 import { getRollOptions, rollOptionNotesHtml } from "./apps/roll-options-dialog.mjs";
 import { zodiacRollMode, singleTarget } from "./helpers/zodiac.mjs";
+import { critThreshold, itemRules, wornRules, itemRuleSum, wornRuleSum, breakOnNatural1, hpDamageDice, addDice, diceCount, spellcraftBonus, spellMpReduction, spellDamageRules, spellDefenceAdjustment, poisonDefenceBonus, confirmGearRule, hasFeature, performHealRules, performWhileSilenced, persistentBreakOnNatural1, stepPenalty, explodedDiceCount, damageTakenRules, effectiveDamageType, setDieSize, slayerApplies, blockRerollRules } from "./helpers/gear-rules.mjs";
+import { getActorToken, squaresBetween, weaponReach } from "./helpers/threat.mjs";
 
 // Chapter 7: "a poison fades if it fails to beat the target's Fortitude
 // Defence 2 turns in a row" — every book poison uses this same
@@ -174,7 +176,7 @@ export async function rollLastArcCheck({ actor, parts = [], data = {}, flavor = 
  * @param {boolean} [options.isRanged]     Whether this is a ranged attack — affects the Prone bonus/penalty below.
  * @returns {Promise<{roll: Roll, natural: number|null, outcome: string, targetDefence: number|null, target: Token|null}>}
  */
-async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0, attackerName = "", isRanged = false } = {}) {
+async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, fixedDefence = null, defenceBonus = 0, attackerName = "", isRanged = false, critThreshold = 20, blockPenalty = 0, rerollOnes = false, weaponUuid = null, damageType = null } = {}) {
   const target = Array.from(game.user.targets)[0];
   const targetActor = target?.actor;
 
@@ -209,7 +211,17 @@ async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, f
     concealmentPenalty = Math.max(concealmentPenalty, -2);
   }
 
-  const roll = await rollD20Contested("1d20 + @total + @modifier", { total: skillTotal, modifier: modifier + concealmentPenalty }, actor, { zodiac: true });
+  let roll = await rollD20Contested("1d20 + @total + @modifier", { total: skillTotal, modifier: modifier + concealmentPenalty }, actor, { zodiac: true });
+  // Gear that rerolls natural 1s "until a natural 2 or higher is
+  // achieved" (Failnaught, Ogre Shield) — not while cursed with
+  // Misfortune, which forbids rerolling d20s.
+  let rerolledOnes = 0;
+  if (rerollOnes && !actor?.statuses?.has("cursedMisfortune")) {
+    while (roll.dice[0]?.total === 1 && rerolledOnes < 20) {
+      roll = await rollD20Contested("1d20 + @total + @modifier", { total: skillTotal, modifier: modifier + concealmentPenalty }, actor, { zodiac: true });
+      rerolledOnes++;
+    }
+  }
   const natural = roll.dice[0]?.total ?? null;
 
   const realDefence = targetActor?.system?.defences?.reflex?.total ?? null;
@@ -226,15 +238,84 @@ async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, f
     : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment : null);
 
   let outcome = "unknown";
-  if (natural === 20) outcome = "critical";
+  // Gear can widen the critical/combo range (e.g. 19-20) — see
+  // helpers/gear-rules.mjs#critThreshold.
+  if (natural !== null && natural >= critThreshold) outcome = "critical";
   else if (natural === 1) outcome = "fumble";
   else if (targetDefence !== null) outcome = roll.total >= targetDefence ? "hit" : "miss";
 
   if (targetActor) {
-    await targetActor.setFlag(game.system.id, "incomingAttack", { total: roll.total, attackerName });
+    await targetActor.setFlag(game.system.id, "incomingAttack", incomingAttackData(roll.total, { actor, attackerName, blockPenalty, weaponUuid, isRanged, damageType }));
   }
 
-  return { roll, natural, outcome, targetDefence, target, concealmentPenalty };
+  return { roll, natural, outcome, targetDefence, target, concealmentPenalty, rerolledOnes };
+}
+
+/**
+ * The incoming-attack record a Block or Parry reacts to: the attack's
+ * total, who made it and with what, and (once damage is rolled) the
+ * damage it dealt, so a successful Block or Parry can undo it. `damage`
+ * is reset to null explicitly because setFlag merges into the old record.
+ */
+function incomingAttackData(total, { actor = null, attackerName = "", blockPenalty = 0, weaponUuid = null, isRanged = false, damageType = null } = {}) {
+  return { total, attackerName, attackerUuid: actor?.uuid ?? null, blockPenalty, weaponUuid, ranged: isRanged, damageType, damage: null };
+}
+
+/**
+ * Note the damage an attack just dealt on the target's incoming-attack
+ * record, if that record is this attacker's (see incomingAttackData).
+ */
+async function recordIncomingDamage(attacker, targetActor, result, extraSteps = 0) {
+  const incoming = targetActor?.getFlag(game.system.id, "incomingAttack");
+  if (!incoming || incoming.damage || !attacker || incoming.attackerUuid !== attacker.uuid || result.immune) return;
+  await targetActor.setFlag(game.system.id, "incomingAttack", {
+    damage: {
+      dealt: result.damageDealt,
+      hp: result.hpBefore - result.hpAfter,
+      temp: (result.tempBefore ?? 0) - (result.tempAfter ?? 0),
+      steps: (result.gaugeShifted ? 1 : 0) + extraSteps
+    }
+  });
+}
+
+/**
+ * A successful Block or Parry "is treated as if it did not beat your Ref
+ * Defence": give back the HP, temporary HP and Break Gauge steps the
+ * blocked attack's damage took (rolled automatically when it hit).
+ * @returns {Promise<number|null>} The damage it had dealt, or null if none was recorded.
+ */
+async function undoIncomingDamage(actor, incoming) {
+  const d = incoming?.damage;
+  if (!d) return null;
+  const hp = actor.system.resources.hp;
+  await actor.update({
+    "system.resources.hp.value": Math.min(hp.max, hp.value + (d.hp ?? 0)),
+    "system.resources.hp.temp": (hp.temp ?? 0) + (d.temp ?? 0),
+    "system.breakGauge.value": Math.max(0, (actor.system.breakGauge.value ?? 0) - (d.steps ?? 0))
+  });
+  await actor.setFlag(game.system.id, "incomingAttack", { damage: { ...d, undone: true, hp: 0, temp: 0, steps: 0 } });
+  return d.dealt ?? 0;
+}
+
+/**
+ * The Ref Defence an attack roll is compared against for one more
+ * target of the same roll (Cleave, Volley): its real Ref Defence with
+ * the Prone adjustment, the same as resolveAttackRoll's first target.
+ * Also records the roll as that target's incoming attack, so it can
+ * Block or Parry it.
+ */
+async function resolveExtraTarget(target, roll, { actor = null, isRanged = false, critThreshold = 20, attackerName = "", blockPenalty = 0, weaponUuid = null, damageType = null } = {}) {
+  const targetActor = target?.actor;
+  const realDefence = targetActor?.system?.defences?.reflex?.total ?? null;
+  const prone = targetActor?.statuses?.has("prone") ? (isRanged ? 5 : -5) : 0;
+  const targetDefence = realDefence !== null ? realDefence + prone : null;
+  const natural = roll.dice[0]?.total ?? null;
+  let outcome = "unknown";
+  if (natural !== null && natural >= critThreshold) outcome = "critical";
+  else if (natural === 1) outcome = "fumble";
+  else if (targetDefence !== null) outcome = roll.total >= targetDefence ? "hit" : "miss";
+  if (targetActor) await targetActor.setFlag(game.system.id, "incomingAttack", incomingAttackData(roll.total, { actor, attackerName, blockPenalty, weaponUuid, isRanged, damageType }));
+  return { target, targetDefence, outcome };
 }
 
 /**
@@ -288,16 +369,22 @@ function applyExplodingModifier(formula, explodeThreshold = 0) {
  * @param {number} [options.explodeExtraDice]  Defaults to 1 (NOTE 7's normal rule).
  * @param {Actor} [options.actor]     For posting any follow-up explosion rolls to chat.
  * @param {string} [options.flavor]   Flavor text for a follow-up explosion roll.
- * @returns {Promise<{roll: Roll, total: number}>}  `roll` is the base roll (for the caller's own chat message); `total` includes every exploded die.
+ * @returns {Promise<{roll: Roll, total: number, exploded: number}>}  `roll` is the base roll (for the caller's own chat message); `total` includes every exploded die; `exploded` counts the dice that exploded.
  */
 export async function rollExplodingDamage(formula, data = {}, { explodeThreshold = 0, explodeExtraDice = 1, actor = null, flavor = "" } = {}) {
+  // An explosion that generates no dice (Shielded Armour) doesn't explode.
+  if (explodeExtraDice <= 0) {
+    const roll = await new Roll(formula, data).evaluate();
+    return { roll, total: roll.total, exploded: 0 };
+  }
   if (explodeExtraDice <= 1) {
     const roll = await new Roll(applyExplodingModifier(formula, explodeThreshold), data).evaluate();
-    return { roll, total: roll.total };
+    return { roll, total: roll.total, exploded: explodedDiceCount(roll) };
   }
 
   const roll = await new Roll(formula, data).evaluate();
   let total = roll.total;
+  let exploded = 0;
 
   let queue = roll.dice.map(term => ({ faces: term.faces, results: term.results }));
   while (queue.length) {
@@ -305,6 +392,7 @@ export async function rollExplodingDamage(formula, data = {}, { explodeThreshold
     for (const { faces, results } of queue) {
       const threshold = explodeThreshold > 0 ? explodeThreshold : faces;
       const explosionCount = results.filter(r => r.result >= threshold).length;
+      exploded += explosionCount;
       for (let i = 0; i < explosionCount; i++) {
         const extraRoll = await new Roll(`${explodeExtraDice}d${faces}`).evaluate();
         total += extraRoll.total;
@@ -320,7 +408,7 @@ export async function rollExplodingDamage(formula, data = {}, { explodeThreshold
     queue = next;
   }
 
-  return { roll, total };
+  return { roll, total, exploded };
 }
 
 /**
@@ -368,11 +456,18 @@ function primaryDieFaces(formula) {
  * @param {boolean} [options.critical]  Double the weapon's damage dice (ranged crit).
  * @param {Item|null} [options.ammo]    The specific Ammunition item fired, if any.
  * @param {Token|null} [options.target] The token this damage should be applied to, if any.
+ * @param {number} [options.extraDice]  Extra damage dice from the attack (beating Ref and Fort, Rapid Shot).
+ * @param {boolean} [options.charging]  Made as part of a Charge (Powerful Charge, mounted-charge weapons, Longinus).
+ * @param {boolean} [options.cleave]    Made with the Cleave technick (Ragnarok).
+ * @param {boolean} [options.aiming]    The attacker aimed at the target (Sarnga).
  * @returns {Promise<Roll>}
  */
-export async function rollWeaponDamage(weapon, { critical = false, ammo = null, target = null } = {}) {
+export async function rollWeaponDamage(weapon, { critical = false, ammo = null, target = null, extraDice = 0, charging = false, cleave = false, aiming = false } = {}) {
   const actor = weapon.actor;
   const system = weapon.system;
+  const targetActor = target?.actor ?? null;
+  const mountedCharge = charging && !!actor?.system.mounted;
+  const gearNotes = [];
 
   let attrMod = 0;
   if (actor && !system.ranged) {
@@ -380,19 +475,40 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     attrMod = actor.system.attributes[attrKey]?.mod ?? 0;
     if (system.handedness === "two") attrMod *= 2;
   }
+  // Powerful Charge (Chapter 6): "+1/2 your character level" damage while charging.
+  const powerfulCharge = charging && hasFeature(actor, "Powerful Charge") ? (actor.system.levelBonus ?? 0) : 0;
   const damageBonus = (actor ? (actor.system.damageBonus ?? 0) : 0)
     + (system.totalDamageBonus ?? system.materialDamageBonus ?? 0)
-    + (ammo?.system.damageBonus ?? 0);
+    + (ammo?.system.damageBonus ?? 0)
+    + powerfulCharge;
 
   let formula = system.damage.formula;
+  // Knight's Lance: "when making a mounted charge, this weapon's damage dice become d10's".
+  const dieSize = itemRules(weapon, "chargeDieSize").find(r => charging && (!r.mounted || mountedCharge));
+  if (dieSize) { formula = setDieSize(formula, Number(dieSize.faces)); gearNotes.push(dieSize.source); }
   if (system.materialDamageDice) formula += ` + ${system.materialDamageDice.replace(/^\+/, "")}`;
   if (critical) formula = doubleDiceFormula(formula);
 
   // Ammo Damage Type override (Chapter 10) — resolved here (rather than
   // after the roll, where the rest of this function used to compute it)
   // since Drench/Oil's bonus dice, just below, need to know the
-  // effective type before the formula is built.
-  const effectiveType = ammo?.system.damageType || system.damage.type;
+  // effective type before the formula is built. A weapon "treated as
+  // holy against targets immune, resistant, or weak to holy" switches
+  // to that type against such a target.
+  const effectiveType = effectiveDamageType(weapon, ammo?.system.damageType || system.damage.type, targetActor);
+
+  // Gear rules (helpers/gear-rules.mjs): a cursed weapon's fewer dice,
+  // extra dice for beating Ref and Fort, "+1 die at maximum HP" /
+  // "at or below 1/4 HP" accessories, charge dice (the Mounted Charge
+  // talent and Ascalon), and the target's own cursed Daemon Shield.
+  const weaponDiceShift = itemRuleSum(weapon, "weaponDamageDice");
+  const hpDice = hpDamageDice(actor, effectiveType);
+  const chargeRules = itemRules(weapon, "chargeDice").filter(r => charging && (!r.mounted || mountedCharge));
+  const chargeDice = chargeRules.reduce((a, r) => a + (Number(r.value) || 0), 0)
+    + (mountedCharge && !system.ranged && hasFeature(actor, "Mounted Charge") ? 1 : 0);
+  gearNotes.push(...chargeRules.map(r => r.source));
+  const taken = damageTakenRules(targetActor, effectiveType);
+  formula = addDice(formula, weaponDiceShift + extraDice + hpDice.dice + chargeDice + taken.dice);
 
   // Drench / Oil (Chapter 13): "+2 dice of damage" to a drenched target
   // from cold/electric (this system's "ice"/"lightning" types) damage,
@@ -402,7 +518,6 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   // of the roll. Only automated for weapon damage (the richest, most-
   // used damage path); spell/performance damage don't get this bonus
   // automatically yet.
-  const targetActor = target?.actor ?? null;
   let bonusDiceLabel = null;
   const isDrenchVulnerable = targetActor?.statuses?.has("drenched") && ["ice", "lightning"].includes(effectiveType);
   const isOilVulnerable = targetActor?.statuses?.has("oiled") && effectiveType === "fire";
@@ -426,12 +541,13 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   // roll.total, same as any exploded die Foundry itself displays, with
   // the follow-up rolls (if any) posted as their own chat cards right
   // alongside it.
-  const { roll, total } = await rollExplodingDamage(
+  const { roll, total, exploded } = await rollExplodingDamage(
     `${formula} + @attrMod + @damageBonus`,
     { attrMod, damageBonus },
     {
       explodeThreshold: system.damage.explodeThreshold,
-      explodeExtraDice: system.damage.explodeExtraDiceActive ? system.damage.explodeExtraDice : 1,
+      // Shielded Armour on the target: each explosion generates one fewer die.
+      explodeExtraDice: (system.damage.explodeExtraDiceActive ? system.damage.explodeExtraDice : 1) + taken.explodeShift,
       actor,
       flavor: game.i18n.format("LASTARC.ExplodingDiceFor", { name: weapon.name })
     }
@@ -450,9 +566,32 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   if (bonusDiceLabel) {
     flavorParts.push(game.i18n.localize(bonusDiceLabel));
   }
+  if (powerfulCharge) gearNotes.push(`Powerful Charge +${powerfulCharge}`);
+  if (mountedCharge && !system.ranged && hasFeature(actor, "Mounted Charge")) gearNotes.push("Mounted Charge");
+  gearNotes.push(...taken.sources);
+  if (gearNotes.length) flavorParts.push(game.i18n.format("LASTARC.GearSources", { sources: [...new Set(gearNotes)].join(", ") }));
 
   if (targetActor) {
-    const result = await targetActor.applyDamage(total, { damageType: effectiveType });
+    // Slayer weapons (dragons, undead, fliers...) and Sarnga while aiming
+    // treat the target as weak to their damage.
+    const slayer = slayerApplies(weapon, targetActor, { aiming });
+    const result = await targetActor.applyDamage(total, { damageType: effectiveType, ranged: !!system.ranged, forceWeak: !!slayer });
+    // Longinus (charging) and Ragnarok (Cleave): each exploding die moves
+    // the target a step down the Break Gauge, but not to the bottom
+    // unless the damage beat its Threshold.
+    let breakSteps = 0;
+    const breakRules = itemRules(weapon, "breakPerExplosion").filter(r => (r.when === "charge" && charging) || (r.when === "cleave" && cleave));
+    if (breakRules.length && exploded > 0 && !result.immune) {
+      const current = targetActor.system.breakGauge.value;
+      const floor = result.beatsThreshold ? 5 : 4;
+      const next = Math.max(current, Math.min(floor, current + exploded));
+      if (next !== current) {
+        await targetActor.update({ "system.breakGauge.value": next });
+        flavorParts.push(game.i18n.format("LASTARC.GearBreakPerExplosion", { item: weapon.name, name: targetActor.name, steps: next - current }));
+        breakSteps = next - current;
+      }
+    }
+    await recordIncomingDamage(actor, targetActor, result, breakSteps);
     if (result.immune) {
       flavorParts.push(game.i18n.format("LASTARC.DamageImmune", { name: targetActor.name, type: typeLabel }));
     } else {
@@ -531,13 +670,13 @@ export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false 
     skillTotal: skill?.total ?? 0,
     modifier: rollOptions.modifier,
     attackerName: actor.name,
-    isRanged: false
+    isRanged: false,
+    damageType: attackConfig.damageType || damageTable?.type || "bludgeoning"
   });
 
   const label = naturalAttackItem.name || game.i18n.localize(LAST_ARC.naturalAttackTypes[attackType] ?? attackType);
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${actor.name}</strong> — ${label}`);
-  lines.push(rollOptionNotesHtml(rollOptions));
   if (target) {
     lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.AttackVsTarget", {
       target: target.name,
@@ -576,11 +715,14 @@ export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false 
     const baseDie = attackConfig.damageFormula || damageTable?.bySize?.[size] || "1";
     const formula = count > 1 ? `${count} * (${baseDie})` : baseDie;
     const damageType = attackConfig.damageType || damageTable?.type || "bludgeoning";
+    // The target's own gear: Daemon Shield (+1 die), Shielded Armour (no explosions).
+    const taken = damageTakenRules(target?.actor ?? null, damageType);
+    const takenFormula = taken.dice ? `${formula} + ${taken.dice}d${primaryDieFaces(formula) ?? 6}` : formula;
 
     const { roll: damageRoll, total } = await rollExplodingDamage(
-      `${formula} + @attrMod + @misc`,
+      `${takenFormula} + @attrMod + @misc`,
       { attrMod, misc: attackConfig.misc ?? 0 },
-      { actor, flavor: game.i18n.format("LASTARC.ExplodingDiceFor", { name: label }) }
+      { actor, explodeExtraDice: 1 + taken.explodeShift, flavor: game.i18n.format("LASTARC.ExplodingDiceFor", { name: label }) }
     );
 
     const typeLabel = game.i18n.localize(LAST_ARC.damageTypes[damageType] ?? damageType);
@@ -590,6 +732,7 @@ export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false 
     const targetActor = target?.actor ?? null;
     if (targetActor) {
       const result = await targetActor.applyDamage(total, { damageType });
+      await recordIncomingDamage(actor, targetActor, result);
       if (result.immune) {
         damageFlavor.push(game.i18n.format("LASTARC.DamageImmune", { name: targetActor.name, type: typeLabel }));
       } else {
@@ -858,6 +1001,58 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   // actor-character.mjs's dualWielding field for why this stays manual.
   const dualWieldPenalty = actor.system.dualWielding ? (actor.system.dualWieldPenalty ?? 0) : 0;
 
+  const ranged = !!weapon.system.ranged;
+  const targets = Array.from(game.user.targets);
+  const firstTarget = targets[0] ?? null;
+  const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
+  const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
+
+  // ----- Attack options this weapon and actor can use (Chapter 6/10) -----
+  // Charge: +2 to hit (+2 more with Powerful Charge), -2 Ref until your
+  // next turn. Fight Defensively: -5 to hit (War-Door: -2) for +2 Ref
+  // (+5 trained in Acrobatics). Cleave and Volley roll once against
+  // every selected target. Rapid Shot: -2 (-5 under 13 Str) for +1 die.
+  const chargeBonus = 2 + (hasFeature(actor, "Powerful Charge") ? 2 : 0);
+  const fightDefRules = wornRules(actor, "fightDefensively");
+  const fightDefPenalty = fightDefRules.length ? Math.max(...fightDefRules.map(r => Number(r.value) || 0)) : -5;
+  const fightDefRef = actor.system.skills?.acrobatics?.trained ? 5 : 2;
+  const rapidShotPenalty = (actor.system.attributes?.str?.total ?? 10) >= 13 ? -2 : -5;
+  const volleyPenalty = stepPenalty(hasFeature(actor, "Volley II") ? -2 : -5, itemRuleSum(weapon, "volleyStep"));
+  const ammoSaver = itemRules(weapon, "ammoSaver")[0] ?? null;
+  const canUnseat = !ranged && weapon.system.category === "polearms" && hasFeature(actor, "Unseat");
+  const unseatAnyAttack = itemRules(weapon, "unseatAnyAttack").length > 0;
+
+  const extraOptions = [];
+  if (!ranged) {
+    const mountedGear = [
+      ...itemRules(weapon, "chargeDice"), ...itemRules(weapon, "chargeDieSize"),
+      ...itemRules(weapon, "breakPerExplosion").filter(r => r.when === "charge")
+    ].map(r => r.source);
+    if (actor.system.mounted && hasFeature(actor, "Mounted Charge")) mountedGear.push("Mounted Charge");
+    extraOptions.push({
+      key: "charge",
+      label: i18n("LASTARC.AtkOptCharge", { bonus: signed(chargeBonus) }),
+      hint: mountedGear.length ? i18n("LASTARC.AtkOptChargeGear", { sources: [...new Set(mountedGear)].join(", ") }) : ""
+    });
+    if (hasFeature(actor, "Cleave")) extraOptions.push({ key: "cleave", label: i18n("LASTARC.AtkOptCleave") });
+    if (canUnseat && !unseatAnyAttack) extraOptions.push({ key: "counterattack", label: i18n("LASTARC.AtkOptCounterattack") });
+  }
+  extraOptions.push({
+    key: "fightDefensively",
+    label: i18n("LASTARC.AtkOptFightDefensively", { penalty: signed(fightDefPenalty), ref: fightDefRef }),
+    checked: !!actor.getFlag(game.system.id, "fightingDefensively")
+  });
+  // Sarnga: "while aiming, your target is treated as weak".
+  if (itemRules(weapon, "weakWhenAiming").length) extraOptions.push({ key: "aiming", label: i18n("LASTARC.AtkOptAiming") });
+  if (ranged && hasFeature(actor, "Rapid Shot")) {
+    extraOptions.push({ key: "rapidShot", label: i18n("LASTARC.AtkOptRapidShot", { penalty: signed(rapidShotPenalty) }) });
+    if (ammoSaver?.rapidShotMp) extraOptions.push({ key: "saveRapidShot", label: i18n("LASTARC.AtkOptAmmoSaver", { item: weapon.name, mp: ammoSaver.rapidShotMp, option: "Rapid Shot" }) });
+  }
+  if (ranged && hasFeature(actor, "Volley I")) {
+    extraOptions.push({ key: "volley", label: i18n("LASTARC.AtkOptVolley", { penalty: signed(volleyPenalty) }) });
+    if (ammoSaver?.volleyMp) extraOptions.push({ key: "saveVolley", label: i18n("LASTARC.AtkOptAmmoSaver", { item: weapon.name, mp: ammoSaver.volleyMp, option: "Volley" }) });
+  }
+
   // Situational modifier and shooting into melee (Chapter 10) come from
   // the Roll Options dialog, which pre-checks "into melee" when an ally
   // of the attacker stands next to the target (or the sheet's Ranged
@@ -866,38 +1061,159 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     actor,
     kind: "attack",
     title: weapon.name,
-    isRanged: !!weapon.system.ranged,
-    skipDialog
+    isRanged: ranged,
+    skipDialog,
+    extraOptions
   });
   if (!rollOptions) return null;
+  const opt = rollOptions.extra ?? {};
+  const charging = !ranged && !!opt.charge;
+  const cleave = !ranged && !!opt.cleave;
+  const rapidShot = ranged && !!opt.rapidShot;
+  const volley = ranged && !!opt.volley;
+  if ((charging && cleave) || (rapidShot && volley)) {
+    ui.notifications?.warn(i18n("LASTARC.AtkOptionsConflict"));
+    return null;
+  }
 
-  // Mounted Archery (Chapter 6) — only for ranged weapons, only while
-  // the actor's "mounted" toggle is on (see actor-character.mjs).
-  const mountedPenalty = (weapon.system.ranged && actor.system.mounted)
-    ? (actor.system.mountedRangedPenalty ?? 0)
-    : 0;
-
-  const { roll, outcome, targetDefence, target, concealmentPenalty } = await resolveAttackRoll({
-    actor,
-    skillTotal: (skill?.total ?? 0) + categoryPenalty + dualWieldPenalty + mountedPenalty,
-    modifier: (weapon.system.totalAtkBonus ?? weapon.system.materialAtkBonus ?? 0) + rollOptions.modifier,
-    attackerName: actor.name,
-    isRanged: !!weapon.system.ranged
-  });
-
-  // Consume the shot — a magazine round, or one unit of the picked ammo.
+  // Ammunition: Rapid Shot uses 2, Volley 5; Pinaka can spend MP to use 1.
+  // Twin-Shot: "each attack consumes both bolts".
+  const twinShot = itemRules(weapon, "twinShot").length > 0;
+  let ammoNeeded = volley ? 5 : ((rapidShot || twinShot) ? 2 : 1);
+  let mpSpent = 0;
+  if (volley && opt.saveVolley && ammoSaver?.volleyMp) mpSpent = Number(ammoSaver.volleyMp);
+  else if (rapidShot && opt.saveRapidShot && ammoSaver?.rapidShotMp) mpSpent = Number(ammoSaver.rapidShotMp);
+  if (mpSpent) {
+    if ((actor.system.resources.mp.value ?? 0) < mpSpent) {
+      ui.notifications?.warn(i18n("LASTARC.NotEnoughMana", { name: weapon.name, cost: mpSpent, current: actor.system.resources.mp.value }));
+      return null;
+    }
+    ammoNeeded = 1;
+  }
   if (ammo) {
-    if (weapon.system.capacity > 0) {
-      await weapon.update({ "system.loadedCount": weapon.system.loadedCount - 1 });
-    } else {
-      await ammo.update({ "system.quantity": ammo.system.quantity - 1 });
+    const available = weapon.system.capacity > 0 ? weapon.system.loadedCount : (ammo.system.quantity ?? 0);
+    if (available < ammoNeeded) {
+      ui.notifications?.warn(i18n("LASTARC.NotEnoughAmmo", { name: weapon.name, count: ammoNeeded }));
+      return null;
     }
   }
+  if (mpSpent) await actor.update({ "system.resources.mp.value": actor.system.resources.mp.value - mpSpent });
+
+  const notes = [];
+  let optionModifier = 0;
+  if (charging) { optionModifier += chargeBonus; notes.push(i18n("LASTARC.AtkNoteCharge", { bonus: signed(chargeBonus) })); }
+  if (opt.fightDefensively) { optionModifier += fightDefPenalty; notes.push(i18n("LASTARC.AtkNoteFightDefensively", { penalty: signed(fightDefPenalty), ref: fightDefRef })); }
+  if (rapidShot) { optionModifier += rapidShotPenalty; notes.push(i18n("LASTARC.AtkNoteRapidShot", { penalty: signed(rapidShotPenalty) })); }
+  if (volley) { optionModifier += volleyPenalty; notes.push(i18n("LASTARC.AtkNoteVolley", { penalty: signed(volleyPenalty) })); }
+  if (cleave) notes.push(i18n("LASTARC.AtkNoteCleave"));
+  if (mpSpent) notes.push(i18n("LASTARC.AtkNoteMpSpent", { item: weapon.name, mp: mpSpent }));
+
+  // Mounted Archery (Chapter 6) — only for ranged weapons, only while
+  // the actor's "mounted" toggle is on (see actor-character.mjs). A bow
+  // built for mounted combat (Recurve Bow) improves it a step.
+  let mountedPenalty = (ranged && actor.system.mounted) ? (actor.system.mountedRangedPenalty ?? 0) : 0;
+  mountedPenalty = stepPenalty(mountedPenalty, itemRuleSum(weapon, "mountedRangedStep"));
+  if (mountedPenalty) notes.push(i18n("LASTARC.AtkNoteMounted", { penalty: signed(mountedPenalty) }));
+
+  // A reach weapon against an adjacent target: -5, -2 with Pole Fighter,
+  // a step better again with Brandestoc.
+  let reachPenalty = 0;
+  const attackerToken = getActorToken(actor);
+  if (!ranged && firstTarget && attackerToken && weaponReach(weapon) >= 2 && squaresBetween(attackerToken, firstTarget) <= 1) {
+    reachPenalty = stepPenalty(hasFeature(actor, "Pole Fighter") ? -2 : -5, itemRuleSum(weapon, "reachAdjacentStep"));
+    if (reachPenalty) notes.push(i18n("LASTARC.AtkNoteReachAdjacent", { penalty: signed(reachPenalty) }));
+  }
+
+  // Appleshot: each non-critical hit on the same target widens its crit
+  // range against that target by 1, until a crit or a new target.
+  const stacking = itemRuleSum(weapon, "stackingCrit");
+  const appleshot = stacking ? (weapon.getFlag(game.system.id, "stackingCrit") ?? null) : null;
+  const firstTargetId = firstTarget?.document?.uuid ?? null;
+  const stackBonus = (appleshot && firstTargetId && appleshot.targetId === firstTargetId) ? (appleshot.bonus ?? 0) : 0;
+  // Volley is an area attack, which can't crit.
+  const threshold = volley ? 21 : Math.max(2, critThreshold(actor, { ranged, weapon, ammo }) - stackBonus);
+  if (stackBonus) notes.push(i18n("LASTARC.AtkNoteStackingCrit", { item: weapon.name, range: threshold, name: firstTarget.name }));
+
+  const blockPenalty = itemRuleSum(weapon, "blockPenalty");
+  const attackDamageType = ammo?.system.damageType || weapon.system.damage.type;
+  const attackArgs = {
+    actor,
+    skillTotal: (skill?.total ?? 0) + categoryPenalty + dualWieldPenalty + mountedPenalty + reachPenalty,
+    modifier: (weapon.system.totalAtkBonus ?? weapon.system.materialAtkBonus ?? 0) + rollOptions.modifier + optionModifier,
+    attackerName: actor.name,
+    isRanged: ranged,
+    // Gear rules (helpers/gear-rules.mjs): a wider crit/combo range, and
+    // a penalty this weapon imposes on the target's Block against it.
+    critThreshold: threshold,
+    blockPenalty,
+    rerollOnes: itemRules(weapon, "rerollNatural1").length > 0,
+    weaponUuid: weapon.uuid,
+    damageType: attackDamageType
+  };
+  let resolved = await resolveAttackRoll(attackArgs);
+  // Twin-Shot: roll twice; either roll that beats the target's Ref hits,
+  // and both hitting adds a damage die.
+  let twinBothHit = false;
+  if (twinShot) {
+    const second = await resolveAttackRoll(attackArgs);
+    const rank = (r) => ({ critical: 4, hit: 3, unknown: 2, miss: 1, fumble: 0 }[r.outcome] ?? 0) * 1000 + r.roll.total;
+    const isHit = (r) => ["hit", "critical"].includes(r.outcome);
+    twinBothHit = isHit(resolved) && isHit(second);
+    notes.push(i18n("LASTARC.AtkNoteTwinShot", { item: weapon.name, first: resolved.roll.total, second: second.roll.total }) + (twinBothHit ? ` ${i18n("LASTARC.AtkNoteTwinShotBoth")}` : ""));
+    const kept = rank(second) > rank(resolved) ? second : resolved;
+    resolved = kept;
+    if (kept.target?.actor) {
+      await kept.target.actor.setFlag(game.system.id, "incomingAttack", incomingAttackData(kept.roll.total, { actor, attackerName: actor.name, blockPenalty, weaponUuid: weapon.uuid, isRanged: ranged, damageType: attackDamageType }));
+    }
+  }
+  const { roll, outcome, targetDefence, target, concealmentPenalty } = resolved;
+  if (resolved.rerolledOnes) notes.push(i18n("LASTARC.AtkNoteRerolledOnes", { item: weapon.name, count: resolved.rerolledOnes }));
+
+  // Cleave and Volley: the same roll against every other selected target.
+  const results = [{ target, targetDefence, outcome }];
+  if ((cleave || volley) && targets.length > 1) {
+    for (const t of targets.slice(1)) {
+      results.push(await resolveExtraTarget(t, roll, { actor, isRanged: ranged, critThreshold: threshold, attackerName: actor.name, blockPenalty, weaponUuid: weapon.uuid, damageType: attackDamageType }));
+    }
+  }
+
+  // A fragile weapon moves down its own Break Gauge on a natural 1.
+  if (roll.dice[0]?.total === 1 && await breakOnNatural1(weapon)) {
+    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${
+      game.i18n.format("LASTARC.GearBreakNatural1", { item: weapon.name })}</div></div>` });
+  }
+
+  // Consume the shot — magazine rounds, or units of the picked ammo.
+  if (ammo) {
+    if (weapon.system.capacity > 0) {
+      await weapon.update({ "system.loadedCount": weapon.system.loadedCount - ammoNeeded });
+    } else {
+      await ammo.update({ "system.quantity": ammo.system.quantity - ammoNeeded });
+    }
+  }
+
+  // Snipe: a Stealth check to stay hidden right after this attack takes -10.
+  if (ranged) await actor.setFlag(game.system.id, "rangedAttackThisTurn", true);
+
+  // Charging and fighting defensively last until the start of your next turn.
+  if (charging) await applyTurnEffect(actor, "charging", i18n("LASTARC.TurnEffectCharging"), -2);
+  if (opt.fightDefensively) {
+    await applyTurnEffect(actor, "fightingDefensively", i18n("LASTARC.TurnEffectFightingDefensively"), fightDefRef);
+    await actor.setFlag(game.system.id, "fightingDefensively", true);
+  }
+
+  const outcomeLabels = {
+    critical: "LASTARC.OutcomeCriticalHit",
+    fumble: "LASTARC.OutcomeFumble",
+    hit: "LASTARC.OutcomeHit",
+    miss: "LASTARC.OutcomeMiss",
+    unknown: "LASTARC.OutcomeNoTarget"
+  };
 
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${weapon.name}</strong> — ${game.i18n.localize("LASTARC.Attack")}`);
   if (ammo) {
-    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.FiringAmmo", { ammo: ammo.name })}</div>`);
+    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.FiringAmmo", { ammo: ammo.name })}${ammoNeeded > 1 ? ` ×${ammoNeeded}` : ""}</div>`);
   }
   if (target) {
     lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.AttackVsTarget", {
@@ -909,40 +1225,264 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.ConcealmentPenaltyApplied", { penalty: concealmentPenalty })}</div>`);
   }
   lines.push(rollOptionNotesHtml(rollOptions));
+  lines.push(rollOptionNotesHtml({ notes }));
 
-  const outcomeLabels = {
-    critical: "LASTARC.OutcomeCriticalHit",
-    fumble: "LASTARC.OutcomeFumble",
-    hit: "LASTARC.OutcomeHit",
-    miss: "LASTARC.OutcomeMiss",
-    unknown: "LASTARC.OutcomeNoTarget"
-  };
   lines.push(`<div class="attack-outcome outcome-${outcome}">${game.i18n.localize(outcomeLabels[outcome])}</div>`);
+  for (const r of results.slice(1)) {
+    lines.push(`<div class="attack-target">${i18n("LASTARC.AtkExtraTarget", {
+      target: r.target.name, defence: r.targetDefence ?? "?", outcome: game.i18n.localize(outcomeLabels[r.outcome])
+    })}</div>`);
+  }
 
-  if (outcome === "critical" && !weapon.system.ranged) {
-    lines.push(`<div class="attack-note">${game.i18n.localize("LASTARC.MeleeComboNote")}</div>`);
+  // Charge and Cleave attacks "cannot combo".
+  if (outcome === "critical" && !ranged) {
+    lines.push(`<div class="attack-note">${game.i18n.localize((charging || cleave) ? "LASTARC.AtkNoteNoCombo" : "LASTARC.MeleeComboNote")}</div>`);
+  }
+
+  // Unseat (Chapter 6): a polearm counterattack (any attack with a
+  // Halberd) that beats a mounted target's Ref and Fort dismounts it and
+  // knocks it prone; its Ride check to stay in the saddle is against
+  // this roll. Ecranche gives its wearer +5 Fort against it.
+  const unseated = [];
+  if (canUnseat && (opt.counterattack || unseatAnyAttack)) {
+    for (const r of results) {
+      const ta = r.target?.actor;
+      if (!ta?.system?.mounted || !["hit", "critical"].includes(r.outcome)) continue;
+      const fort = (ta.system.defences?.fortitude?.total ?? Infinity) + wornRuleSum(ta, "defenceVsUnseat");
+      if (roll.total < fort) continue;
+      unseated.push(r.target);
+      lines.push(`<div class="attack-note">${i18n("LASTARC.AtkNoteUnseat", { name: r.target.name, dc: roll.total })}</div>`);
+    }
   }
   lines.push(`</div>`);
 
   await postD20Roll(roll, { actor, flavor: lines.join("") });
   await playItemAnimation(weapon, target);
 
-  if (outcome === "critical") {
-    await rollWeaponDamage(weapon, { critical: weapon.system.ranged, ammo, target });
-  } else if (outcome === "hit") {
-    await rollWeaponDamage(weapon, { critical: false, ammo, target });
+  for (const t of unseated) {
+    await t.actor.update({ "system.mounted": false });
+    await t.actor.toggleStatusEffect("prone", { active: true });
   }
 
-  // Injury Poison (Chapter 7): "attack and contracted via damage or
-  // contact" — a weapon this hit was made with may be carrying an
-  // Injury poison (see LastArcItem#applyToWeapon); any hit (including a
-  // critical) delivers it, applying a persistent recurring effect that
-  // automatically attacks the target's Fort Defence at the start of
-  // each of their turns from now on (see rollAppliedPoisonAttack).
-  if ((outcome === "critical" || outcome === "hit") && weapon.system.appliedPoison?.active) {
-    await rollAppliedPoisonAttack(weapon, target);
+  // Appleshot's running bonus against this target.
+  if (stacking && firstTargetId) {
+    let bonus = (appleshot?.targetId === firstTargetId) ? (appleshot.bonus ?? 0) : 0;
+    if (outcome === "critical") bonus = 0;
+    else if (outcome === "hit") bonus += stacking;
+    await weapon.setFlag(game.system.id, "stackingCrit", { targetId: firstTargetId, bonus });
   }
 
+  // Damage for every target the roll hit. Beating both Ref and Fort with
+  // a weapon that rewards it (e.g. Golden Axe's +2 damage dice).
+  const refFortRules = itemRules(weapon, "beatRefFortDice");
+  for (const r of results) {
+    if (!["critical", "hit"].includes(r.outcome)) continue;
+    const beatsFort = refFortRules.length && r.target?.actor
+      && roll.total >= (r.target.actor.system.defences?.fortitude?.total ?? Infinity);
+    const extraDice = (beatsFort ? refFortRules.reduce((a, x) => a + (Number(x.dice) || 0), 0) : 0) + (rapidShot ? 1 : 0) + (twinBothHit ? 1 : 0);
+    await rollWeaponDamage(weapon, {
+      critical: ranged && r.outcome === "critical",
+      ammo, target: r.target, extraDice, charging, cleave, aiming: !!opt.aiming
+    });
+
+    // Injury Poison (Chapter 7): "attack and contracted via damage or
+    // contact" — a weapon this hit was made with may be carrying an
+    // Injury poison (see LastArcItem#applyToWeapon); any hit (including a
+    // critical) delivers it, applying a persistent recurring effect that
+    // automatically attacks the target's Fort Defence at the start of
+    // each of their turns from now on (see rollAppliedPoisonAttack).
+    if (weapon.system.appliedPoison?.active) await rollAppliedPoisonAttack(weapon, r.target, { ammo });
+  }
+
+  return roll;
+}
+
+/**
+ * A Ref Defence change that lasts until the start of the actor's next
+ * turn (charging's -2, fighting defensively's +2/+5), as an Active
+ * Effect that LastArcActor#resetActions removes. Replaces an earlier one
+ * of the same kind rather than stacking.
+ */
+async function applyTurnEffect(actor, key, name, refValue) {
+  const flag = game.system.id;
+  const existing = actor.effects.filter(e => e.getFlag(flag, "turnEffect") === key).map(e => e.id);
+  if (existing.length) await actor.deleteEmbeddedDocuments("ActiveEffect", existing);
+  await actor.createEmbeddedDocuments("ActiveEffect", [{
+    name,
+    img: key === "charging" ? "icons/svg/wingfoot.svg" : "icons/svg/shield.svg",
+    changes: [{ key: "system.defences.reflex.misc", mode: 2, value: String(refValue) }],
+    flags: { [flag]: { turnEffect: key } }
+  }]);
+  if (key === "charging") await actor.setFlag(flag, "charging", true);
+}
+
+/**
+ * Parry (the Sabreur's class feature, Chapter 3): once per turn, as a
+ * reaction, with a sword or knife on the 1-handed or Light skill, an
+ * opposed attack roll against the attack that just targeted you; beating
+ * it negates the attack's damage and effects (not against area effects).
+ * The weapon's own parry gear applies (a Main-Gauche's +2; a Sword
+ * Breaker breaks the attacker's weapon a step when it wins by 5 or
+ * more), and the attacker's "-2 to block or parry this weapon".
+ * @param {Item} weapon  The sword or knife parrying.
+ */
+export async function rollParry(weapon) {
+  const actor = weapon.actor;
+  if (!actor) return null;
+  const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
+  if (!["swords", "knives"].includes(weapon.system.category) || !["oneHanded", "lightWeapon"].includes(weapon.system.skill)) {
+    ui.notifications?.warn(i18n("LASTARC.ParryWrongWeapon", { name: weapon.name }));
+    return null;
+  }
+  const incoming = actor.getFlag(game.system.id, "incomingAttack");
+  if (!incoming) {
+    ui.notifications?.warn(i18n("LASTARC.OutcomeNoIncomingAttack"));
+    return null;
+  }
+
+  const skill = actor.system.weaponSkills[weapon.system.skill];
+  const parryBonus = itemRuleSum(weapon, "parryBonus");
+  const result = await resolveAttackRoll({
+    actor,
+    skillTotal: skill?.total ?? 0,
+    modifier: (weapon.system.totalAtkBonus ?? weapon.system.materialAtkBonus ?? 0) + parryBonus + (incoming.blockPenalty ?? 0),
+    fixedDefence: incoming.total,
+    rerollOnes: itemRules(weapon, "rerollNatural1").length > 0
+  });
+
+  const lines = [`<div class="last-arc-attack">`, `<strong>${weapon.name}</strong> — ${i18n("LASTARC.Parry")}`];
+  lines.push(`<div class="attack-target">${i18n("LASTARC.BlockingAttackFrom", { name: incoming.attackerName ?? "?" })}</div>`);
+  if (parryBonus) lines.push(`<div class="attack-note">${i18n("LASTARC.GearNote", { item: weapon.name, effect: `${parryBonus >= 0 ? "+" : ""}${parryBonus}` })}</div>`);
+  if (incoming.blockPenalty) lines.push(`<div class="attack-note">${i18n("LASTARC.ParryPenaltyNote", { penalty: incoming.blockPenalty })}</div>`);
+  const success = ["hit", "critical"].includes(result.outcome);
+  lines.push(`<div class="attack-outcome outcome-${success ? "hit" : "miss"}">${i18n(success ? "LASTARC.ParrySuccess" : "LASTARC.ParryFail")}</div>`);
+  if (success) for (const note of await onSuccessfulDefence(actor, incoming)) lines.push(`<div class="attack-note">${note}</div>`);
+
+  // Sword Breaker: beating a melee weapon attack by the margin breaks it a step.
+  const breakRule = itemRules(weapon, "parryBreak")[0];
+  let broken = null;
+  if (success && breakRule && incoming.weaponUuid && !incoming.ranged
+      && result.roll.total >= incoming.total + (Number(breakRule.margin) || 5)) {
+    broken = await fromUuid(incoming.weaponUuid);
+    if (broken?.system?.breakGauge) {
+      await broken.update({ "system.breakGauge.value": Math.min(5, (broken.system.breakGauge.value ?? 0) + 1) });
+      lines.push(`<div class="attack-note">${i18n("LASTARC.ParryBreak", { item: weapon.name, weapon: broken.name })}</div>`);
+    }
+  }
+  lines.push(`</div>`);
+  await postD20Roll(result.roll, { actor, flavor: lines.join("") });
+  return result.roll;
+}
+
+/**
+ * After a successful Block or Parry: undo the blocked attack's damage,
+ * then the shield's effects on the attacker — Bone Shield's 60% chance
+ * of a Break Gauge step (a death effect) and the Daemon Shield's half
+ * of the damage back as unaspected damage against a melee attacker.
+ * @returns {Promise<string[]>} Chat-card notes.
+ */
+async function onSuccessfulDefence(actor, incoming, shield = null) {
+  const notes = [];
+  const dealt = await undoIncomingDamage(actor, incoming);
+  if (dealt) notes.push(game.i18n.format("LASTARC.DefenceUndoneDamage", { name: actor.name, dealt }));
+  const attacker = incoming?.attackerUuid ? await fromUuid(incoming.attackerUuid) : null;
+  if (!shield || !attacker || attacker === actor) return notes;
+
+  for (const rule of itemRules(shield, "blockBreakChance")) {
+    const roll = await new Roll("1d100").evaluate();
+    const moved = roll.total <= (Number(rule.chance) || 0);
+    if (moved) await attacker.update({ "system.breakGauge.value": Math.min(5, (attacker.system.breakGauge?.value ?? 0) + 1) });
+    notes.push(game.i18n.format(moved ? "LASTARC.BlockBreakChanceHit" : "LASTARC.BlockBreakChanceMiss", { item: rule.source, name: attacker.name, roll: roll.total, chance: rule.chance }));
+  }
+  for (const rule of itemRules(shield, "blockReflect")) {
+    if (incoming.ranged || !dealt) continue;
+    const amount = Math.floor(dealt * (Number(rule.fraction) || 0.5));
+    if (amount <= 0) continue;
+    const res = await attacker.applyDamage(amount, { damageType: "unaspected" });
+    notes.push(game.i18n.format("LASTARC.BlockReflect", { item: rule.source, name: attacker.name, amount, dealt: res.damageDealt }));
+  }
+  return notes;
+}
+
+/** Shield Bash damage dice by the shield's size (Chapter 6). */
+const SHIELD_BASH_DICE = { fine: "1d2", diminutive: "1d3", tiny: "1d4", small: "1d6", medium: "1d8", large: "1d10", huge: "2d6", gargantuan: "2d8", colossal: "2d10" };
+
+/**
+ * Shield Bash (Chapter 6): a counterattack with your equipped shield,
+ * dealing blunt damage by its size (tiny 1d4, small 1d6, medium 1d8,
+ * large 1d10). Beating both the target's Ref and Fort disrupts the
+ * action that provoked it (a stun). It adds to your cumulative block
+ * penalty, unless you have Improved Shield Bash. Shield gear changes
+ * the dice and type (Ogre Shield, Orcish Madu, Spiked Pavis, Daemon
+ * Shield), and Ecranche can't bash while mounted.
+ * @param {Item} shield  The equipped shield.
+ */
+export async function rollShieldBash(shield) {
+  const actor = shield.actor;
+  if (!actor) return null;
+  const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
+  if (!hasFeature(actor, "Shield Bash")) {
+    ui.notifications?.warn(i18n("LASTARC.ShieldBashNeedsTechnick", { name: actor.name }));
+    return null;
+  }
+  if (!shield.system.equipped) {
+    ui.notifications?.warn(i18n("LASTARC.ShieldBashNotEquipped", { name: shield.name }));
+    return null;
+  }
+  if (actor.system.mounted && itemRules(shield, "noShieldBashMounted").length) {
+    ui.notifications?.warn(i18n("LASTARC.ShieldBashMounted", { name: shield.name }));
+    return null;
+  }
+
+  const skill = actor.system.weaponSkills[actor.system.equippedShieldSkill || shield.system.skill || "oneHanded"];
+  const result = await resolveAttackRoll({
+    actor,
+    skillTotal: skill?.total ?? 0,
+    modifier: (actor.system.shieldSkillCheckPenalty ?? 0) + (shield.system.blockBonus ?? 0),
+    attackerName: actor.name,
+    weaponUuid: shield.uuid,
+    damageType: itemRules(shield, "shieldBashType")[0]?.damageType ?? "bludgeoning"
+  });
+  const { roll, outcome, target, targetDefence } = result;
+
+  // Shield bashing counts toward the cumulative block penalty.
+  if (!hasFeature(actor, "Improved Shield Bash")) {
+    await actor.setFlag(game.system.id, "blocksThisRound", (actor.getFlag(game.system.id, "blocksThisRound") ?? 0) + 1);
+  }
+
+  const outcomeLabels = { critical: "LASTARC.OutcomeCriticalHit", fumble: "LASTARC.OutcomeFumble", hit: "LASTARC.OutcomeHit", miss: "LASTARC.OutcomeMiss", unknown: "LASTARC.OutcomeNoTarget" };
+  const lines = [`<div class="last-arc-attack">`, `<strong>${shield.name}</strong> — ${i18n("LASTARC.ShieldBash")}`];
+  if (target) lines.push(`<div class="attack-target">${i18n("LASTARC.AttackVsTarget", { target: target.name, defence: targetDefence })}</div>`);
+  lines.push(`<div class="attack-outcome outcome-${outcome}">${i18n(outcomeLabels[outcome])}</div>`);
+  const hit = ["hit", "critical"].includes(outcome);
+  if (hit && target?.actor && roll.total >= (target.actor.system.defences?.fortitude?.total ?? Infinity)) {
+    lines.push(`<div class="attack-note">${i18n("LASTARC.ShieldBashDisrupt", { name: target.name })}</div>`);
+  }
+  lines.push(`</div>`);
+  await postD20Roll(roll, { actor, flavor: lines.join("") });
+  await playItemAnimation(shield, target);
+  if (!hit) return roll;
+
+  const targetActor = target?.actor ?? null;
+  const baseType = itemRules(shield, "shieldBashType")[0]?.damageType ?? "bludgeoning";
+  const damageType = effectiveDamageType(shield, baseType, targetActor);
+  const taken = damageTakenRules(targetActor, damageType);
+  const formula = addDice(SHIELD_BASH_DICE[shield.system.size] ?? "1d6", itemRuleSum(shield, "shieldBashDice") + taken.dice);
+  const attrMod = actor.system.attributes.str?.mod ?? 0;
+  const { roll: dmg, total } = await rollExplodingDamage(`${formula} + @attrMod + @damageBonus`,
+    { attrMod, damageBonus: actor.system.damageBonus ?? 0 },
+    { explodeExtraDice: 1 + taken.explodeShift, actor, flavor: i18n("LASTARC.ExplodingDiceFor", { name: shield.name }) });
+
+  const typeLabel = game.i18n.localize(LAST_ARC.damageTypes[damageType] ?? damageType);
+  const flavorParts = [i18n("LASTARC.ShieldBashDamage", { name: shield.name }), i18n("LASTARC.DamageTypeLabel", { type: typeLabel })];
+  if (taken.sources.length) flavorParts.push(i18n("LASTARC.GearSources", { sources: taken.sources.join(", ") }));
+  if (targetActor) {
+    const applied = await targetActor.applyDamage(total, { damageType });
+    flavorParts.push(applied.immune
+      ? i18n("LASTARC.DamageImmune", { name: targetActor.name, type: typeLabel })
+      : i18n("LASTARC.DamageApplied", { name: targetActor.name, dealt: applied.damageDealt, dr: applied.damageReduction, hpAfter: applied.hpAfter, hpMax: targetActor.system.resources.hp.max }));
+  }
+  await dmg.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: flavorParts.join(" — ") });
   return roll;
 }
 
@@ -965,7 +1505,10 @@ async function resolvePoisonAttack(formula, targetOverride = null, defenceKey = 
   const roll = await new Roll(formula || "1d20").evaluate();
   const target = targetOverride ?? Array.from(game.user.targets)[0] ?? null;
   const targetActor = target?.actor ?? null;
-  const targetDefence = targetActor?.system?.defences?.[defenceKey]?.total ?? null;
+  // Gear rules: armour that adds Fort against poison (Wooden Breastplate).
+  const poisonBonus = (defenceKey === "fortitude" && targetActor) ? poisonDefenceBonus(targetActor).value : 0;
+  const baseDefence = targetActor?.system?.defences?.[defenceKey]?.total ?? null;
+  const targetDefence = baseDefence === null ? null : baseDefence + poisonBonus;
   const outcome = targetDefence !== null ? (roll.total >= targetDefence ? "hit" : "miss") : "unknown";
   return { roll, outcome, targetDefence, target };
 }
@@ -1106,7 +1649,7 @@ export async function applyPoisonToTarget(poison) {
  * @param {Token|null} target  The attack's resolved target.
  * @returns {Promise<void>}
  */
-export async function rollAppliedPoisonAttack(weapon, target) {
+export async function rollAppliedPoisonAttack(weapon, target, { ammo = null } = {}) {
   const applied = weapon.system.appliedPoison;
   if (!applied?.active) return;
 
@@ -1115,7 +1658,9 @@ export async function rollAppliedPoisonAttack(weapon, target) {
     await applyRecurringEffect(targetActor, buildRecurringEffectData({
       kind: "poison",
       sourceName: applied.name,
-      attackFormula: applied.attackFormula,
+      // Gear rules: a weapon that strengthens poisons applied to it.
+      // The weapon's poison bonus, plus the fired ammunition's (Poisoned Arrows).
+      attackFormula: (() => { const b = itemRuleSum(weapon, "poisonAttack") + itemRuleSum(ammo, "poisonAttack"); return b ? `${applied.attackFormula || "1d20"} + ${b}` : applied.attackFormula; })(),
       defenceKey: "fortitude",
       effectFormula: applied.effectFormula,
       effectResource: applied.effectResource,
@@ -1296,7 +1841,8 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
 
   const system = spell.system;
   const activeKey = Object.entries(system.highArcanaActive).find(([, active]) => active)?.[0] ?? null;
-  const cost = (system.manaCost ?? 0) * (activeKey ? 2 : 1);
+  // Gear rules: a Sage's Ring style MP discount (never below 0).
+  const cost = Math.max(0, (system.manaCost ?? 0) * (activeKey ? 2 : 1) - spellMpReduction(actor).value);
   const mp = actor.system.resources.mp;
 
   if (cost > mp.value) {
@@ -1336,6 +1882,9 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
     : (skill?.total ?? 0);
   // Situational modifier + casting defensively (from the dialog above).
   spellcraftTotal += rollOptions.modifier;
+  // Gear rules: robes that add Spellcraft for one school of magick.
+  const schoolBonus = spellcraftBonus(actor, system.school);
+  spellcraftTotal += schoolBonus.value;
   // Spellcraft is a real named Skill check (LAST_ARC.skills.spellcraft),
   // so it's in-scope for Curse: Misfortune's automatic reroll-keep-lower,
   // same as rollSkill.
@@ -1343,14 +1892,37 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
 
   const target = Array.from(game.user.targets)[0];
   const targetActor = target?.actor;
+  // Gear rules: the target's own Defences against spells, and the
+  // caster's gear lowering that Defence for its school.
+  const defenceGear = (system.defenceType !== "none" && targetActor)
+    ? spellDefenceAdjustment(actor, targetActor, system.school, system.defenceType)
+    : { value: 0, sources: [] };
+  const baseDefence = targetActor?.system?.defences?.[system.defenceType]?.total ?? null;
   const targetDefence = (system.defenceType !== "none")
-    ? (targetActor?.system?.defences?.[system.defenceType]?.total ?? null)
+    ? (baseDefence === null ? null : baseDefence + defenceGear.value)
     : null;
+  const gearNotes = [
+    ...schoolBonus.sources.map(s => game.i18n.format("LASTARC.GearNote", { item: s, effect: `+${schoolBonus.value} Spellcraft` })),
+    ...(defenceGear.value ? [game.i18n.format("LASTARC.GearDefenceNote", { items: defenceGear.sources.join(", "), value: defenceGear.value >= 0 ? `+${defenceGear.value}` : `${defenceGear.value}` })] : [])
+  ];
 
   let outcome;
   if (system.defenceType === "none") outcome = "hit";
   else if (targetDefence === null) outcome = "unknown";
   else outcome = roll.total >= targetDefence ? "hit" : "miss";
+
+  // Mirror Shield / Mirror Mail: a 20% chance each (they stack) for the
+  // target to be unaffected by a spell, including an ally's.
+  const evasion = targetActor ? wornRuleSum(targetActor, "spellEvasion", "chance") : 0;
+  if (outcome === "hit" && evasion > 0) {
+    const evadeRoll = await new Roll("1d100").evaluate();
+    const evaded = evadeRoll.total <= evasion;
+    gearNotes.push(game.i18n.format(evaded ? "LASTARC.SpellEvaded" : "LASTARC.SpellNotEvaded", {
+      name: target.name, roll: evadeRoll.total, chance: evasion,
+      items: wornRules(targetActor, "spellEvasion").map(r => r.source).join(", ")
+    }));
+    if (evaded) outcome = "evaded";
+  }
 
   // Pick the first tier (highest threshold first) whose threshold the
   // roll total meets, or whose threshold is blank (an "any success" tier).
@@ -1361,7 +1933,7 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
     : null;
 
   const categoryLabel = game.i18n.localize(LAST_ARC.actionCategories[system.castingTime] ?? system.castingTime);
-  const outcomeLabels = { hit: "LASTARC.OutcomeHit", miss: "LASTARC.OutcomeMiss", unknown: "LASTARC.OutcomeNoTarget" };
+  const outcomeLabels = { hit: "LASTARC.OutcomeHit", miss: "LASTARC.OutcomeMiss", unknown: "LASTARC.OutcomeNoTarget", evaded: "LASTARC.OutcomeSpellEvaded" };
 
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${spell.name}</strong> — ${categoryLabel}${activeKey ? ` (${game.i18n.localize(LAST_ARC.highArcana[activeKey].label)})` : ""}`);
@@ -1373,8 +1945,9 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
     })}</div>`);
   }
   lines.push(rollOptionNotesHtml(rollOptions));
-  if (system.defenceType !== "none") {
-    lines.push(`<div class="attack-outcome outcome-${outcome}">${game.i18n.localize(outcomeLabels[outcome])}</div>`);
+  for (const note of gearNotes) lines.push(`<div class="attack-note">${note}</div>`);
+  if (system.defenceType !== "none" || outcome === "evaded") {
+    lines.push(`<div class="attack-outcome outcome-${outcome === "evaded" ? "miss" : outcome}">${game.i18n.localize(outcomeLabels[outcome])}</div>`);
   }
   if (reachedTier) {
     lines.push(`<div class="attack-note"><strong>${reachedTier.label}</strong></div>`);
@@ -1396,6 +1969,24 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
   await postD20Roll(roll, { actor, flavor: lines.join("") });
   await playItemAnimation(spell, target);
 
+  // A tier that moves its target "+N steps on the Break Gauge" (healing
+  // magick) moves the target up the gauge; an Empyrean Sceptre adds a
+  // step to white magick that does. Not for spells on items ("the
+  // target item").
+  const recovery = outcome === "hit" && targetActor && reachedTier?.label
+    && !/target item/i.test(reachedTier.label)
+    ? reachedTier.label.match(/moved?\s+\+(\d+)\s+steps?\s+(?:up\s+|on\s+)?the Break Gauge/i) : null;
+  if (recovery) {
+    const bonus = wornRules(actor, "spellBreakRecovery").filter(r => r.school === system.school);
+    const steps = Number(recovery[1]) + bonus.reduce((a, r) => a + (Number(r.value) || 0), 0);
+    const before = targetActor.system.breakGauge.value;
+    for (let i = 0; i < steps; i++) await targetActor.shiftBreakGauge(-1);
+    const moved = before - targetActor.system.breakGauge.value;
+    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${
+      game.i18n.format("LASTARC.SpellBreakRecovery", { name: targetActor.name, steps: moved })
+    }${bonus.length ? ` (${bonus.map(r => r.source).join(", ")} +${bonus.reduce((a, r) => a + (Number(r.value) || 0), 0)})` : ""}</div></div>` });
+  }
+
   if (outcome === "hit") {
     let damageFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
     if (damageFormula) {
@@ -1408,6 +1999,17 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
       if (dieUpgrade && dieUpgrade.school === system.school && dieUpgrade.damageType === system.damage?.type) {
         damageFormula = damageFormula.replace(/(\d*)d6(?!\d)/g, "$1d8");
       }
+      // Gear rules: wands and staves for this school and damage type,
+      // "+1 die at maximum HP / at or below 1/4 HP" accessories, and
+      // situational ones (e.g. outdoors) the caster confirms.
+      const spellGear = spellDamageRules(actor, system.school, system.damage?.type);
+      let gearDice = spellGear.dice + hpDamageDice(actor, system.damage?.type).dice
+        + (system.defenceType !== "none" ? damageTakenRules(targetActor, system.damage?.type).dice : 0);
+      for (const rule of spellGear.situational) {
+        if (await confirmGearRule(rule)) gearDice += Number(rule.dice) || 0;
+      }
+      damageFormula = addDice(damageFormula, gearDice);
+      if (spellGear.perDie) damageFormula += ` + ${spellGear.perDie * diceCount(damageFormula)}`;
       // NOTE 7 (Exploding Dice): applies to spell damage too (e.g. the
       // "greedy grimoire"/imp/nymph's MP-restore dice, a bard
       // performance's d6s — all called out in the book as "may
@@ -1498,7 +2100,7 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
   // Silence (Chapter 13) names "Perform Instrument, Perform Oratory,
   // etc." as vocalization-dependent — but not Dance, which is a
   // physical performance, so only those two methods are refused here.
-  if (actor.statuses?.has("silenced") && system.method !== "dance") {
+  if (actor.statuses?.has("silenced") && system.method !== "dance" && !performWhileSilenced(actor, system.method)) {
     ui.notifications?.warn(game.i18n.format("LASTARC.SilencedCannotPerform", { name: actor.name }));
     return null;
   }
@@ -1519,7 +2121,10 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
     return null;
   }
 
-  const skill = actor.system.skills.perform;
+  // A Perform field for this method (Dance, Instrument, Oratory), if the
+  // actor has added one, is the skill being rolled (Chapter 5).
+  const performField = (actor.system.skillFieldTotals ?? []).find(f => f.skill === "perform" && f.field === system.method);
+  const skill = performField ?? actor.system.skills.perform;
   // Instrument bonus (Chapter 7): only Instrument checks benefit from an
   // equipped Instrument's Performance Bonus — Dance/Oratory don't use
   // one at all.
@@ -1590,6 +2195,24 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
   lines.push(`</div>`);
 
   await postD20Roll(roll, { actor, flavor: lines.join("") });
+
+  // Bloodstring Lyre: heal 1 HP for each creature the performance
+  // affects (the selected targets), and a natural 1 on the Instrument
+  // check costs a persistent Break Gauge step for the encounter.
+  const performHeal = performHealRules(actor, system.method);
+  const affected = game.user.targets.size;
+  if (outcome === "hit" && performHeal.value && affected) {
+    const hp = actor.system.resources.hp;
+    const healed = Math.min(hp.max - hp.value, performHeal.value * affected);
+    if (healed > 0) await actor.update({ "system.resources.hp.value": hp.value + healed });
+    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${
+      game.i18n.format("LASTARC.GearPerformHeal", { item: performHeal.sources.join(", "), name: actor.name, hp: Math.max(0, healed), count: affected })}</div></div>` });
+  }
+  const persistentSource = await persistentBreakOnNatural1(actor, system.method, roll.dice[0]?.total);
+  if (persistentSource) {
+    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${
+      game.i18n.format("LASTARC.GearPersistentBreak", { item: persistentSource, name: actor.name })}</div></div>` });
+  }
 
   if (outcome === "hit") {
     let effectFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
@@ -1817,7 +2440,11 @@ async function rollActionCheck(action) {
       return { roll: null, opposedRoll: null, outcome: "noIncoming", targetDefence: null, target: null, attackerName: null };
     }
 
-    const blocksUsed = actor.getFlag(game.system.id, "blocksThisRound") ?? 0;
+    // Ecranche: no cumulative block penalty while making a mounted charge.
+    const shield = actor.items.find(i => i.type === "armor" && i.system.category === "shield" && i.system.equipped);
+    const chargeExempt = !!actor.getFlag(game.system.id, "charging") && !!actor.system.mounted
+      && wornRules(actor, "noChargeBlockPenalty").length > 0;
+    const blocksUsed = chargeExempt ? 0 : (actor.getFlag(game.system.id, "blocksThisRound") ?? 0);
     // Which Weapon Skill resolves this roll: the equipped shield's own
     // size-derived skill (Chapter 7's Shield Sizes, LastArcActor's
     // equippedShieldSkill) takes precedence over this Action item's own
@@ -1831,14 +2458,46 @@ async function rollActionCheck(action) {
     // from -10 to -5 (-2 with the Shield Expert talent) — see
     // LastArcActor#_prepareCharacterData's shieldSkillCheckPenalty and
     // blockPenaltyStep.
-    const result = await resolveAttackRoll({
+    const blockArgs = {
       actor,
       skillTotal: skill?.total ?? 0,
-      modifier: (system.checkModifier ?? 0) + (actor.system.shieldSkillCheckPenalty ?? 0) + (blocksUsed * (actor.system.blockPenaltyStep ?? -10)),
-      fixedDefence: incoming.total
-    });
-    await actor.setFlag(game.system.id, "blocksThisRound", blocksUsed + 1);
-    return { ...result, opposedRoll: null, attackerName: incoming.attackerName };
+      modifier: (system.checkModifier ?? 0) + (actor.system.shieldSkillCheckPenalty ?? 0) + (actor.system.equippedShieldBlockBonus ?? 0) + (incoming.blockPenalty ?? 0) + (blocksUsed * (actor.system.blockPenaltyStep ?? -10)),
+      fixedDefence: incoming.total,
+      // Ogre Shield: reroll natural 1s on block attempts.
+      rerollOnes: itemRules(shield, "rerollNatural1").length > 0
+    };
+    let result = await resolveAttackRoll(blockArgs);
+    const notes = [];
+    const blocked = (r) => ["hit", "critical"].includes(r.outcome);
+
+    // Shield rerolls on a failed block: Aspis while fighting defensively
+    // and Heater Shield once per encounter keep the second roll; the
+    // elemental shields keep the higher roll against their damage type.
+    const rerolls = shield ? blockRerollRules(actor, shield, incoming) : [];
+    if (!blocked(result) && rerolls.length) {
+      const rule = rerolls.find(r => r.keep === "higher") ?? rerolls[0];
+      const ok = await confirmGearRule({ source: rule.source, label: game.i18n.format("LASTARC.BlockRerollPrompt", {
+        item: rule.source, total: result.roll.total,
+        keep: game.i18n.localize(rule.keep === "higher" ? "LASTARC.KeepHigher" : "LASTARC.KeepSecond")
+      }) });
+      if (ok) {
+        const second = await resolveAttackRoll(blockArgs);
+        if (rule.when === "oncePerEncounter") await shield.setFlag(game.system.id, "blockRerollUsed", game.combat?.id ?? "none");
+        notes.push(game.i18n.format("LASTARC.BlockRerolled", { item: rule.source, first: result.roll.total, second: second.roll.total }));
+        if (rule.keep !== "higher" || second.roll.total > result.roll.total) result = second;
+      }
+    }
+
+    // Duelling Buckler: a natural 19-20 adds no cumulative penalty.
+    const natural = result.roll?.dice[0]?.total ?? 0;
+    const freeBlock = itemRules(shield, "blockNoPenaltyOnNatural").some(r => natural >= (Number(r.min) || 20));
+    if (!chargeExempt && !freeBlock) await actor.setFlag(game.system.id, "blocksThisRound", (actor.getFlag(game.system.id, "blocksThisRound") ?? 0) + 1);
+    if (freeBlock) notes.push(game.i18n.format("LASTARC.BlockNoPenalty", { item: shield.name }));
+    // A fragile shield (Bronze Pelta) moves down its own Break Gauge on a natural 1.
+    if (shield && natural === 1) await breakOnNatural1(shield);
+
+    if (blocked(result)) notes.push(...await onSuccessfulDefence(actor, incoming, shield));
+    return { ...result, opposedRoll: null, attackerName: incoming.attackerName, notes };
   }
 
   return null;
@@ -1880,6 +2539,16 @@ export async function useCombatAction(action) {
     : "";
 
   const result = await rollActionCheck(action);
+
+  // Fight Defensively (Chapter 10) without attacking: +5 Ref until your
+  // next turn (+10 trained in Acrobatics); attacks made defensively use
+  // the attack's Roll Options instead. Shields that work "when fighting
+  // defensively" (Aspis) check the same flag.
+  if (action.name === "Fight Defensively") {
+    const ref = actor.system.skills?.acrobatics?.trained ? 10 : 5;
+    await applyTurnEffect(actor, "fightingDefensively", game.i18n.localize("LASTARC.TurnEffectFightingDefensively"), ref);
+    await actor.setFlag(game.system.id, "fightingDefensively", true);
+  }
 
   if (!result) {
     await ChatMessage.create({
@@ -1929,6 +2598,7 @@ export async function useCombatAction(action) {
     lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.ConcealmentPenaltyApplied", { penalty: result.concealmentPenalty })}</div>`);
   }
   lines.push(`<div class="attack-outcome outcome-${result.outcome}">${game.i18n.localize(outcomeLabels[result.outcome])}</div>`);
+  for (const note of result.notes ?? []) lines.push(`<div class="attack-note">${note}</div>`);
   lines.push(provokes);
   lines.push(description);
   lines.push(`</div>`);

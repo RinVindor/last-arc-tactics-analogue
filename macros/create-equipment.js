@@ -128,6 +128,7 @@
       "name": "Stone Hatchet",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>A primitive stone hatchet, commonly used by less civilized and sophisticated groups. When you roll a natural 1 on an attack roll, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -162,6 +163,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -231,6 +233,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -300,6 +303,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -369,6 +373,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -404,6 +409,7 @@
       "name": "Francisca",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"blockPenalty","value":-2}],
         "description": "<p>A deadly handaxe designed to shatter shields. Targets suffer a -2 penalty to block or parry this weapon. Additionally, when thrown, each explosive damage die generates 2 additional dice, rather than 1.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -438,6 +444,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -507,6 +514,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -542,6 +550,7 @@
       "name": "Earth Chopper",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"fae"}],
         "description": "<p>A powerful axe forged by the giants with the sole intent of destroying the faewood. Fae are treated as weak against this weapon’s damage.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -576,6 +585,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -645,6 +655,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -714,6 +725,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -783,6 +795,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -852,6 +865,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -887,6 +901,7 @@
       "name": "Ogre Killer",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"giant"}],
         "description": "<p>This large axe was forged by the fae to topple the giants threatening their realm. Giants are treated as weak against this weapon’s damage. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -921,6 +936,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -956,6 +972,7 @@
       "name": "Dwarven Warpick",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"construct"}],
         "description": "<p>A dwarven-made pickaxe, used to break down heavy, durable foes. Constructs are treated as weak against this weapon’s damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -990,6 +1007,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1025,6 +1043,7 @@
       "name": "Crystal Parashu",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"elemental"}],
         "description": "<p>This enchanted battleaxe was imbued with the power of the djinn. Elementals are treated as weak against this weapon’s damage. Medium creatures may treat this weapon as either a 1-handed or 2-handed weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -1059,6 +1078,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -1128,6 +1148,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1197,6 +1218,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1232,6 +1254,7 @@
       "name": "Golden Axe",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"beatRefFortDice","dice":2},{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary axe is one of the 9 divine artefacts, passed down from the gods themselves. Golden Axe’s damage is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, should your attack roll beat the target’s Ref and Fort Defence, it deals +2 damage dice. Evil creatures may not utilize Golden Axe’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -1266,6 +1289,7 @@
         "category": "axes",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -1301,6 +1325,7 @@
       "name": "Ragnarok",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakPerExplosion","when":"cleave"},{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>This legendary greataxe, forged from the fires of war and turmoil, spreads destruction on a massive scale. Ragnarok’s damage is treated as dark against targets either immune, resistant, or weak to dark damage. Additionally, when you use the Cleave technick, the target(s) is moved -1 step on the Break Gauge for each explosive die. Targets cannot be moved to the bottom of the Break Gauge by this effect, unless the damage beat their Threshold. This is a death effect. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -1335,6 +1360,7 @@
         "category": "axes",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1370,6 +1396,7 @@
       "name": "Goblin Club",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>This dinky little club is hardly effective, but extremely cheap. When you roll a natural 1 on an attack roll, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -1404,6 +1431,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1473,6 +1501,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1542,6 +1571,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -1611,6 +1641,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1646,6 +1677,7 @@
       "name": "Flanged Mace",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"blockPenalty","value":-2}],
         "description": "<p>A war mace forged to break the enemy’s guard. Targets suffer a -2 penalty to block or parry this weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -1680,6 +1712,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1749,6 +1782,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -1818,6 +1852,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1887,6 +1922,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -1956,6 +1992,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -1991,6 +2028,7 @@
       "name": "Coldsteel Cudgel",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"ice","status":"drenched"}],
         "description": "<p>This icy mace emits a piercing cold energy. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -2025,6 +2063,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -2094,6 +2133,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -2129,6 +2169,7 @@
       "name": "Ore Hammer",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"fire","status":"oiled"}],
         "description": "<p>A large, dwarven hammer bearing searing red runes. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -2163,6 +2204,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2198,6 +2240,7 @@
       "name": "Gigas Mallet",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"blockPenalty","value":-2}],
         "description": "<p>This massive hammer packs the power of a giant in each hit. Targets suffer a -2 penalty to block or parry this weapon. Additionally, should your attack roll beat both a target’s Ref and Fort Defence, the Bull Rush technick may be applied to the attack, even without charging. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -2232,6 +2275,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2267,6 +2311,7 @@
       "name": "Bone Club",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"weaponDamageDice","value":-2}],
         "description": "<p>A cursed bone taken from the leg of an ancient and corrupted being. Should your attack roll beat both a target’s Ref and Fort Defence, the target becomes diseased and zombified. Cursed Item: This weapon deals -2 damage dice on all successful attacks.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -2301,6 +2346,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2370,6 +2416,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2439,6 +2486,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2474,6 +2522,7 @@
       "name": "Mjolnir",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning","status":"drenched"}],
         "description": "<p>This legendary hammer is said to have been created by Altair, the Wreckager. Mjolnir’s damage is treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched. Additionally, Mjolnir may be treated as a thrown weapon, regardless of your size, and returns to your hand at the end of your turn. Lastly, when thrown, each explosive damage die generates 2 additional dice, rather than 1.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -2508,6 +2557,7 @@
         "category": "bludgeons",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -2543,6 +2593,7 @@
       "name": "Sharur",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary great mace is one of the 9 divine artefacts. Sharur’s is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, should your attack roll beat both a target’s Ref and Fort Defence, the target becomes flat-footed and may take no actions until the start of your next turn. This is a stun. Evil creatures may not utilize Sharur’s special qualities. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -2577,6 +2628,7 @@
         "category": "bludgeons",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -2612,6 +2664,7 @@
       "name": "Bronze Knife",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>This cheap knife is common amongst beggars and peasants, as it is an extremely cheap weapon for self-defence. When you roll a natural 1 on an attack roll, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -2646,6 +2699,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2715,6 +2769,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2750,6 +2805,7 @@
       "name": "Field Khukuri",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"situationalSkill","skill":"survival","value":2,"label":"gathering materials with a survival kit"}],
         "description": "<p>An oddly curved knife favoured by hunters and scouts. This weapon may be used with a survival kit, granting you a +2 bonus toward Survival checks made to gather materials.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -2784,6 +2840,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2819,6 +2876,7 @@
       "name": "Poisoner’s Stiletto",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"poisonAttack","value":2}],
         "description": "<p>A long, narrow blade allows the dagger to be plunged deep into its victim, ensuring the poison’s efficacy. Poisons applied to this weapon gain a +2 bonus to their attack roll.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -2853,6 +2911,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2922,6 +2981,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -2991,6 +3051,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3060,6 +3121,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3095,6 +3157,7 @@
       "name": "Main-Gauche",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"parryBonus","value":2}],
         "description": "<p>An ornate parrying dagger, favoured by duellists. You gain a +2 bonus on attack rolls made to parry.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -3129,6 +3192,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3198,6 +3262,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3233,6 +3298,7 @@
       "name": "Sacrificial Dagger",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"weaponDamageDice","value":-2}],
         "description": "<p>The twisted blade of this sinister kris is corrupted by pure evil. All damage dealt by this weapon is unaspected. Additionally, it gains a bonus to damage rolls equal to the highest level creature this weapon has killed. Cursed Item: This weapon deals -2 damage dice on all successful attacks.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -3267,6 +3333,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3302,6 +3369,7 @@
       "name": "Sword Breaker",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"parryBreak","margin":5}],
         "description": "<p>This intricate dagger is forged with a number of deep serrations, allowing the user to catch and break a foes weapon. Whenever you parry a melee attack made with a weapon and beat the opponent’s attack roll by 5 or more, the opponent’s weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -3336,6 +3404,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3405,6 +3474,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3474,6 +3544,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3543,6 +3614,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3612,6 +3684,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3647,6 +3720,7 @@
       "name": "Carnwenhan",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>A legendary dagger, said to be the counterpart to Caliburn, and one of the 9 divine artefacts. Carnwhenhan’s damage is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, should you spend a hero point to reroll or add to an attack roll, the hero point is refunded if the attack still misses. Evil creatures may not utilize Carnwhenhan’s special qualities.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -3681,6 +3755,7 @@
         "category": "knives",
         "skill": "lightWeapon",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -3716,6 +3791,7 @@
       "name": "Garden Fork",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>Grandly nicknamed the “peasant’s lance,” these trusty pitchforks have defended countless fields, chickens, and occasionally—entire realms. Whenever you roll a natural 1 on an attack roll, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -3750,6 +3826,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -3819,6 +3896,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -3888,6 +3966,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -3957,6 +4036,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -3992,6 +4072,7 @@
       "name": "Knight’s Lance",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"chargeDieSize","faces":10,"mounted":true}],
         "description": "<p>A proper lance befitting a mounted champion. When making a mounted charge, this weapon’s damage dice become d10’s. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4026,6 +4107,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4061,6 +4143,7 @@
       "name": "Brandestoc",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"reachAdjacentStep","value":1}],
         "description": "<p>A large polearm with as much blade as haft. When attacking adjacent targets, reduce the penalty to -2, or suffer no penalty if you have the Pole Fighter technick. This weapon requires 17 Str to be wielded 1-handed by medium creatures and may not be wielded by small creatures. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4095,6 +4178,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4164,6 +4248,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -4199,6 +4284,7 @@
       "name": "Flame Partisan",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"fire","status":"oiled"}],
         "description": "<p>This enchanted spear emits an aura of intense heat. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4233,6 +4319,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4268,6 +4355,7 @@
       "name": "Storm Spear",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning","status":"drenched"}],
         "description": "<p>This enchanted spear sparks with electrical energy. This weapon’s damage is treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4302,6 +4390,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4337,6 +4426,7 @@
       "name": "Ice Lance",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"ice","status":"drenched"}],
         "description": "<p>An enchanted lance emanating an aura of bitter cold. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4371,6 +4461,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4440,6 +4531,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4475,6 +4567,7 @@
       "name": "Beastmaster’s Ankus",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"situationalSkill","skill":"persuasion","value":2,"label":"against a beast"}],
         "description": "<p>This shortspear bears a large hook, used to better train and command beasts. You gain a +2 bonus to Persuasion checks made against beasts. Additionally, as a reaction, if your pet is targeted by a fear or mind effect; you may make a Persuasion check, using the check in place of your pet’s Will Defence. The pet must be within line of sight of you to gain the benefit of this effect.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -4509,6 +4602,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -4578,6 +4672,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4613,6 +4708,7 @@
       "name": "Halberd",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"unseatAnyAttack"}],
         "description": "<p>A versatile polearm, bearing both axe and spear at its head. Should your attack roll beat both a target’s Ref and Fort Defence, the Unseat technick may be applied to the attack, even though it is not a counterattack. This weapon grants you reach 2. This weapon requires 17 Str to be wielded 1-handed by medium creatures and may not be wielded by small creatures.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4647,6 +4743,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4716,6 +4813,7 @@
         "category": "polearms",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -4751,6 +4849,7 @@
       "name": "Ascalon",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"chargeDice","value":2,"mounted":true},{"kind":"slayer","category":"dragon"}],
         "description": "<p>This legendary lance is known as the mighty slayer of dragons. Dragons are treated as weak against Ascalon’s damage. Additionally, mounted charges deal +2 dice of damage. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4785,6 +4884,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4820,6 +4920,7 @@
       "name": "Longinus",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakPerExplosion","when":"charge"},{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary bident is one of the 9 divine relics. Longinus’ damage is treated as holy against targets either immune, resistant, or weak to holy damage. Additionally, when charging, the target is moved -1 step on the Break Gauge for each explosive die. Targets cannot be moved to the bottom of the Break Gauge by this effect, unless the damage beat their Threshold. This is a stun. This weapon grants you reach 2. This weapon requires 17 Str to be wielded 1-handed by medium creatures and may not be wielded by small creatures. Evil creatures may not utilize Longinus’ special qualities.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4854,6 +4955,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4889,6 +4991,7 @@
       "name": "Gungnir",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>This dark, malevolent spear is said to be carried by the pale rider of death. Gungnir’s damage is treated as dark against targets either immune, resistant, or weak to dark damage. Additionally, should your attack roll beat both the target’s Ref and Will Defence, the target becomes cursed with withering. This weapon grants you reach 2.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -4923,6 +5026,7 @@
         "category": "polearms",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -4958,6 +5062,7 @@
       "name": "Copper Sword",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>This shortsword is forged from copper, making it both very cheap and very weak. When you roll a natural 1 on an attack, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -4992,6 +5097,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5061,6 +5167,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5130,6 +5237,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5165,6 +5273,7 @@
       "name": "Rapier",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"situationalSkill","skill":"deception","value":2,"label":"to feint"}],
         "description": "<p>A light thrusting sword favoured by duellists. You gain a +2 to Deception checks made to feint. Small creatures may treat this as either a 1-handed or light weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -5199,6 +5308,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5268,6 +5378,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -5337,6 +5448,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5406,6 +5518,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5475,6 +5588,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5544,6 +5658,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5613,6 +5728,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -5648,6 +5764,7 @@
       "name": "Coral Sword",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"lightning","status":"drenched"}],
         "description": "<p>Made from fulgurite, this misnomer comes from the hilt’s odd shape. This weapon’s damage treated as electric against targets either immune, resistant, or weak to electric damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5682,6 +5799,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5717,6 +5835,7 @@
       "name": "Flametongue",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"fire","status":"oiled"}],
         "description": "<p>This special blade was forged in the shape of a dragon’s forked tongue and radiates intense heat. This weapon’s damage is treated as fire against targets either immune, resistant, or weak to fire damage, or targets that are oiled.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5751,6 +5870,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5786,6 +5906,7 @@
       "name": "Ice Brand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"ice","status":"drenched"}],
         "description": "<p>This enchanted blade emanates a freezing aura of cold that cuts to the bone. This weapon’s damage is treated as cold against targets either immune, resistant, or weak to cold damage, or targets that are drenched.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -5820,6 +5941,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -5855,6 +5977,7 @@
       "name": "Phantom Edge",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"undead"}],
         "description": "<p>A blade forged with the intent of extinguishing the horrific undead. Undead are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -5889,6 +6012,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -5958,6 +6082,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -6027,6 +6152,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -6096,6 +6222,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6165,6 +6292,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6234,6 +6362,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6303,6 +6432,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6338,6 +6468,7 @@
       "name": "Hell Sabre",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"celestial"}],
         "description": "<p>This accursed sword was cured in the corrupted blood of a powerful daemon. Celestials are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -6372,6 +6503,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -6407,6 +6539,7 @@
       "name": "Dragon Slayer",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"dragon"}],
         "description": "<p>A mighty sword, forged to smite dragons. Dragons are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -6441,6 +6574,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6476,6 +6610,7 @@
       "name": "Daemonsbane",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"infernal"}],
         "description": "<p>A sword forged with the sole purpose of slaying daemons. Infernals are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -6510,6 +6645,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6579,6 +6715,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6648,6 +6785,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6717,6 +6855,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6752,6 +6891,7 @@
       "name": "Tyrfing",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>The corruptive power of this cursed sword preys upon pride and fear, slowly twisting the heart and mind of any foolish enough to take it up—until it consumes them entirely. Tyrfing’s damage ignores DR and is treated as dark against targets either immune, resistant, or weak to dark damage. Additionally, when you kill a creature with Tyrfing, you immediately gain a hero point. Requires 15 Str to wield. Cursed Item: Whenever Tyrfing grants you a hero point, roll 1d6. On the result of a 6, your ethos shifts 1 step toward corrupt evil. If you are already corrupt evil, you instead lose control of your character... forever.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -6786,6 +6926,7 @@
         "category": "swords",
         "skill": "twoHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -6821,6 +6962,7 @@
       "name": "Caliburn",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary blade was forged by the celestials themselves and is one of the 9 divine artefacts. Caliburn’s damage is treated as holy against targets that are immune, resistant, or weak to holy damage. Additionally, when you spend a hero point to reroll or add to an attack roll, the hero point is immediately refunded if the attack hits. Medium creatures may treat this as either a 1-handed or 2-handed weapon. Evil creatures may not utilize Caliburn’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -6855,6 +6997,7 @@
         "category": "swords",
         "skill": "oneHanded",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -6924,6 +7067,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -6993,6 +7137,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7028,6 +7173,7 @@
       "name": "Gaia Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"green","damageType":"physical","dice":1}],
         "description": "<p>This old wand carries within it the power of nature. When you cast a green magick spell that deals physical damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7062,6 +7208,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7097,6 +7244,7 @@
       "name": "Fire Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"fire","dice":1}],
         "description": "<p>A small wand infused with the power of fire. When you cast a red magick spell that deals fire damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7131,6 +7279,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 0,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7166,6 +7315,7 @@
       "name": "Nimbus Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"lightning","dice":1}],
         "description": "<p>A small wand charged with electrical energy. When you cast a red magick spell that deals electric damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7200,6 +7350,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7235,6 +7386,7 @@
       "name": "Ice Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"ice","dice":1}],
         "description": "<p>A small wand imbued with a seething cold energy. When you cast a red magick spell that deals cold damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7269,6 +7421,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7338,6 +7491,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -7407,6 +7561,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 1,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -7476,6 +7631,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -7545,6 +7701,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -7580,6 +7737,7 @@
       "name": "Bone Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"black","damageType":"dark","dice":1}],
         "description": "<p>This dark wand was crafted from the cursed bone of an ancient revenant. When you cast a black magick spell that deals dark damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7614,6 +7772,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7649,6 +7808,7 @@
       "name": "Holy Wand",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"white","damageType":"light","dice":1}],
         "description": "<p>A wand enchanted with divine power. When you cast a white magick spell that deals holy damage, it deals +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -7683,6 +7843,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7718,6 +7879,7 @@
       "name": "Sage’s Staff",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"green","damageType":"physical","perDie":1}],
         "description": "<p>A staff made from magickal, petrified wood. When you cast a green magick spell that deals physical damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -7752,6 +7914,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -7821,6 +7984,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "light",
         "damage": {
@@ -7856,6 +8020,7 @@
       "name": "Inferno Staff",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"fire","perDie":1}],
         "description": "<p>A powerful staff infused with the fiery wrath of Sirius. When you cast a red magick spell that deals fire damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -7890,6 +8055,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 2,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -7925,6 +8091,7 @@
       "name": "Storm Staff",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"lightning","perDie":1}],
         "description": "<p>A special staff charged with the mighty power of the storm. When you cast a red magick spell that deals electric damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -7959,6 +8126,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -7994,6 +8162,7 @@
       "name": "Aurora Staff",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"red","damageType":"ice","perDie":1}],
         "description": "<p>This staff radiates a chilling cold from a glowing blue crystal. When you cast a red magick spell that deals cold damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8028,6 +8197,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8097,6 +8267,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8166,6 +8337,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8201,6 +8373,7 @@
       "name": "Empyrean Sceptre",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellBreakRecovery","school":"white","value":1}],
         "description": "<p>This golden sceptre pulses with a divine power, increasing a healer’s capabilities. If a white magick spell you cast would move a target up the Break Gauge, the target moves an aditional +1 step up the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -8235,6 +8408,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 3,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8304,6 +8478,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8373,6 +8548,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8408,6 +8584,7 @@
       "name": "Bishop’s Crosier",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"white","damageType":"light","perDie":1}],
         "description": "<p>A holy staff adorned with celestial iconography. When you cast a white magick spell that deals holy damage, it deals +1 point of damage per damage die.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8442,6 +8619,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8511,6 +8689,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8580,6 +8759,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 4,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8615,6 +8795,7 @@
       "name": "Thyrsus",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellDamage","school":"green","dice":2,"situational":true,"label":"Casting outdoors? (+2 dice of damage)"}],
         "description": "<p>This legendary staff was cut from the sacred tree of Myrth by the very archdruids who make up its form. Whenever you cast a green magick spell that deals physical damage, each explosive damage die generates 2 additional dice, rather than 1. Additionally, while outdoors, your green spells deal +2 dice of damage. Ranged attacks may deal your choice of blunt, piercing, or slashing damage.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8649,6 +8830,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8684,6 +8866,7 @@
       "name": "Was-sceptre",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellTargetDefence","school":"black","defence":"fortitude","value":-2},{"kind":"altDamageType","damageType":"dark"}],
         "description": "<p>Also known as the sceptre of domination, this legendary artifact holds a terrible power over all forces of chaos and darkness. When you cast a non-white magick spell that deals damage, its damage is treated as dark against any target either immune, resistant, or weak to dark damage. Additionally, targets suffer a -2 to their Fort Defence against your black spells. Good creatures may not utilize the Was-Sceptre’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -8718,6 +8901,7 @@
         "category": "staves",
         "skill": "oneHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "one",
         "damage": {
@@ -8753,6 +8937,7 @@
       "name": "Nehushtan",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"spellTargetDefence","school":"white","defence":"will","value":-2},{"kind":"altDamageType","damageType":"light"}],
         "description": "<p>This legendary staff is said to be blessed by the Goddess herself and is one of the 9 divine artefacts. When you cast a non-black magick spell that deals damage, Nehushtan’s damage is treated as holy against target’s either immune, resistant, or weak to holy damage. Additionally, targets suffer a -2 to their Will Defence against your white magick spells. Evil creatures may not utilize Nehushtan’s special qualities.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -8787,6 +8972,7 @@
         "category": "staves",
         "skill": "twoHanded",
         "attackAttribute": "mnd",
+        "attackBonus": 5,
         "ranged": false,
         "handedness": "two",
         "damage": {
@@ -8822,6 +9008,7 @@
       "name": "Goblin Bow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>A pitiful excuse of a bow, stringed together by savage goblins. It is extremely weak and cheap but will do in a pinch. When you roll a natural 1 on an attack, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -8856,6 +9043,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -8925,6 +9113,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -8994,6 +9183,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9063,6 +9253,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9098,6 +9289,7 @@
       "name": "Scout’s Bow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"stealthSnipe","value":-5}],
         "description": "<p>A small bow favoured by scouts and skirmishers, as it aids them in concealing their location. The wielder only suffers a -5 penalty to Stealth checks made to hide after making a ranged attack, rather than the normal -10.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -9132,6 +9324,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9167,6 +9360,7 @@
       "name": "Aevis Striker",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","fly":true}],
         "description": "<p>A bow designed to take down flying creatures. Creatures with a natural fly speed are treated as weak against damage from this weapon. This is true even if said creature loses their fly speed due to another effect.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -9201,6 +9395,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 1,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9270,6 +9465,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9305,6 +9501,7 @@
       "name": "Recurve Bow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"mountedRangedStep","value":1}],
         "description": "<p>A bow designed for mounted combat. Reduces ranged attack penalties while mounted by 1 step (-10 to -5, -5 to -2, or -2 to 0).</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -9339,6 +9536,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 2,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9408,6 +9606,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9443,6 +9642,7 @@
       "name": "Siege Bow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"blockPenalty","value":-2}],
         "description": "<p>A powerful great bow that packs immense force into each shot. When your attack roll beats both a target’s Ref and Fort Defence, the target is moved 2 squares directly away from you. Additionally, any attempts to negate the attack suffer a -2 penalty. Requires 15 Str to use.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -9477,6 +9677,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9546,6 +9747,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9615,6 +9817,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 4,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9650,6 +9853,7 @@
       "name": "Pinaka",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"ammoSaver","rapidShotMp":2,"volleyMp":12}],
         "description": "<p>A legendary bow that can fire a volley of arrows with a single shot. Its rival is the famed crossbow: Sarnga. You may spend 2 MP to reduce the ammunition needed to use the Rapid Shot technick to 1, or 12 MP to reduce the ammunition needed to use the Volley talent to 1.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -9684,6 +9888,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9753,6 +9958,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9788,6 +9994,7 @@
       "name": "Failnaught",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"critRange","attack":"ranged","value":1,"ammo":"Light Arrows"},{"kind":"rerollNatural1"}],
         "description": "<p>This legendary bow is one of the 9 divine artefacts. You don’t miss on a natural 1, instead rerolling until a natural 2 or higher is achieved. Additionally, when shooting a light arrow, your critical range is increased by 1 (19-20). This stacks with other abilities and items that increase your critical range. Requires 15 Str to wield. Evil creatures may not utilize Failnaught’s special qualities.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -9822,6 +10029,7 @@
         "category": "bows",
         "skill": "ranged",
         "attackAttribute": "str",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9857,6 +10065,7 @@
       "name": "Slingbow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>A simple, sling power crossbow. When you roll a natural 1 on an attack, this weapon moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -9891,6 +10100,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -9960,6 +10170,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10029,6 +10240,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10098,6 +10310,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 0,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10167,6 +10380,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 1,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10202,6 +10416,7 @@
       "name": "Hunting Crossbow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"beast"}],
         "description": "<p>A crossbow built for the purpose of hunting game. Beasts are treated as weak against damage from this weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -10236,6 +10451,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 1,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10271,6 +10487,7 @@
       "name": "Dwarven Crossbow",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"volleyStep","value":1}],
         "description": "<p>An advanced dwarven-made crossbow, able to fire a cluster of bolts in a single shot. You reduce the penalties to use the Volley talent by one step (-5 to -2, or -2 to 0).</p>",
         "quantity": 1,
         "bulk": 2,
@@ -10305,6 +10522,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 2,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10374,6 +10592,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 2,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10409,6 +10628,7 @@
       "name": "Twin-Shot",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"twinShot"}],
         "description": "<p>A deadly hand crossbow favoured by assassins. When you make an attack with this weapon, roll twice. As long as one roll beats the target’s Ref Defence, you hit. Should both rolls hit, the attack deals +1 damage die. Each attack consumes both bolts.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -10443,6 +10663,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10512,6 +10733,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10581,6 +10803,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 3,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10650,6 +10873,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 4,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10685,6 +10909,7 @@
       "name": "Wyrm Sniper",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"slayer","category":"dragon"}],
         "description": "<p>A massive crossbow built to take down mighty dragons. Dragons are treated as weak against damage from this weapon. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -10719,6 +10944,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 4,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10754,6 +10980,7 @@
       "name": "Appleshot",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"stackingCrit","value":1}],
         "description": "<p>A famous crossbow used to overthrow a tyrant king, it is said to split its own bolts, able to hit the same spot repeatedly. Successful hits against a single target, that do not result in a critical hit, increase the critical range of Appleshot’s next attack against the same target by 1. This effect stacks with itself and lasts until a critical hit is achieved or a different target is attacked, whichever comes first.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -10788,6 +11015,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -10823,6 +11051,7 @@
       "name": "Sarnga",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"weakWhenAiming"}],
         "description": "<p>A legendary crossbow created to rival Pinaka—it focuses incredible power into a single shot. While aiming, your target is treated as weak against Sarnga’s damage.</p>",
         "quantity": 1,
         "bulk": 2,
@@ -10857,6 +11086,7 @@
         "category": "crossbows",
         "skill": "ranged",
         "attackAttribute": "agi",
+        "attackBonus": 5,
         "ranged": true,
         "handedness": "two",
         "damage": {
@@ -11064,6 +11294,7 @@
       "name": "Poisoned Arrows (10)",
       "type": "ammunition",
       "system": {
+        "gearRules": [{"kind":"poisonAttack","value":2}],
         "description": "<p>Poisons applied to these arrows gain a +2 bonus to attack rolls.</p>",
         "quantity": 1,
         "bulk": 0,
@@ -11150,6 +11381,7 @@
       "name": "Assassin Arrows (10)",
       "type": "ammunition",
       "system": {
+        "gearRules": [{"kind":"critRange","attack":"any","value":1}],
         "description": "<p>The critical range of your attacks increases by 1 (19-20).</p>",
         "quantity": 1,
         "bulk": 0,
@@ -11580,6 +11812,7 @@
       "name": "Bronze Pelta",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"breakOnNatural1"}],
         "description": "<p>A light, crescent-shaped shield forged from bronze. When you roll a natural 1 on an attack, this shield moves -1 step on the Break Gauge.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -11613,6 +11846,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 0,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11662,6 +11896,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 0,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11678,6 +11913,7 @@
       "name": "Heater Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"oncePerEncounter","keep":"second"}],
         "description": "<p>This classic shield is a staple for soldiers and knights alike. Once per encounter, you may reroll a block attempt, keeping the second result, even if worse.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -11711,6 +11947,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 0,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11727,6 +11964,7 @@
       "name": "Orcish Madu",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"shieldBashDice","value":1},{"kind":"shieldBashType","damageType":"piercing"}],
         "description": "<p>Though tiny, this round shield is fitted with large horns or tusks. When using the Shield Bash technick, this shield deals +1 die of damage. Additionally, this shield deals piercing damage rather than blunt damage. Medium creatures may treat this as either a 1-handed or light shield.</p><p>Block Bonus: +1</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -11760,6 +11998,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 1,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11776,6 +12015,7 @@
       "name": "Aspis",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"fightingDefensively","keep":"second"}],
         "description": "<p>A large round shield of ancient make, favoured by soldiers of old when using phalanx formations. When fighting defensively, you may reroll block attempts, keeping the second result, even if worse.</p><p>Block Bonus: +1</p>",
         "quantity": 1,
         "bulk": 2,
@@ -11809,6 +12049,7 @@
         },
         "category": "shield",
         "skill": "twoHanded",
+        "blockBonus": 1,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11825,6 +12066,7 @@
       "name": "Spiked Pavis",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"shieldBashDice","value":1},{"kind":"shieldBashType","damageType":"piercing"}],
         "description": "<p>This shield comes to a hard pointed spike on its bottom edge. When using the Shield Bash technick, this shield deals +1 die of damage. Additionally, this shield deals piercing damage rather than blunt damage.</p><p>Block Bonus: +1</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -11858,6 +12100,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 1,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11874,6 +12117,7 @@
       "name": "Duelling Buckler",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockNoPenaltyOnNatural","min":19}],
         "description": "<p>This little round shield is favoured by swashbucklers, duellists, and gladiators. Whenever you roll a natural 19 or 20 to block, you cumulate no block penalty.</p><p>Block Bonus: +2</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -11907,6 +12151,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 2,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11923,6 +12168,7 @@
       "name": "Ecranche",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"noChargeBlockPenalty"},{"kind":"defenceVsUnseat","value":5},{"kind":"noShieldBashMounted"}],
         "description": "<p>A shield made specifically for mounted combat. You cumulate no block penalties while making a mounted charge. Additionally, you gain a +5 bonus to your Fort Defence against the Unseat technick. However, you may not use the Shield Bash technick while mounted. Medium creatures may treat this as either a 1-handed or light shield.</p><p>Block Bonus: +2</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -11956,6 +12202,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 2,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -11972,6 +12219,7 @@
       "name": "War-Door",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"fightDefensively","value":-2}],
         "description": "<p>This large tower shield helps protect the wielder from the worst of attacks. You suffer only a -2 penalty when fighting defensively, rather than the normal -5.</p><p>Block Bonus: +2</p>",
         "quantity": 1,
         "bulk": 2,
@@ -12005,6 +12253,7 @@
         },
         "category": "shield",
         "skill": "twoHanded",
+        "blockBonus": 2,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12021,6 +12270,7 @@
       "name": "Bone Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockBreakChance","chance":60},{"kind":"cursedTurnLoss","chance":15}],
         "description": "<p>A cursed shield assembled from skeletal remains. Successful blocks have 60% chance (60 or less on d%) of moving the attacker -1 step on the Break Gauge. This is a death effect. Cursed Item: At the start of each turn, there is a 15% chance (15 or less on d%) you become flat-footed and unable to take any actions until the start of your next turn.</p><p>Block Bonus: +2</p>",
         "quantity": 1,
         "bulk": 1,
@@ -12054,6 +12304,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 2,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12070,6 +12321,7 @@
       "name": "Ice Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["ice"]},{"kind":"altDamageType","damageType":"ice","status":"drenched"}],
         "description": "<p>This enchanted shield is covered with magickal ice crystals. You may reroll block attempts against attacks and spells that deal cold damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as cold against creatures either immune, resistant, or weak to cold damage, or targets that are drenched.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12103,6 +12355,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 3,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12119,6 +12372,7 @@
       "name": "Storm Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["lightning"]},{"kind":"altDamageType","damageType":"lightning","status":"drenched"}],
         "description": "<p>This magickal shield is imbued with a number of storm crystals. You may reroll block attempts against attacks and spells that deal electric damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as electric against enemies immune, resistant, or weak to electric damage, or targets that are drenched.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12152,6 +12406,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 3,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12168,6 +12423,7 @@
       "name": "Flame Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["fire"]},{"kind":"altDamageType","damageType":"fire","status":"oiled"}],
         "description": "<p>Forged to resemble a burning flame, this shield is adorned with blazing crystals. You may reroll block attempts against attacks and spells that deal fire damage, keeping the higher result. When using the Shield Bash technick, this shield’s damage is treated as fire against enemies either immune, resistant, or weak to fire damage, or targets that are oiled.</p><p>Block Bonus: +3</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12201,6 +12457,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 3,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12217,6 +12474,7 @@
       "name": "Mirror Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellEvasion","chance":20}],
         "description": "<p>This round shield has a magickal mirror on its face. You gain a 20% chance (20 or less on d%) to not be affected by a spell, including spells cast by allies. This percentage stacks with that provided from mirror mail.</p><p>Block Bonus: +4</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -12250,6 +12508,7 @@
         },
         "category": "shield",
         "skill": "lightWeapon",
+        "blockBonus": 4,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12266,6 +12525,7 @@
       "name": "Ogre Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"shieldBashDice","value":1},{"kind":"rerollNatural1"}],
         "description": "<p>This intimidating shield appears to grant the wielder greater strength when bashing. When using the Shield Bash technick, this shield deals +1 die of damage. Additionally, you may reroll natural 1s on block attempts, until a natural 2 or higher is achieved.</p><p>Block Bonus: +4</p>",
         "quantity": 1,
         "bulk": 2,
@@ -12299,6 +12559,7 @@
         },
         "category": "shield",
         "skill": "twoHanded",
+        "blockBonus": 4,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12315,6 +12576,7 @@
       "name": "Daemon Shield",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"damageDiceTaken","value":1},{"kind":"altDamageType","damageType":"dark"},{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["light"]},{"kind":"blockReflect","fraction":0.5}],
         "description": "<p>Forged using the heart of a daemon, this shield is a vessel of corruption. You may reroll block attempts against attacks and spells that deal holy damage, keeping the higher result. Successful blocks against melee attacks cause the attacker to suffer an amount of unaspected damage equal to half the damage they would have dealt to you. When using the Shield Bash technick, this shield’s damage is treated as dark against enemies immune, resistant, or weak to dark damage. Cursed Item: You suffer +1 die of damage from all sources.</p><p>Block Bonus: +4</p>",
         "quantity": 1,
         "bulk": 1,
@@ -12348,6 +12610,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 4,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12364,6 +12627,7 @@
       "name": "Svalinn",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["ice","lightning","fire"]}],
         "description": "<p>This legendary shield, forged by a great battle between the Primals, protected the ancient races from destruction. You may reroll block attempts against attacks and spells that deal cold, electric, or fire damage, keeping the higher result. Additionally, Svalinn may be used to block attacks and spells that target any defence.</p><p>Block Bonus: +5</p>",
         "quantity": 1,
         "bulk": 1,
@@ -12397,6 +12661,7 @@
         },
         "category": "shield",
         "skill": "oneHanded",
+        "blockBonus": 5,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12413,6 +12678,7 @@
       "name": "Pridwen",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"altDamageType","damageType":"light"},{"kind":"blockReroll","when":"damageType","keep":"higher","damageTypes":["dark"]},{"kind":"startTempHp","value":10}],
         "description": "<p>This blessed kite shield is one of the 9 divine artefacts. You may reroll block attempts against attacks and spells that deal dark damage, keeping the higher result. Additionally, at the start of your turn, you gain 10 temporary HP. Damage is subtracted from this HP first, and remains until the start of your next turn. When using the Shield Bash technick, Pridwen’s damage is treated as holy against enemies immune, resistant, or weak to holy damage. Evil creatures may not utilize Pridwen’s special qualities.</p><p>Block Bonus: +5</p>",
         "quantity": 1,
         "bulk": 2,
@@ -12446,6 +12712,7 @@
         },
         "category": "shield",
         "skill": "twoHanded",
+        "blockBonus": 5,
         "defenceBonus": {
           "reflex": 0,
           "fortitude": 0
@@ -12756,6 +13023,7 @@
       "name": "Wooden Breastplate",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"defenceVsPoison","value":5}],
         "description": "<p>This chest piece is enchanted with sylvan magick. You gain a +5 bonus to your Fort Defence against poison.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -12902,6 +13170,7 @@
     "item": {
       "name": "Metal Jerkin",
       "type": "armor",
+      "effects": [{"name":"Metal Jerkin","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.breakThreshold.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>This chain coat offers a great deal of protection for light armour. You gain a +2 bonus to your Break Threshold.</p>",
         "quantity": 1,
@@ -13000,6 +13269,7 @@
     "item": {
       "name": "Black Garb",
       "type": "armor",
+      "effects": [{"name":"Black Garb","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.skills.stealth.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>This shadowed leather armour is favoured by assassins and spies. You gain a +2 bonus to Stealth checks.</p>",
         "quantity": 1,
@@ -13099,6 +13369,7 @@
       "name": "Dancer’s Mail",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"skillField","skill":"perform","field":"dance","value":2}],
         "description": "<p>An arrangement of elegant light plates, interwoven with flowing finery. You gain a +2 bonus to Perform Dance checks.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -13148,6 +13419,7 @@
       "name": "Magick Armour",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["reflex","fortitude","will"],"value":5,"requiresMp":true}],
         "description": "<p>An ornate suit of enchanted mail that feeds on the wearer’s magickal energy. You gain a +5 bonus to all defences against spells. However, at the start of each turn, you lose 1d6 MP. While at 0 MP, you lose this effect.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -13393,6 +13665,7 @@
       "name": "Iron Cuirass",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"drVsRanged","value":2}],
         "description": "<p>A sturdy metal breastplate. You gain +2 DR against ranged attacks.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -13589,6 +13862,7 @@
       "name": "Shielded Armour",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"explosionDiceTaken","damageClass":"physical","value":-1}],
         "description": "<p>This bulky armour is heavily fortified with additional plates. When you take physical damage, explosive dice generate -1 damage die per explosive die.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -13736,6 +14010,7 @@
       "name": "Mirror Mail",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellEvasion","chance":20}],
         "description": "<p>The reflective surface of this odd-looking armour can repel magick. You gain a 20% chance (20 or less on d%) to not be affected by a spell, including spells cast by allies. This percentage stacks with that provided from mirror shield.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14176,6 +14451,7 @@
     "item": {
       "name": "Mage’s Habit",
       "type": "armor",
+      "effects": [{"name":"Mage’s Habit","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.defences.reflex.misc","mode":2,"value":"1"},{"key":"system.defences.fortitude.misc","mode":2,"value":"1"},{"key":"system.defences.will.misc","mode":2,"value":"1"}]}],
       "system": {
         "description": "<p>Simple robes bolstered by minor protective magick. You gain a +1 bonus to all defences.</p>",
         "quantity": 1,
@@ -14226,6 +14502,7 @@
       "name": "Enchanter’s Djellaba",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"blue","value":2}],
         "description": "<p>This extravagant robe has a strange, hypnotic effect. You gain a +2 bonus to Spellcraft checks made to cast blue magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14275,6 +14552,7 @@
       "name": "Druid’s Fleece",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"green","value":2}],
         "description": "<p>A magickal garb made of natural and bestial elements. You gain a +2 bonus to Spellcraft checks made to cast green magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14324,6 +14602,7 @@
       "name": "Glimmering Robes",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["reflex","fortitude","will"],"value":5}],
         "description": "<p>These ensorcelled robes seem to reflect magick. You gain a +5 bonus to all your defences against spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14373,6 +14652,7 @@
       "name": "Cleric’s Chimere",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"white","value":2}],
         "description": "<p>Holy robes worn by Hieratium devotees. You gain a +2 bonus to Spellcraft checks made to cast white magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14422,6 +14702,7 @@
       "name": "Sorcerer’s Kaftan",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"black","value":2}],
         "description": "<p>Dark robes, oft seen on acolytes of the infernals. You gain a +2 bonus to Spellcraft checks made to cast black magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14471,6 +14752,7 @@
       "name": "Magus Robes",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"spellcraftSchool","school":"red","value":2}],
         "description": "<p>Robes of powerful, destructive sorcery. You gain a +2 bonus to all Spellcraft checks made to cast red magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14618,6 +14900,7 @@
       "name": "Dark Dalmatica",
       "type": "armor",
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["will"],"school":"white","value":5}],
         "description": "<p>Robes adorned with occult iconography. You gain resistance to holy damage. Additionally, you gain a +5 bonus to your Will Defence against white magick.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14666,7 +14949,9 @@
     "item": {
       "name": "Radiant Raiment",
       "type": "armor",
+      "effects": [{"name":"Radiant Raiment Resistance","img":"icons/svg/aura.svg","transfer":true,"changes":[{"key":"system.damageAffinities.dark","mode":5,"value":"resistant"}]}],
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["fortitude"],"school":"black","value":5}],
         "description": "<p>Robes imbued with the radiant power of the Goddess. You gain resistance to dark damage and gain a +5 bonus to your Fort Defence against black magick spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -14813,7 +15098,9 @@
     "item": {
       "name": "Magister’s Houppelande",
       "type": "armor",
+      "effects": [{"name":"Magister's Houppelande Resistance","img":"icons/svg/aura.svg","transfer":true,"changes":[{"key":"system.damageAffinities.fire","mode":5,"value":"resistant"},{"key":"system.damageAffinities.ice","mode":5,"value":"resistant"},{"key":"system.damageAffinities.lightning","mode":5,"value":"resistant"},{"key":"system.damageAffinities.earth","mode":5,"value":"resistant"},{"key":"system.damageAffinities.wind","mode":5,"value":"resistant"}]}],
       "system": {
+        "gearRules": [{"kind":"defenceVsSpell","defences":["fortitude","will"],"value":5}],
         "description": "<p>Reserved for the most elite archmagi, these robes signify one’s status and power within the Aetherion Society. You gain resistance to all elemental damage, and gain a +5 bonus to Fort and Will Defence against spells.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -15262,6 +15549,7 @@
       "name": "Bloodstring Lyre",
       "type": "instrument",
       "system": {
+        "gearRules": [{"kind":"performHeal","method":"instrument","value":1},{"kind":"persistentBreakOnNatural1","method":"instrument"},{"kind":"performSilenced","method":"instrument"}],
         "description": "<p>Each haunting note from this instrument siphons life to weave melodies of sorrow and despair. You can make Perform Instrument checks while silenced. Additionally, you heal 1 HP for each creature affected by your bardic performance. This healing does not damage you while zombified. Cursed Item: When you roll a natural 1 on a Perform Instrument check, you move -1 persistent step on the Break Gauge. This condition persists for the duration of the encounter.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -15305,6 +15593,7 @@
       "name": "Meister’s Rebec",
       "type": "instrument",
       "system": {
+        "gearRules": [{"kind":"performDefensive","value":-2}],
         "description": "<p>These gilded instruments are reserved for true masters of the musical arts. You can make Perform Instrument checks while silenced. Additionally, while performing defensively, you only suffer a -2 penalty to Perform Instrument checks, rather than the normal -5.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -15519,6 +15808,7 @@
     "item": {
       "name": "Blessed Ankh",
       "type": "accessory",
+      "effects": [{"name":"Blessed Ankh","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.resources.hp.miscMax","mode":2,"value":"10"}]}],
       "system": {
         "description": "<p>These old charms are oft given to soldiers by their loved ones before heading to war—in hopes they will safely return. Increases your maximum HP by +10.</p>",
         "quantity": 1,
@@ -15561,6 +15851,7 @@
     "item": {
       "name": "Battle Harness",
       "type": "accessory",
+      "effects": [{"name":"Battle Harness","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.breakThreshold.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>Oft seen among low-ranking soldiers and mercenaries, the harness fortifies the wearer against heavy blows. You gain a +2 bonus to your Break Threshold.</p>",
         "quantity": 1,
@@ -15645,6 +15936,7 @@
     "item": {
       "name": "Scholar’s Specs",
       "type": "accessory",
+      "effects": [{"name":"Scholar’s Specs","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.skills.lore.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>These magick spectacles allow the wearer to glean more information from their surroundings. You gain a +2 bonus to Lore checks.</p>",
         "quantity": 1,
@@ -16024,6 +16316,7 @@
       "name": "Magick Ring",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"damageDiceAtHp","damageClass":"elemental","hp":"quarter","dice":1}],
         "description": "<p>These enchanted rings help magick users tap into their latent power. When you deal elemental damage, while at or below 1/4 your maximum HP, you deal +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16066,6 +16359,7 @@
       "name": "Steel Gorget",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"drAtHp","hp":"quarter","value":5}],
         "description": "<p>This piece of armour guards the neck from vital strikes. While at or below 1/4 your maximum HP, you gain 5 DR. This stacks with all other DR.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16150,6 +16444,7 @@
       "name": "Steel Bracers",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"damageDiceAtHp","damageClass":"physical","hp":"quarter","dice":1}],
         "description": "<p>These armoured bracers have ornate carvings of mighty beasts. When you deal physical damage, while at or below 1/4 your maximum HP, you deal +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16276,6 +16571,7 @@
       "name": "Power Bangle",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"damageDiceAtHp","damageClass":"physical","hp":"max","dice":1}],
         "description": "<p>An enchanted bangle that enhances the wearer’s physical might. When you deal physical damage, while at maximum HP, you deal +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16318,6 +16614,7 @@
       "name": "Power Stone",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"damageDiceAtHp","damageClass":"elemental","hp":"max","dice":1}],
         "description": "<p>The magickal stone on this necklace enhances elemental effects. When you deal elemental damage, while at maximum HP, you deal +1 die of damage.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -16359,6 +16656,7 @@
     "item": {
       "name": "Aerialist Belt",
       "type": "accessory",
+      "effects": [{"name":"Aerialist Belt","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.skills.acrobatics.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>These stylish belts are famously used by the acrobats of the Moltivan Circus. You gain a +2 bonus to Acrobatics checks.</p>",
         "quantity": 1,
@@ -16527,6 +16825,7 @@
     "item": {
       "name": "Talisman of Wisdom",
       "type": "accessory",
+      "effects": [{"name":"Talisman of Wisdom","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.resources.mp.miscMax","mode":2,"value":"15"}]}],
       "system": {
         "description": "<p>A magickal talisman of great power, it is oft seen as a symbol of status among the Aetherion Society. Increases your maximum MP by +15.</p>",
         "quantity": 1,
@@ -16737,6 +17036,7 @@
     "item": {
       "name": "Pugilist Gloves",
       "type": "accessory",
+      "effects": [{"name":"Pugilist Gloves","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.weaponSkills.unarmed.misc","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>These gloves are designed for hand-to-hand combat. You gain a +2 bonus on unarmed skill checks and attack rolls.</p>",
         "quantity": 1,
@@ -17074,6 +17374,7 @@
       "name": "Hunter’s Cowl",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"critRange","attack":"ranged","value":1}],
         "description": "<p>While appearing unremarkable, this hood hones the aim of the archer that wears it. Your critical range with ranged weapons is increased by 1 (19-20). This stacks with other abilities and items that increase their critical range.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -17451,6 +17752,7 @@
     "item": {
       "name": "Seven-League Boots",
       "type": "accessory",
+      "effects": [{"name":"Seven-League Boots","img":"icons/svg/upgrade.svg","transfer":true,"changes":[{"key":"system.speed.land","mode":2,"value":"2"}]}],
       "system": {
         "description": "<p>A special pair of enchanted boots that allow the wearer to achieve tremendous feats of speed. Your movement speed is increased by 2 squares.</p>",
         "quantity": 1,
@@ -17494,6 +17796,7 @@
       "name": "Sage’s Ring",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"spellMpCost","value":5}],
         "description": "<p>These ancient rings are highly sought after by spellcasters wishing to take their power to greater heights. Reduces the MP cost of spells you cast by 5. This cannot reduce a spell’s MP cost to less than 1/2 its base cost.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -17536,6 +17839,7 @@
       "name": "Duelling Glove",
       "type": "accessory",
       "system": {
+        "gearRules": [{"kind":"critRange","attack":"melee","value":1}],
         "description": "<p>A stylish glove, oft worn by flashy duellists. Your combo range with melee weapons is increased by 1 (19-20). This stacks with other abilities and items that increase their combo range.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -17662,6 +17966,7 @@
       "name": "Hand, Hook",
       "type": "prosthetic",
       "system": {
+        "gearRules": [{"kind":"severedArm","value":-2}],
         "description": "<p>A simple hook, oft associated with freebooters and buccaneers. When worn, reduces the penalties of a severed arm to -2, rather than -5. Additionally, treats your unarmed damage, with this hand, as piercing.</p>",
         "quantity": 1,
         "bulk": 0.1,

@@ -44,6 +44,7 @@ import LastArcNpcSheet from "./sheets/npc-sheet.mjs";
 import LastArcBeastSheet from "./sheets/beast-sheet.mjs";
 import LastArcVehicleSheet from "./sheets/vehicle-sheet.mjs";
 import LastArcItemSheet from "./sheets/item-sheet.mjs";
+import LastArcActiveEffect from "./documents/active-effect.mjs";
 
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
 import { registerRollOptionsSetting } from "./apps/roll-options-dialog.mjs";
@@ -53,6 +54,7 @@ import { createStatBlockActors, postStatBlockReport } from "./helpers/statblocks
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
 import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets } from "./helpers/sheet-theme.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
+import { startOfTurnGear } from "./helpers/gear-rules.mjs";
 import { triggerRecurringEffect } from "./dice.mjs";
 import { registerItemPilesIntegration } from "./helpers/item-piles-integration.mjs";
 import { registerLethalBlowHooks } from "./helpers/injuries.mjs";
@@ -198,6 +200,7 @@ Hooks.once("init", async () => {
   CONFIG.Actor.documentClass = LastArcActor;
   CONFIG.Item.documentClass = LastArcItem;
   CONFIG.Token.documentClass = LastArcTokenDocument;
+  CONFIG.ActiveEffect.documentClass = LastArcActiveEffect;
 
   // Chapter 16 detection-based Additional Traits (Blindsense/Lifesense/
   // Scent/Tremorsense) — see helpers/detection-modes.mjs and
@@ -696,6 +699,9 @@ Hooks.on("updateCombat", async (combat, changed) => {
   if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
 
   await actor.resetActions();
+  // Start-of-turn gear (Pridwen, Bone Shield) — after the reset, since a
+  // cursed turn loss spends the actions it just restored.
+  await startOfTurnGear(actor);
 });
 
 /**
@@ -816,6 +822,17 @@ Hooks.on("combatStart", async (combat) => {
 
   for (const actor of actors) {
     await actor.update({ "system.secondWind.usedThisEncounter": 0 });
+  }
+});
+
+/**
+ * Persistent Break Gauge steps from cursed gear (Bloodstring Lyre) last
+ * for the encounter: cleared when the combat ends.
+ */
+Hooks.on("deleteCombat", async (combat) => {
+  if (!game.user.isActiveGM) return;
+  for (const actor of combat.combatants.map(c => c.actor)) {
+    if (actor?.getFlag(game.system.id, "gearPersistentSteps")) await actor.unsetFlag(game.system.id, "gearPersistentSteps");
   }
 });
 

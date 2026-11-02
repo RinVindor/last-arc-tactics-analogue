@@ -25,6 +25,12 @@ export default class LastArcWeaponData extends LastArcEquipmentBaseData {
     schema.skill = new StringField({ required: true, initial: "oneHanded" });
     schema.attackAttribute = new StringField({ required: true, initial: "str", choices: Object.keys(LAST_ARC.attributes) });
 
+    // The weapon table's "Atk Bonus" column (Chapter 7): added to every
+    // attack roll with this weapon (dice.mjs reads it through
+    // LastArcItem's derived totalAtkBonus, which also folds in a
+    // socketed Material and an Aetheryte Stellar infusion).
+    schema.attackBonus = new NumberField({ required: true, integer: true, initial: 0 });
+
     // Melee weapons add the attack attribute's modifier to damage (doubled
     // if two-handed); ranged weapons do not (Chapter 10: Combat Statistics).
     schema.ranged = new BooleanField({ required: true, initial: false });
