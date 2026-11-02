@@ -49,6 +49,7 @@ import LastArcActiveEffect from "./documents/active-effect.mjs";
 import LastArcCurrencySettings from "./apps/currency-settings.mjs";
 import { registerRollOptionsSetting } from "./apps/roll-options-dialog.mjs";
 import { registerOptionalRuleSettings, optionalRuleEnabled } from "./helpers/optional-rules.mjs";
+import { registerSpellAnimationSetting } from "./helpers/spell-animations.mjs";
 import { calibrateToPrinted } from "./helpers/calibrate.mjs";
 import { createStatBlockActors, postStatBlockReport } from "./helpers/statblocks.mjs";
 import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN_BULK_AMOUNT_KEY } from "./helpers/currencies.mjs";
@@ -177,6 +178,11 @@ Hooks.once("init", async () => {
   // Aetheryte Shards, Last Resorts and the Zodiac System, each a world
   // setting that's off until a GM turns it on.
   registerOptionalRuleSettings();
+
+  // ----- Default spell animations (JB2A via Sequencer) -----
+  // A world setting, on by default, so every spell with a blank
+  // Animation path still plays its built-in default.
+  registerSpellAnimationSetting();
 
   // ----- Handlebars partials -----
   // The "which Bag is this in?" dropdown is identical across every
@@ -802,6 +808,8 @@ Hooks.on("updateCombat", async (combat, changed) => {
   lastTurnActor = null;
   if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
 
+  // Power Attack's +1 die lasts until the end of your turn.
+  if (actor.getFlag(game.system.id, "powerAttack")) await actor.unsetFlag(game.system.id, "powerAttack");
   await checkDrenchEndOfTurn(actor);
   await checkOilEndOfTurn(actor);
   await checkSleepEndOfTurn(actor);

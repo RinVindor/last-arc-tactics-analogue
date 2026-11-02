@@ -52,12 +52,13 @@ function threatsForCount(detected, count) {
  * @param {boolean} [options.isRanged]    Attack only: offer the shooting-into-melee option.
  * @param {string} [options.method]       Perform only: instrument/dance/oratory.
  * @param {boolean} [options.skipDialog]  Roll with the defaults, no dialog.
- * @param {Array<{key: string, label: string, hint?: string, checked?: boolean}>} [options.extraOptions]
- *   Extra checkboxes the caller resolves itself (charging, Cleave, Rapid
- *   Shot...); their state comes back in `extra`.
+ * @param {Array<{key: string, label: string, hint?: string, checked?: boolean, type?: "checkbox"|"number", value?: number, min?: number, max?: number}>} [options.extraOptions]
+ *   Extra choices the caller resolves itself (charging, Cleave, Rapid
+ *   Shot, Mighty Strikes' number...); their state comes back in `extra`
+ *   (a boolean per checkbox, a number per number field).
  * @returns {Promise<null|{modifier: number, situational: number, defensively: boolean,
  *   defensivePenalty: number, threatCount: number, intoMelee: boolean, intoMeleePenalty: number,
- *   provokes: boolean, extra: Object<string, boolean>, notes: string[]}>}  null if the player cancelled.
+ *   provokes: boolean, extra: Object<string, boolean|number>, notes: string[]}>}  null if the player cancelled.
  */
 export async function getRollOptions({ actor, kind, title = "", isRanged = false, method = "instrument", skipDialog = false, extraOptions = [] } = {}) {
   const token = getActorToken(actor);
@@ -83,7 +84,7 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
     defensively: defaultDefensively,
     threatCount: defaultCount,
     intoMelee: defaultIntoMelee,
-    extra: Object.fromEntries(extraOptions.map(o => [o.key, !!o.checked]))
+    extra: Object.fromEntries(extraOptions.map(o => [o.key, o.type === "number" ? (Number(o.value) || 0) : !!o.checked]))
   };
 
   const showDialog = !skipDialog && game.settings.get(game.system.id, ROLL_OPTIONS_SETTING_KEY);
@@ -129,6 +130,15 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
     }
 
     for (const o of extraOptions) {
+      if (o.type === "number") {
+        rows.push(`
+        <div class="form-group">
+          <label>${escape(o.label)}</label>
+          <input type="number" name="extra-${escape(o.key)}" value="${Number(o.value) || 0}" step="1"${o.min !== undefined ? ` min="${o.min}"` : ""}${o.max !== undefined ? ` max="${o.max}"` : ""}>
+          ${o.hint ? `<p class="hint">${escape(o.hint)}</p>` : ""}
+        </div>`);
+        continue;
+      }
       rows.push(`
         <div class="form-group">
           <label><input type="checkbox" name="extra-${escape(o.key)}" ${o.checked ? "checked" : ""}> ${escape(o.label)}</label>
@@ -154,7 +164,12 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
               defensively: !!els.defensively?.checked && !grabbed,
               threatCount: Math.max(0, parseInt(els.threatCount?.value, 10) || 0),
               intoMelee: !!els.intoMelee?.checked,
-              extra: Object.fromEntries(extraOptions.map(o => [o.key, !!els[`extra-${o.key}`]?.checked]))
+              extra: Object.fromEntries(extraOptions.map(o => {
+                const el = els[`extra-${o.key}`];
+                if (o.type !== "number") return [o.key, !!el?.checked];
+                const n = parseInt(el?.value, 10) || 0;
+                return [o.key, Math.max(o.min ?? -Infinity, Math.min(o.max ?? Infinity, n))];
+              }))
             };
           }
         },
