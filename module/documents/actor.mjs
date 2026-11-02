@@ -10,6 +10,7 @@ import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkill
 import { starSignSkillBonus } from "../helpers/zodiac.mjs";
 import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
 import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty } from "../helpers/gear-rules.mjs";
+import { redirectLinkedDamage } from "../helpers/summoning.mjs";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -1065,7 +1066,7 @@ export default class LastArcActor extends Actor {
    * @param {string|null} [options.damageType] A LAST_ARC.damageTypes key to check against system.damageAffinities.
    * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, tempBefore:number, tempAfter:number, absorbedByTemp:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean, affinity:string, immune:boolean}>}
    */
-  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false, thresholdBeforeDR = false } = {}) {
+  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false, thresholdBeforeDR = false, noLink = false } = {}) {
     let affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
     // A slayer weapon "treats" its quarry as weak (gear-rules.mjs#slayerApplies).
     if (forceWeak && affinity !== "immune") affinity = "weak";
@@ -1118,7 +1119,9 @@ export default class LastArcActor extends Actor {
     const tempBefore = hp.temp ?? 0;
     const absorbedByTemp = Math.min(tempBefore, damageDealt);
     const tempAfter = tempBefore - absorbedByTemp;
-    const remainingDamage = damageDealt - absorbedByTemp;
+    // Life Link / Life Bond (Evoker) may move damage that would drop this
+    // actor to 0 HP onto its summoner or elemental (helpers/summoning.mjs).
+    const remainingDamage = noLink ? damageDealt - absorbedByTemp : await redirectLinkedDamage(this, damageDealt - absorbedByTemp);
     const hpAfter = Math.max(0, Math.min(hpMax, hpBefore - remainingDamage));
 
     const threshold = this.system.breakThreshold?.total ?? Infinity;

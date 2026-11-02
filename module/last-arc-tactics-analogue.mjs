@@ -68,7 +68,7 @@ import {
   checkSleepEndOfTurn,
   checkFastHealingStartOfTurn
 } from "./helpers/status-checks.mjs";
-import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, getSummoningContext } from "./helpers/summoning.mjs";
+import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, getSummoningContext, startOfSummonerTurn, endEncounterMinions } from "./helpers/summoning.mjs";
 import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, shapeOwner } from "./helpers/shapeshift.mjs";
 import LastArcSummonMenu from "./apps/summon-menu.mjs";
 import LastArcShapeMenu from "./apps/shape-menu.mjs";
@@ -755,7 +755,10 @@ Hooks.on("updateCombat", async (combat, changed) => {
   if (!actor || !["character", "npc", "beast"].includes(actor.type)) return;
   // A character in Beast Shape takes their turn as the form: their own
   // summon still counts down, and so does the form's duration.
-  await tickSummonDuration(await shapeOwner(actor));
+  const owner = await shapeOwner(actor);
+  await tickSummonDuration(owner);
+  // Focus/Blood Frenzy wear off, Blood Pact's 1d6 HP (helpers/summoning.mjs).
+  await startOfSummonerTurn(owner);
   await tickBeastShape(actor);
 });
 
@@ -896,6 +899,10 @@ Hooks.on("combatStart", async (combat) => {
  */
 Hooks.on("deleteCombat", async (combat) => {
   if (!game.user.isActiveGM) return;
+  // Soul Hunter's ghosts last for the encounter.
+  for (const actor of new Set(combat.combatants.map(c => c.actor).filter(Boolean))) {
+    await endEncounterMinions(await shapeOwner(actor));
+  }
   for (const actor of combat.combatants.map(c => c.actor)) {
     if (actor?.getFlag(game.system.id, "gearPersistentSteps")) await actor.unsetFlag(game.system.id, "gearPersistentSteps");
   }

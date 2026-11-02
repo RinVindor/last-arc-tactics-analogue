@@ -1,7 +1,8 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 import {
   getSummoningContext, getSummonableCreatures, summonLevelCap, callOfTheWildAvailable,
-  summonAeon, summonCreature, commandSummon, unsummon, getSummonDaily
+  summonAeon, summonCreature, commandSummon, unsummon, getSummonDaily,
+  reanimateDead, soulHunt, unsummonMinion, commandAllUndead, useEncounterCommand, useFocus
 } from "../helpers/summoning.mjs";
 import { AEONS } from "../helpers/aeons.mjs";
 
@@ -22,6 +23,7 @@ export default class LastArcSummonMenu extends HandlebarsApplicationMixin(Applic
     this.actor = actor;
     this.callOfTheWild = false;
     this.astralFlow = false;
+    this.armyOfDarkness = false;
   }
 
   /** @override */
@@ -35,7 +37,14 @@ export default class LastArcSummonMenu extends HandlebarsApplicationMixin(Applic
       command: LastArcSummonMenu.#onCommand,
       unsummon: LastArcSummonMenu.#onUnsummon,
       toggleCallOfTheWild: LastArcSummonMenu.#onToggleCallOfTheWild,
-      toggleAstralFlow: LastArcSummonMenu.#onToggleAstralFlow
+      toggleAstralFlow: LastArcSummonMenu.#onToggleAstralFlow,
+      toggleArmy: LastArcSummonMenu.#onToggleArmy,
+      reanimate: LastArcSummonMenu.#onReanimate,
+      soulHunt: LastArcSummonMenu.#onSoulHunt,
+      unsummonMinion: LastArcSummonMenu.#onUnsummonMinion,
+      commandAllUndead: LastArcSummonMenu.#onCommandAllUndead,
+      encounterCommand: LastArcSummonMenu.#onEncounterCommand,
+      focus: LastArcSummonMenu.#onFocus
     }
   };
 
@@ -75,6 +84,8 @@ export default class LastArcSummonMenu extends HandlebarsApplicationMixin(Applic
         canCallOfTheWild: mode === "wild" && callOfTheWildAvailable(actor),
         callOfTheWild,
         canAstralFlow: mode === "elemental" && ctx.hasAstralFlow && !daily.astralFlowUsed,
+        canArmy: mode === "darkness" && ctx.armyAvailable,
+        army: mode === "darkness" && this.armyOfDarkness,
         astralFlow: mode === "elemental" && this.astralFlow,
         creatures: getSummonableCreatures(actor, mode, { callOfTheWild }).map(c => ({
           id: c.id, name: c.name, img: c.prototypeToken?.texture?.src || c.img,
@@ -84,12 +95,16 @@ export default class LastArcSummonMenu extends HandlebarsApplicationMixin(Applic
         }))
       };
     });
+    const target = Array.from(game.user.targets)[0] ?? null;
     return {
       actor,
       ctx,
       aeons,
       modes,
-      hasAnything: !!(ctx.canSummonAeon || modes.length || ctx.active),
+      targetName: target?.name ?? null,
+      army: this.armyOfDarkness,
+      hasNecromancy: !!(ctx.canLivingDead || ctx.soulHunter),
+      hasAnything: !!(ctx.canSummonAeon || modes.length || ctx.active || ctx.minions?.length),
       mp: actor.system.resources?.mp?.value ?? 0
     };
   }
@@ -104,9 +119,14 @@ export default class LastArcSummonMenu extends HandlebarsApplicationMixin(Applic
   static async #onSummonCreature(event, target) {
     const { mode, id } = target.dataset;
     await this.minimize?.();
-    await summonCreature(this.actor, mode, id, { callOfTheWild: mode === "wild" && this.callOfTheWild, astralFlow: mode === "elemental" && this.astralFlow });
+    await summonCreature(this.actor, mode, id, {
+      callOfTheWild: mode === "wild" && this.callOfTheWild,
+      astralFlow: mode === "elemental" && this.astralFlow,
+      armyOfDarkness: mode === "darkness" && this.armyOfDarkness
+    });
     this.callOfTheWild = false;
     this.astralFlow = false;
+    this.armyOfDarkness = false;
     await this.maximize?.();
     this.render();
   }
@@ -128,6 +148,41 @@ export default class LastArcSummonMenu extends HandlebarsApplicationMixin(Applic
 
   static #onToggleAstralFlow() {
     this.astralFlow = !this.astralFlow;
+    this.render();
+  }
+
+  static #onToggleArmy() {
+    this.armyOfDarkness = !this.armyOfDarkness;
+    this.render();
+  }
+
+  static async #onReanimate() {
+    await reanimateDead(this.actor, { armyOfDarkness: this.armyOfDarkness });
+    this.armyOfDarkness = false;
+    this.render();
+  }
+
+  static async #onSoulHunt() {
+    await soulHunt(this.actor);
+    this.render();
+  }
+
+  static async #onUnsummonMinion(event, target) {
+    await unsummonMinion(this.actor, Number(target.dataset.index));
+    this.render();
+  }
+
+  static async #onCommandAllUndead() {
+    await commandAllUndead(this.actor);
+  }
+
+  static async #onEncounterCommand(event, target) {
+    await useEncounterCommand(this.actor, target.dataset.key);
+    this.render();
+  }
+
+  static async #onFocus(event, target) {
+    await useFocus(this.actor, target.dataset.key);
     this.render();
   }
 }
