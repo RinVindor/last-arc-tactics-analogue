@@ -688,6 +688,34 @@ Hooks.once("init", async () => {
 // which players normally can't do themselves.
 Hooks.once("ready", () => registerSummoningSocket());
 
+// Class items dragged from the system's Classes compendium reference
+// their Class Features there (build-compendiums.js rewrites the links),
+// and fromUuidSync only returns a compendium document once its pack is
+// loaded. Load it once, then re-prepare whatever carries a class.
+let classPackLoad = null;
+const isClassItem = i => i.type === "class" || i.type === "advancedClass";
+function usesClassPack(item) {
+  return isClassItem(item) && (item.system?.featureUuids ?? []).some(u => u.startsWith(`Compendium.${game.system.id}.classes.`));
+}
+function loadClassFeaturePack() {
+  const pack = game.packs.get(`${game.system.id}.classes`);
+  if (!pack) return Promise.resolve();
+  classPackLoad ??= pack.getDocuments().then(() => {
+    for (const item of game.items.filter(isClassItem)) item.reset();
+    for (const actor of game.actors.filter(a => a.items.some(isClassItem))) {
+      actor.reset();
+      if (actor.sheet?.rendered) actor.sheet.render();
+    }
+  });
+  return classPackLoad;
+}
+Hooks.once("ready", () => {
+  if (game.items.some(usesClassPack) || game.actors.some(a => a.items.some(usesClassPack))) loadClassFeaturePack();
+});
+Hooks.on("createItem", (item) => {
+  if (usesClassPack(item)) loadClassFeaturePack();
+});
+
 // Item Piles (https://github.com/fantasycalendar/FoundryVTT-ItemPiles) —
 // see helpers/item-piles-integration.mjs for the full config; this only
 // registers a listener for a hook Item Piles fires itself once IT is

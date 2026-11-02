@@ -82,8 +82,11 @@ export default class LastArcItem extends Item {
       const resolved = [];
       for (const uuid of uuids) {
         try {
+          // A compendium reference resolves once its pack is loaded (see
+          // preloadClassFeatures); before that it's an index entry with
+          // no system data, so it's skipped until then.
           const feature = fromUuidSync(uuid);
-          if (feature?.type === "classFeature") resolved.push(feature);
+          if (feature?.type === "classFeature" && feature.system) resolved.push(feature);
         } catch (err) {
           // stale/unresolvable reference — drop it
         }
@@ -108,15 +111,37 @@ export default class LastArcItem extends Item {
     if (this.type === "advancedClass") {
       const req = this.system.requirements ?? {};
       if (this.actor) {
-        const actorLevel = this.actor.system.details?.level ?? 1;
+        // The character's level from their OTHER classes, read off the
+        // items themselves: the actor's own derived level isn't ready yet
+        // (embedded items prepare before their actor), and the minimum is
+        // the level needed to enter, so this class's own levels don't count.
+        const actorLevel = this.actor.items
+          .filter(i => (i.type === "class" || i.type === "advancedClass") && i.id !== this.id)
+          .reduce((sum, i) => sum + (i.system.level ?? 1), 0);
         const levelMet = (req.minLevel ?? 0) <= actorLevel;
 
+        // "lore" is met by the base row or any trained Lore field;
+        // "lore (occult)" needs that field.
         const requiredSkills = (req.trainedSkills ?? "")
-          .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-        const skillLabel = key => game.i18n.localize(LAST_ARC.skills[key]?.label ?? key);
-        const missingSkills = requiredSkills
-          .filter(key => !this.actor.system.skills?.[key]?.trained)
-          .map(skillLabel);
+          .split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+          .map(entry => {
+            const m = entry.match(/^([a-z]+)\s*\(([^)]+)\)$/i);
+            return m ? { key: m[1], field: m[2].trim() } : { key: entry, field: null };
+          });
+        const skillLabel = ({ key, field }) => {
+          const base = game.i18n.localize(LAST_ARC.skills[key]?.label ?? key);
+          if (!field) return base;
+          const fieldLabel = LAST_ARC.skillFields[key]?.[field];
+          return `${base} (${fieldLabel ? game.i18n.localize(fieldLabel) : field})`;
+        };
+        const skillFields = this.actor.system.skillFields ?? [];
+        const isTrained = ({ key, field }) => {
+          const fields = skillFields.filter(f => f.skill === key && f.trained);
+          if (field) return fields.some(f => f.field.toLowerCase() === field
+            || game.i18n.localize(LAST_ARC.skillFields[key]?.[f.field] ?? "").toLowerCase() === field);
+          return !!this.actor.system.skills?.[key]?.trained || fields.length > 0;
+        };
+        const missingSkills = requiredSkills.filter(s => !isTrained(s)).map(skillLabel);
 
         const requiredWeaponSkills = (req.weaponSkillsProficient ?? "")
           .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
@@ -547,13 +572,15 @@ export default class LastArcItem extends Item {
     const toCreate = [];
     let skipped = 0;
     for (const uuid of uuids) {
+      // fromUuid loads a compendium Technick in full; fromUuidSync would
+      // only give its index entry.
       let source;
       try {
-        source = fromUuidSync(uuid);
+        source = await fromUuid(uuid);
       } catch (err) {
         source = null;
       }
-      if (!source) continue;
+      if (!source?.toObject) continue;
 
       const alreadyHave = this.actor.items.some(i => i.type === source.type && i.name === source.name);
       if (alreadyHave) {

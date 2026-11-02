@@ -136,6 +136,10 @@ export default class LastArcActor extends Actor {
       : "";
 
     const level = classEntries.reduce((sum, c) => sum + (c.level ?? 1), 0) || 1;
+    // Nonheroic levels (Chapter 15, p.249) don't add to Defences, and a
+    // character with no heroic levels gets no hero points.
+    const nonheroicLevels = classEntries.filter(c => c.nonheroic).reduce((sum, c) => sum + (c.level ?? 1), 0);
+    const onlyNonheroic = nonheroicLevels > 0 && nonheroicLevels >= level;
     // Multiclassing (Rules Cyclopedia, Levelling Up p.54): only the
     // starting class grants its starting HP/MP; every other class grants
     // its per-level amount for each of its levels. The starting class is
@@ -251,7 +255,7 @@ export default class LastArcActor extends Actor {
     // escape hatch (never hard-zeroed, same non-destructive philosophy
     // as everywhere else in this system).
     const heroPointLevelBonus = [6, 11, 16].filter(threshold => level >= threshold).length;
-    system.heroPoints.maxPerDay = categoryBenefits.noHeroPoints
+    system.heroPoints.maxPerDay = (categoryBenefits.noHeroPoints || onlyNonheroic)
       ? Math.max(0, system.heroPoints.misc ?? 0)
       : 1 + heroPointLevelBonus + technickHeroPointBonus + (system.heroPoints.misc ?? 0);
     system.heroPoints.remaining = Math.max(0, system.heroPoints.maxPerDay - system.heroPoints.usedToday);
@@ -488,7 +492,7 @@ export default class LastArcActor extends Actor {
       // Beast Size Modifiers (Chapter 16): "All beasts apply a size
       // modifier to their Ref Defence."
       const beastRefMod = (key === "reflex") ? (beastSizeMods.ref ?? 0) : 0;
-      target.total = 10 + level + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty + technickDefenceUpBonus + beastRefMod;
+      target.total = 10 + (level - nonheroicLevels) + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty + technickDefenceUpBonus + beastRefMod;
     }
 
     // ----- Apply equipped armour bonuses to Defences (including each

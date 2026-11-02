@@ -53,14 +53,33 @@ const PACKS = {
   const systemId = game.system.id;
   const report = [];
 
+  // World folders: each named top-level folder of this type and everything under it.
+  const collect = (spec) => {
+    const roots = game.folders.filter(f => f.type === spec.type && !f.folder && spec.roots.includes(f.name));
+    const folders = roots.flatMap(f => [f, ...f.getSubfolders(true)]);
+    return { roots, folders, docs: folders.flatMap(f => f.contents) };
+  };
+
+  // Class items link their Class Features (and features their granted
+  // Technicks) by world UUID ("Item.abc"). Point each link at the pack the
+  // target is going into, so a class dragged from the compendium into
+  // another world still finds its features.
+  const packOf = new Map();
+  for (const [name, spec] of Object.entries(PACKS)) {
+    if (spec.type !== "Item") continue;
+    for (const d of collect(spec).docs) packOf.set(d.id, name);
+  }
+  const relink = (uuid) => {
+    const m = /^Item\.([A-Za-z0-9]{16})$/.exec(uuid ?? "");
+    const target = m && packOf.get(m[1]);
+    return target ? `Compendium.${systemId}.${target}.Item.${m[1]}` : uuid;
+  };
+
   for (const [name, spec] of Object.entries(PACKS)) {
     const pack = game.packs.get(`${systemId}.${name}`);
     if (!pack) { report.push(`${name}: pack not found (is system.json up to date? restart Foundry after changing it)`); continue; }
 
-    // World folders: each named top-level folder of this type and everything under it.
-    const roots = game.folders.filter(f => f.type === spec.type && !f.folder && spec.roots.includes(f.name));
-    const folders = roots.flatMap(f => [f, ...f.getSubfolders(true)]);
-    const docs = folders.flatMap(f => f.contents);
+    const { roots, folders, docs } = collect(spec);
     if (!roots.length) { report.push(`${pack.title}: no world folders named ${spec.roots.join(", ")}; left unchanged`); continue; }
 
     const wasLocked = pack.locked;
@@ -73,7 +92,13 @@ const PACKS = {
 
     // Folders first (keeping IDs), then documents with their folder references.
     await pack.importFolders(folders, { importParents: false });
-    const data = docs.map(d => d.toCompendium(pack, { keepId: true }));
+    const data = docs.map(d => {
+      const out = d.toCompendium(pack, { keepId: true });
+      for (const key of ["featureUuids", "grantItemUuids"]) {
+        if (Array.isArray(out.system?.[key])) out.system[key] = out.system[key].map(relink);
+      }
+      return out;
+    });
     for (let i = 0; i < data.length; i += 100) {
       await pack.documentClass.createDocuments(data.slice(i, i + 100), { pack: pack.collection, keepId: true });
     }

@@ -673,10 +673,27 @@ The packs are filled from the content macros with
 `macros/build-compendiums.js`: in a scratch world, run the content
 macros (the order is in that file's header), then run it. It empties
 each pack and copies the matching world folders in, keeping folder
-structure and IDs. With the system folder linked to this repository,
-the packs land in `packs/`; close Foundry, then commit them. The
-individual macros still work on their own for adding content straight
-to a world.
+structure and IDs. It also points each class's Class Feature links (and
+each feature's granted Technicks) at the compendium copies, so a class
+dragged from the pack into any world shows its features; the system loads
+the Classes pack when a world uses it. With the system folder linked to
+this repository, the packs land in `packs/`; close Foundry, then commit
+them. The individual macros still work on their own for adding content
+straight to a world.
+
+**Nonheroic class** (Chapter 15, p.249). Character and NPC sheets have an
+**Add Nonheroic Class** button on the Classes tab, and
+`create-starter-classes.js` also makes a world/compendium Nonheroic class.
+It's 3 + Vit HP a level, no MP, d10 initiative, trained in 4 + Int, with
+a Starting Technicks choice. A class item's **Nonheroic** box (Numbers
+tab) keeps its levels out of Defences, and a character whose levels are
+all nonheroic gets no hero points. Talents and the single attribute
+increase every 4th level are left to the GM.
+
+**Advanced Class requirements** count the character's levels in their
+other classes (the level needed to enter), and a required skill like
+`lore` is met by any trained Lore field; `lore (occult)` asks for that
+field.
 
 ## Project layout
 
