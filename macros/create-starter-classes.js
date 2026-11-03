@@ -36,6 +36,9 @@
 // Numbers per Rules Cyclopedia v.04, Chapter 3 (p.34-54). classSkills
 // and startingGold are reference text in the description — the class
 // item has no fields for them.
+const ICON_DIR = "systems/last-arc-tactics-analogue/assets/icons";
+const iconSlug = name => name.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 const CLASSES = [
   {
     name: "Bard",
@@ -151,6 +154,7 @@ const NONHEROIC = {
     toCreate.push({
       name: c.name,
       type: "class",
+      img: `${ICON_DIR}/class/${iconSlug(c.name)}.svg`,
       folder: classesFolder.id,
       system: {
         description: `<p><strong>Class Skills</strong> (trained in ${c.trainedSkills} + Int modifier): ${c.classSkills}.</p>`
@@ -177,6 +181,7 @@ const NONHEROIC = {
     nonheroic = await Item.create({
       name: NONHEROIC.name,
       type: "class",
+      img: `${ICON_DIR}/class/${iconSlug(NONHEROIC.name)}.svg`,
       folder: classesFolder.id,
       system: {
         description: `<p>Nonheroic characters are the merchants, labourers and everyday citizens of the world. They don't gain talents or hero points, their nonheroic levels don't add to their Defences, and they gain one attribute increase every 4th level instead of two. They gain technicks normally as they level.</p>`

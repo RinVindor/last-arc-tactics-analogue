@@ -46,6 +46,9 @@
  *     Attack accept any number at once).
  */
 
+const ICON_DIR = "systems/last-arc-tactics-analogue/assets/icons";
+const iconSlug = name => name.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 const TEMPERAMENTS = [
   {
     key: "aggressive",
@@ -183,6 +186,7 @@ const NATURAL_ATTACKS = [
     toCreate.push({
       name: t.name,
       type: "temperament",
+      img: `${ICON_DIR}/bestiary/${iconSlug(t.name)}.svg`,
       folder: temperamentsFolder.id,
       system: {
         description: `<p>${t.description}</p>`,
@@ -197,6 +201,7 @@ const NATURAL_ATTACKS = [
     toCreate.push({
       name: c.name,
       type: "creatureCategory",
+      img: `${ICON_DIR}/bestiary/${iconSlug(c.name)}.svg`,
       folder: creatureCategoriesFolder.id,
       system: {
         description: "",
@@ -210,6 +215,7 @@ const NATURAL_ATTACKS = [
     toCreate.push({
       name: a.name,
       type: "additionalTrait",
+      img: `${ICON_DIR}/bestiary/${iconSlug(a.name)}.svg`,
       folder: additionalTraitsFolder.id,
       system: {
         description: `<p>${a.description}</p>`,
@@ -224,6 +230,7 @@ const NATURAL_ATTACKS = [
     toCreate.push({
       name: n.name,
       type: "naturalAttack",
+      img: `${ICON_DIR}/bestiary/${iconSlug(n.name)}.svg`,
       folder: naturalAttacksFolder.id,
       system: {
         description: "",

@@ -43,6 +43,9 @@
 // carried on every Size item regardless — see item-size.mjs's own doc
 // comment for why). These numbers are the book's own tables, written
 // straight into each created item's fields below.
+const ICON_DIR = "systems/last-arc-tactics-analogue/assets/icons";
+const iconSlug = name => name.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 const SIZES = [
   { key: "fine", name: "Fine", grappleModifier: -20, breakThresholdBonus: 0, str: -8, agi: 8, vit: 0, reflex: 10, stealth: 20, bulkMultiplier: 0.01 },
   { key: "diminutive", name: "Diminutive", grappleModifier: -15, breakThresholdBonus: 0, str: -6, agi: 6, vit: 0, reflex: 5, stealth: 15, bulkMultiplier: 0.25 },
@@ -91,6 +94,7 @@ function signed(n) {
     toCreate.push({
       name: s.name,
       type: "size",
+      img: `${ICON_DIR}/size/${iconSlug(s.name)}.svg`,
       folder: sizesFolder.id,
       system: {
         description: `<p>${descriptionLines.join(" ")}</p>`,

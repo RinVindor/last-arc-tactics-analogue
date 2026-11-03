@@ -34,6 +34,44 @@
  *     the sheet generally) to add that action to the character.
  */
 
+const ICON_DIR = "systems/last-arc-tactics-analogue/assets/icons";
+const ACTION_ICONS = {
+  "Attack with a Weapon": "attack",
+  "Cast a Spell": "cast",
+  "Charge": "charge",
+  "Disarm": "disarm",
+  "Fight Defensively": "defensive",
+  "Grab": "grab",
+  "Grapple": "grapple",
+  "Break an Object": "break",
+  "Attack an Object": "attack-object",
+  "Draw a Hidden Weapon": "hidden-weapon",
+  "Use Item from Inventory": "use-item",
+  "Perform a Skill Check": "skill-check",
+  "Suppressing an Enemy's Attack": "suppress",
+  "Aiding an Attack Roll": "aid",
+  "Aiding a Spellcraft Check": "aid",
+  "Aid Another (Skill/Attribute Check)": "aid",
+  "Move": "move",
+  "Draw or Sheathe a Weapon": "draw-weapon",
+  "Standing Up": "stand",
+  "Shift": "shift",
+  "Disengage": "disengage",
+  "Interacting with an Item": "interact",
+  "Retrieve a Stored Item": "retrieve",
+  "Crawl": "crawl",
+  "Reload": "reload",
+  "Activate an Item": "activate",
+  "Aim": "aim",
+  "Second Wind": "second-wind",
+  "Fall Prone": "prone",
+  "Coup de Grace": "coup-de-grace",
+  "Sprint": "sprint",
+  "Block": "block",
+  "Counterattack": "counterattack",
+  "Activate Trap": "trap"
+};
+
 const ACTIONS = [
   // ================= PRIMARY ACTIONS =================
   {
@@ -272,6 +310,7 @@ const ACTIONS = [
     toCreate.push({
       name: a.name,
       type: "action",
+      img: `${ICON_DIR}/action/${ACTION_ICONS[a.name] ?? "attack"}.svg`,
       folder: actionsFolder.id,
       system: {
         category: a.category,

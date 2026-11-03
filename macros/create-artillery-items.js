@@ -24,6 +24,9 @@
  *  3. Click the macro to run it.
  */
 
+const ICON_DIR = "systems/last-arc-tactics-analogue/assets/icons";
+const iconSlug = name => name.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 const ARTILLERY = [
   {
     name: "Bombard",
@@ -102,6 +105,7 @@ const ARTILLERY = [
     toCreate.push({
       name: a.name,
       type: "artillery",
+      img: `${ICON_DIR}/artillery/${iconSlug(a.name)}.svg`,
       folder: artilleryFolder.id,
       system: {
         description: a.description,

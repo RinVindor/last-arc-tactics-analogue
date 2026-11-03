@@ -117,6 +117,30 @@
 
   const rootFolder = await getOrCreateFolder("Consumables & Resources");
 
+  const ICON_DIR = "systems/last-arc-tactics-analogue/assets/icons";
+  const iconSlug = name => name.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  // Resources share icons by the word in their name that says what they are.
+  const RESOURCE_ICONS = [
+    [/bone/i, "bone"], [/crystal|magicite|zodiac stone/i, "crystal"], [/fang/i, "fang"],
+    [/feather|plume/i, "feather"], [/heart/i, "heart"], [/horn/i, "horn"], [/scale|chitin/i, "scale"],
+    [/herb|bulb/i, "herb"], [/root/i, "root"], [/wood/i, "wood"], [/dust/i, "dust"],
+    [/eye/i, "eye"], [/holy water/i, "holy-water"], [/flesh|tail|ectoplasm/i, "flesh"]
+  ];
+  function gearIcon(folder, item) {
+    switch (folder[0]) {
+      case "General Equipment": return `${ICON_DIR}/gear/${iconSlug(item.name)}.svg`;
+      case "Orchestral Scores": return `${ICON_DIR}/gear/score.svg`;
+      case "Poisons": return `${ICON_DIR}/gear/poison.svg`;
+      case "Potions": return `${ICON_DIR}/gear/potion.svg`;
+      case "Spell Scrolls": return `${ICON_DIR}/gear/scroll.svg`;
+      case "Resources": {
+        const match = RESOURCE_ICONS.find(([re]) => re.test(item.name));
+        return `${ICON_DIR}/resource/${match?.[1] ?? "default"}.svg`;
+      }
+    }
+    return undefined;
+  }
+
   const ENTRIES = [
   {
     "folder": [
@@ -6470,7 +6494,7 @@
       continue;
     }
     const targetFolder = await resolveFolder(folder);
-    toCreate.push({ ...item, folder: targetFolder.id });
+    toCreate.push({ ...item, img: item.img ?? gearIcon(folder, item), folder: targetFolder.id });
     const topLabel = folder.join(" > ");
     countsByFolder[topLabel] = (countsByFolder[topLabel] ?? 0) + 1;
   }
