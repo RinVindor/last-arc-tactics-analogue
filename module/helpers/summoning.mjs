@@ -902,7 +902,7 @@ function findFreeSpots(scene, anchorDoc, width, height, count, range = 4) {
   return spots;
 }
 
-async function placeSummonTokens(actor, summoner, { sceneId, tokenId, names = [null], position = null, link = true }) {
+async function placeSummonTokens(actor, summoner, { sceneId, tokenId, names = [null], position = null, link = true, deltas = null, textures = null, effect = null }) {
   const scene = game.scenes.get(sceneId);
   const anchorDoc = scene?.tokens.get(tokenId) ?? null;
   if (!scene || !anchorDoc) return { tokenIds: [], placed: false };
@@ -918,21 +918,38 @@ async function placeSummonTokens(actor, summoner, { sceneId, tokenId, names = [n
   } else {
     spots = findFreeSpots(scene, anchorDoc, width, height, names.length);
   }
+  // The summoner already played the effect at the chosen spot; give any
+  // extra tokens (Multi-Summon) theirs before they appear.
+  if (effect) {
+    const extra = spots.slice(position ? 1 : 0, names.length);
+    for (const s of extra) playEffectAt(effect, footprintCenter(s.x, s.y, width, height, scene.grid.size), { squares: Math.max(width, height) });
+    if (extra.length) await new Promise(r => setTimeout(r, 900));
+  }
   const docs = names.map((n, i) => {
     const spot = spots[i] ?? { x: anchorDoc.x, y: anchorDoc.y };
     return foundry.utils.mergeObject(foundry.utils.deepClone(proto), {
       x: spot.x, y: spot.y, actorLink: link, disposition: anchorDoc.disposition,
-      name: n ? `${actor.name} (${n})` : actor.name
+      name: n ?? actor.name,
+      ...(deltas?.[i] ? { delta: deltas[i] } : {}),
+      ...(textures?.[i] ? { texture: { src: textures[i] } } : {})
     });
   });
   const created = await scene.createEmbeddedDocuments("Token", docs);
+  // Foundry syncs a linked token's name to its Actor on creation, which
+  // would collapse multi-summon tokens (Maiden/Pythoness) back to the
+  // Actor's name — re-apply each token's own name afterwards.
+  const renames = created
+    .map((tk, i) => ({ _id: tk.id, name: docs[i].name }))
+    .filter((u, i) => created[i].name !== u.name);
+  if (renames.length) await scene.updateEmbeddedDocuments("Token", renames);
 
   // Companions share their controller's initiative (p.277).
   const combat = game.combats.find(c => c.scene?.id === scene.id && c.combatants.some(cb => cb.tokenId === anchorDoc.id));
   if (combat) {
     const summonerCombatant = combat.combatants.find(cb => cb.tokenId === anchorDoc.id);
-    await combat.createEmbeddedDocuments("Combatant", created.map(tk => ({
-      tokenId: tk.id, sceneId: scene.id, actorId: actor.id, initiative: summonerCombatant?.initiative ?? null
+    await combat.createEmbeddedDocuments("Combatant", created.map((tk, i) => ({
+      tokenId: tk.id, sceneId: scene.id, actorId: actor.id, initiative: summonerCombatant?.initiative ?? null,
+      ...(names[i] ? { name: docs[i].name } : {})
     })));
   }
   return { tokenIds: created.map(tk => tk.id), placed: spots.length >= names.length };
@@ -949,13 +966,17 @@ const GM_OPS = {
 
     const statusImmunities = Object.fromEntries([...AEON_STATUS_IMMUNITIES, ...aeon.extraStatusImmunities].map(id => [id, true]));
     const damageAffinities = { ...aeon.damageAffinities };
+    // The idol carries the Aeon's portrait and token art (blank = default).
+    const art = getIdols(summoner)[aeonKey]?.system.idol ?? {};
+    const portrait = art.portrait || "icons/svg/fire.svg";
+    const tokenSrc = art.token || portrait;
     const actor = await Actor.create({
       name: aeon.name,
       type: "beast",
-      img: "icons/svg/fire.svg",
+      img: portrait,
       folder: folder.id,
       ownership: ownershipFrom(summoner),
-      prototypeToken: { actorLink: true, name: aeon.name, ...(LAST_ARC.sizeTokenScale[aeon.size] ?? {}) },
+      prototypeToken: { actorLink: true, name: aeon.name, texture: { src: tokenSrc }, ...(LAST_ARC.sizeTokenScale[aeon.size] ?? {}) },
       system: {
         attributes: { str: { value: 10 }, agi: { value: 10 }, vit: { value: 10 }, int: { value: 10 }, mnd: { value: 10 }, chr: { value: 10 } },
         speed: { land: aeon.speed.land, fly: aeon.speed.fly, swim: aeon.speed.swim },
@@ -975,7 +996,27 @@ const GM_OPS = {
 
     await calibrateAeonActor(actor, stats);
 
-    const placement = await placeSummonTokens(actor, summoner, { sceneId, tokenId, names: aeon.multiSummon ?? [null], position });
+    // Multi-Summon: unlinked tokens, each with its own weaknesses on top
+    // of the Aeon's; HP and MP are kept equal by syncSharedPool.
+    // The idol's own creature list (homebrew, or custom art) wins over the
+    // Aeon's built-in one; a built-in name keeps its own weaknesses.
+    const builtIn = aeon.multiSummon ?? [];
+    const custom = art.multi ? (art.creatures ?? []) : [];
+    const multi = custom.length
+      ? custom.map((c, i) => {
+        const name = c.name || `${aeon.name} ${i + 1}`;
+        return { name, portrait: c.portrait, token: c.token, damageAffinities: builtIn.find(b => b.name === name)?.damageAffinities ?? {} };
+      })
+      : (builtIn.length ? builtIn : null);
+    const placement = await placeSummonTokens(actor, summoner, {
+      sceneId, tokenId, position,
+      names: multi ? multi.map(m => m.name) : [null],
+      link: !multi,
+      effect: multi ? "aeon" : null,
+      deltas: multi?.map(m => ({ img: m.portrait || m.token || portrait, system: { damageAffinities: { ...damageAffinities, ...m.damageAffinities } } })),
+      textures: multi?.map(m => m.token || m.portrait || tokenSrc)
+    });
+    if (multi) await actor.setFlag(SYS(), "sharedPool", true);
     await summoner.setFlag(SYS(), "summon", {
       kind: "aeon", aeonKey, actorId: actor.id, name: aeon.name, sceneId, tokenIds: placement.tokenIds,
       turnsRemaining: turns, classLevel
@@ -1125,6 +1166,27 @@ export async function tickSummonDuration(actor) {
 }
 
 /**
+ * Multi-Summon (Pleiades): mirror an unlinked token's HP/MP change onto
+ * the other tokens of the same Actor on its scene, so they share one
+ * pool. Matching values are skipped, which stops the echo.
+ */
+export async function syncSharedPool(tokenDoc, changed) {
+  const actor = tokenDoc.actor;
+  if (!actor?.getFlag(SYS(), "sharedPool")) return;
+  const update = {};
+  for (const key of ["hp", "mp"]) {
+    const path = `system.resources.${key}.value`;
+    if (foundry.utils.hasProperty(changed, `delta.${path}`)) update[path] = foundry.utils.getProperty(actor, path);
+  }
+  if (!Object.keys(update).length) return;
+  const partners = tokenDoc.parent.tokens.filter(d => d.id !== tokenDoc.id && !d.actorLink && d.actorId === tokenDoc.actorId);
+  for (const partner of partners) {
+    const diff = Object.fromEntries(Object.entries(update).filter(([path, v]) => foundry.utils.getProperty(partner.actor, path) !== v));
+    if (Object.keys(diff).length) await partner.actor.update(diff);
+  }
+}
+
+/**
  * Summoned creatures are destroyed at 0 HP or the bottom of the Break
  * Gauge (Summon Elemental, p.43; Elementals, p.239).
  */
@@ -1143,9 +1205,11 @@ export async function checkSummonDestroyed(actor) {
   const active = summoner ? getActiveSummon(summoner) : null;
   if (!active || active.actorId !== baseId) return;
   // One of several unlinked tokens (Call of the Wild): just that one goes.
+  // A shared HP pool (Multi-Summon) at 0 takes every token with it.
   const tokenDoc = actor.isToken ? actor.token : null;
   const remaining = (active.tokenIds ?? []).filter(id => id !== tokenDoc?.id);
-  if (tokenDoc && remaining.length) {
+  const poolEmpty = actor.getFlag(SYS(), "sharedPool") && s.resources.hp.value <= 0;
+  if (tokenDoc && remaining.length && !poolEmpty) {
     const scene = tokenDoc.parent;
     const w = Math.max(1, Math.round(tokenDoc.width)), h = Math.max(1, Math.round(tokenDoc.height));
     playEffectAt("unsummon", footprintCenter(tokenDoc.x, tokenDoc.y, w, h, scene.grid.size), { squares: Math.max(w, h) });

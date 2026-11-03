@@ -7,6 +7,7 @@ import { critThreshold, itemRules, wornRules, itemRuleSum, wornRuleSum, breakOnN
 import { getActorToken, squaresBetween, weaponReach } from "./helpers/threat.mjs";
 import { guardianForceBonus, manaCedeFor } from "./helpers/summoning.mjs";
 import { resolveItemAnimation } from "./helpers/spell-animations.mjs";
+import { aeonOf, aeonDefenceBonus, DRAGONPHASE_TYPES } from "./helpers/aeons.mjs";
 
 // Chapter 7: "a poison fades if it fails to beat the target's Fortitude
 // Defence 2 turns in a row" — every book poison uses this same
@@ -248,9 +249,11 @@ async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, f
   if (targetActor?.statuses?.has("prone")) proneAdjustment = isRanged ? 5 : -5;
 
   // Guardian Force (Conjurer): +2 Ref near the target's own elemental.
+  // Earth Shield (Rasalas): +5 Ref against ranged attacks.
+  const aeonBonus = aeonDefenceBonus(targetActor, { defence: "reflex", ranged: isRanged }).value;
   const targetDefence = (fixedDefence !== null && fixedDefence !== undefined)
     ? fixedDefence
-    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) : null);
+    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) + aeonBonus : null);
 
   let outcome = "unknown";
   // Gear can widen the critical/combo range (e.g. 19-20) — see
@@ -2021,6 +2024,18 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
   const defenceGear = (system.defenceType !== "none" && targetActor)
     ? spellDefenceAdjustment(actor, targetActor, system.school, system.defenceType)
     : { value: 0, sources: [] };
+  // Earth Shield / Arcane Supremacy: an Aeon's own Defence against spells.
+  if (system.defenceType !== "none" && targetActor) {
+    const aeonBonus = aeonDefenceBonus(targetActor, { defence: system.defenceType, spell: true });
+    defenceGear.value += aeonBonus.value;
+    defenceGear.sources.push(...aeonBonus.sources);
+  }
+  // Dragonphase (Fomalhaut): casting a spell sets (or clears) its
+  // resistance to that spell's element.
+  if (aeonOf(actor)?.dragonphase) {
+    const element = DRAGONPHASE_TYPES.includes(system.damage?.type) ? system.damage.type : null;
+    if ((actor.getFlag(game.system.id, "dragonphase") ?? null) !== element) await actor.setFlag(game.system.id, "dragonphase", element);
+  }
   const baseDefence = targetActor?.system?.defences?.[system.defenceType]?.total ?? null;
   const targetDefence = (system.defenceType !== "none")
     ? (baseDefence === null ? null : baseDefence + defenceGear.value)
@@ -2166,7 +2181,10 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
       // applying it as damage there would be wrong.
       if (system.defenceType !== "none" && targetActor) {
         const spellTypeLabel = system.damage?.type ? game.i18n.localize(LAST_ARC.damageTypes[system.damage.type] ?? system.damage.type) : "";
-        const result = await targetActor.applyDamage(damageRoll.total, { damageType: system.damage?.type || null });
+        // Arcane Supremacy (Fomalhaut): area spells that hit deal half.
+        const halved = system.area?.shape && system.area.shape !== "none" && aeonOf(targetActor)?.halveAreaDamage;
+        if (halved) damageFlavorParts.push(game.i18n.format("LASTARC.AeonAreaHalved", { name: targetActor.name }));
+        const result = await targetActor.applyDamage(halved ? Math.floor(damageRoll.total / 2) : damageRoll.total, { damageType: system.damage?.type || null });
         if (result.immune) {
           damageFlavorParts.push(game.i18n.format("LASTARC.DamageImmune", { name: targetActor.name, type: spellTypeLabel }));
         } else {

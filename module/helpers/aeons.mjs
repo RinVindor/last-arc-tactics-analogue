@@ -230,12 +230,14 @@ export const AEONS = {
     reach: 1,
     speed: { land: 6, fly: 0, swim: 0 },
     hover: true,
-    // Multi-Summon: the Maiden and the Pythoness are two tokens of ONE
-    // linked Actor, which is exactly what "share a single HP and MP pool"
-    // needs. Their individual weaknesses (Maiden: dark, Pythoness: fire)
-    // can't be split per token on a shared Actor, so they're left for
-    // the table (see the Duality ability card).
-    multiSummon: ["Maiden", "Pythoness"],
+    // Multi-Summon: the Maiden and the Pythoness are two unlinked tokens
+    // of one Actor, each carrying its own weakness in its token delta.
+    // Their HP and MP are mirrored between the two (syncSharedPool), so
+    // they behave as a single shared pool.
+    multiSummon: [
+      { name: "Maiden", damageAffinities: { dark: "weak" } },
+      { name: "Pythoness", damageAffinities: { fire: "weak" } }
+    ],
     damageAffinities: { light: "resistant" },
     spellDieUpgrade: { school: "green", damageType: "piercing" },
     extraStatusImmunities: [],
@@ -255,7 +257,7 @@ export const AEONS = {
     },
     ultimate: { name: "Genesis", defence: "reflex", damageType: "piercing", origin: "Pythoness" },
     abilities: [
-      { name: "Duality", summary: "Resistant to holy (applied automatically). The Maiden is weak to dark and the Pythoness weak to fire — apply by hand, since both share one Actor. Green magick piercing spells roll d8s instead of d6s (applied automatically)." },
+      { name: "Duality", summary: "Resistant to holy (applied automatically). The Maiden is weak to dark and the Pythoness weak to fire (each applied automatically to its own token). Green magick piercing spells roll d8s instead of d6s (applied automatically)." },
       { name: "Swarm Attack", summary: "The sting targets every enemy in a 4-square cone; a target occupying more than one square in the area takes +1 die of damage. Area effect." },
       { name: "Multi-Summon", summary: "Summons the Maiden and the Pythoness as two tokens sharing one HP/MP pool. Commanding Pleiades gives both sisters a full turn." }
     ],
@@ -316,6 +318,8 @@ export const AEONS = {
     name: "Rasalas",
     title: "Wanderer of the Sands",
     idol: "Idol of Stones",
+    // Earth Shield.
+    defenceBonuses: [{ value: 5, defences: ["reflex"], vs: ["ranged", "spell"] }],
     availability: "rare",
     page: 230,
     affinity: "bludgeoning",
@@ -335,7 +339,7 @@ export const AEONS = {
     ultimate: { name: "Landslide", defence: "reflex", damageType: "bludgeoning" },
     abilities: [
       { name: "Earthen", summary: "Immune to electric; green magick blunt spells roll d8s instead of d6s (applied automatically)." },
-      { name: "Earth Shield", summary: "+5 Ref Defence against ranged attacks and spells (apply by hand)." }
+      { name: "Earth Shield", summary: "+5 Ref Defence against ranged attacks and spells (applied automatically)." }
     ],
     stats: [
       [84, 91, 23, 13, 24, 16, 24, 27, 5, 18, 23, 23],
@@ -404,6 +408,10 @@ export const AEONS = {
     name: "Fomalhaut",
     title: "The Wyrmking",
     idol: "Idol of Dragons",
+    // Arcane Supremacy (defences and halved area damage) and Dragonphase.
+    defenceBonuses: [{ value: 5, defences: ["reflex", "fortitude", "will"], vs: ["spell"] }],
+    halveAreaDamage: true,
+    dragonphase: true,
     availability: "exotic",
     page: 234,
     affinity: "light",
@@ -428,8 +436,8 @@ export const AEONS = {
     },
     ultimate: { name: "Dragonstorm", defence: "reflex", damageType: "unaspected" },
     abilities: [
-      { name: "Arcane Supremacy", summary: "+5 to all defences against spells; area effects deal half damage, or none if they fail to beat the defence (apply by hand)." },
-      { name: "Dragonphase", summary: "After casting an elemental-damage spell, resistant to that element until casting another spell (apply by hand). Immune to slow (applied automatically)." }
+      { name: "Arcane Supremacy", summary: "+5 to all defences against spells; area effects deal half damage, or none if they fail to beat the defence (applied automatically to spells)." },
+      { name: "Dragonphase", summary: "After casting a fire, ice, lightning, earth or wind spell, resistant to that element until casting another spell. Immune to slow. (Both applied automatically.)" }
     ],
     stats: [
       [112, 98, 29, 19, 22, 15, 28, 28, 5, 19, 24, 29],
@@ -470,6 +478,30 @@ export function collectByLevel(map, classLevel) {
     .filter(([lvl]) => Number(lvl) <= classLevel)
     .flatMap(([, names]) => names);
 }
+
+/** The Aeon definition behind a summoned Aeon actor, or null. */
+export function aeonOf(actor) {
+  const key = actor?.getFlag?.(game.system.id, "summoned")?.aeonKey;
+  return key ? AEONS[key] ?? null : null;
+}
+
+/**
+ * An Aeon's own Defence bonus against an incoming attack (Earth Shield,
+ * Arcane Supremacy): `ranged` for a ranged weapon attack, `spell` for a spell.
+ */
+export function aeonDefenceBonus(actor, { defence, ranged = false, spell = false }) {
+  const aeon = aeonOf(actor);
+  if (!aeon?.defenceBonuses) return { value: 0, sources: [] };
+  let value = 0;
+  for (const b of aeon.defenceBonuses) {
+    if (!b.defences.includes(defence)) continue;
+    if ((ranged && b.vs.includes("ranged")) || (spell && b.vs.includes("spell"))) value += b.value;
+  }
+  return { value, sources: value ? [aeon.name] : [] };
+}
+
+/** Damage types that trigger Dragonphase. */
+export const DRAGONPHASE_TYPES = ["fire", "ice", "lightning", "earth", "wind"];
 
 /** The Aeon key an idol unlocks, from its item name or flag. */
 export function aeonKeyForIdol(item) {

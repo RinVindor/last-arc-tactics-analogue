@@ -2,7 +2,7 @@ import LastArcItemBaseData from "./item-base.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 import { craftingSchema } from "./shared-fields.mjs";
 
-const { SchemaField, NumberField, StringField, BooleanField } = foundry.data.fields;
+const { SchemaField, NumberField, StringField, BooleanField, ArrayField } = foundry.data.fields;
 
 /**
  * Catch-all for physical items that aren't one of the dedicated
@@ -97,6 +97,23 @@ export default class LastArcGearData extends LastArcItemBaseData {
     schema.relic = new SchemaField({
       lastResort: new StringField({ required: false, initial: "" }),
       talentTree: new StringField({ required: false, initial: "" })
+    });
+
+    // ----- Aeon Idols (Chapter 13, p.218) -----
+    // Only meaningful for category "idol": the summoned Aeon's portrait
+    // (Actor image) and token image. With `multi` on, the Aeon is summoned
+    // as every creature in `creatures` (Multi-Summon, like Pleiades'
+    // Maiden and Pythoness — or any number for homebrew), each its own
+    // token sharing one HP/MP pool — see helpers/summoning.mjs#materializeAeon.
+    schema.idol = new SchemaField({
+      portrait: new StringField({ required: false, blank: true, initial: "" }),
+      token: new StringField({ required: false, blank: true, initial: "" }),
+      multi: new BooleanField({ required: true, initial: false }),
+      creatures: new ArrayField(new SchemaField({
+        name: new StringField({ required: false, blank: true, initial: "" }),
+        portrait: new StringField({ required: false, blank: true, initial: "" }),
+        token: new StringField({ required: false, blank: true, initial: "" })
+      }))
     });
 
     // ----- Traps and Hazards (Chapter 14, p.242-245) -----

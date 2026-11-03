@@ -68,7 +68,7 @@ import {
   checkSleepEndOfTurn,
   checkFastHealingStartOfTurn
 } from "./helpers/status-checks.mjs";
-import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, getSummoningContext, startOfSummonerTurn, endEncounterMinions } from "./helpers/summoning.mjs";
+import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, syncSharedPool, getSummoningContext, startOfSummonerTurn, endEncounterMinions } from "./helpers/summoning.mjs";
 import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, shapeOwner } from "./helpers/shapeshift.mjs";
 import LastArcSummonMenu from "./apps/summon-menu.mjs";
 import LastArcShapeMenu from "./apps/shape-menu.mjs";
@@ -816,7 +816,9 @@ Hooks.on("updateActor", (actor, changed) => {
 Hooks.on("updateToken", (tokenDoc, changed) => {
   if (!game.user.isActiveGM || tokenDoc.actorLink || !changed.delta) return;
   const actor = tokenDoc.actor;
-  if (actor?.getFlag(game.system.id, "summoned")) checkSummonDestroyed(actor);
+  if (!actor?.getFlag(game.system.id, "summoned")) return;
+  // Mirror a shared HP/MP pool first, so a 0-HP dismissal sees both tokens.
+  syncSharedPool(tokenDoc, changed).then(() => checkSummonDestroyed(actor));
 });
 
 /** A form going unconscious or dead by status, not HP. */
