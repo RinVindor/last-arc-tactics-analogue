@@ -6,6 +6,7 @@ import { defaultForSpell, resolveItemAnimation } from "../helpers/spell-animatio
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
 import { SHARD_KINDS } from "../helpers/aetheryte.mjs";
+import { AEONS, aeonKeyForIdol } from "../helpers/aeons.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -61,7 +62,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       grantFeature: LastArcItemSheet.#onGrantFeature,
       removeGrantItem: LastArcItemSheet.#onRemoveGrantItem,
       toggleSheetLock: LastArcItemSheet.#onToggleSheetLock,
-      testAnimation: LastArcItemSheet.#onTestAnimation
+      testAnimation: LastArcItemSheet.#onTestAnimation,
+      addIdolCreature: LastArcItemSheet.#onAddIdolCreature,
+      removeIdolCreature: LastArcItemSheet.#onRemoveIdolCreature
     }
   };
 
@@ -96,6 +99,23 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   static PARTS = {
     sheet: { template: "systems/last-arc-tactics-analogue/templates/item/item-sheet.hbs", scrollable: [".sheet-body"] }
   };
+
+  /** Add a Multi-Summon creature to an idol; the first add seeds the Aeon's own (Pleiades' sisters). */
+  static async #onAddIdolCreature() {
+    const creatures = foundry.utils.deepClone(this.item.system.idol.creatures);
+    const builtIn = AEONS[aeonKeyForIdol(this.item)]?.multiSummon ?? [];
+    if (!creatures.length && builtIn.length) creatures.push(...builtIn.map(m => ({ name: m.name, portrait: "", token: "" })));
+    else creatures.push({ name: "", portrait: "", token: "" });
+    await this.item.update({ "system.idol.creatures": creatures });
+  }
+
+  /** Remove the last Multi-Summon creature from an idol. */
+  static async #onRemoveIdolCreature() {
+    const creatures = foundry.utils.deepClone(this.item.system.idol.creatures);
+    if (!creatures.length) return;
+    creatures.pop();
+    await this.item.update({ "system.idol.creatures": creatures });
+  }
 
   #createDragDropHandlers() {
     const dropHandlers = {
@@ -135,6 +155,17 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       }
       this.item.update({ "system.gearRules": rules });
     });
+    // Idol Multi-Summon creatures are a list, saved whole on any change.
+    for (const input of this.element.querySelectorAll("[data-idol-creature]")) {
+      input.addEventListener("change", (event) => {
+        event.stopPropagation();
+        const creatures = foundry.utils.deepClone(this.item.system.idol.creatures);
+        const entry = creatures[Number(input.dataset.idolCreature)];
+        if (!entry) return;
+        entry[input.dataset.field] = input.value ?? "";
+        this.item.update({ "system.idol.creatures": creatures });
+      });
+    }
     this.#dragDrop.forEach(d => d.bind(this.element));
 
     const form = this.element.querySelector("form.last-arc-item");

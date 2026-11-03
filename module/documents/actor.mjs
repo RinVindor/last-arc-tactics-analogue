@@ -43,6 +43,13 @@ export default class LastArcActor extends Actor {
     // statblock is just a character presented compactly, not a
     // different engine — so all three types share this one method.
     if (this.type === "character" || this.type === "npc" || this.type === "beast") this._prepareCharacterData();
+
+    // Dragonphase (Fomalhaut): resistant to the element of its last spell
+    // (set by rollSpellCast in dice.mjs).
+    const phase = this.getFlag(game.system.id, "dragonphase");
+    if (phase && this.system.damageAffinities && (this.system.damageAffinities[phase] ?? "normal") === "normal") {
+      this.system.damageAffinities[phase] = "resistant";
+    }
   }
 
   /**

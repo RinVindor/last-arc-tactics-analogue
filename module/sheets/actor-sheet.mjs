@@ -311,6 +311,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
+    // An unlinked token's own art (Multi-Summon creatures) over the prototype's.
+    context.tokenArt = (this.actor.isToken ? this.actor.token?.texture?.src : null) || this.actor.prototypeToken?.texture?.src;
     const system = this.actor.system;
 
     context.actor = this.actor;

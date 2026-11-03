@@ -655,6 +655,45 @@
       <input type="text" name="system.relic.talentTree" value="{{system.relic.talentTree}}" placeholder="e.g. Academic">
     </div>
     {{/if}}
+
+    {{#if (eq system.category "idol")}}
+    <div class="field-row description" style="margin-top: 4px;">
+      <label>{{localize "LASTARC.IdolHint"}}</label>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.IdolPortrait"}}</label>
+      <file-picker name="system.idol.portrait" type="image" value="{{system.idol.portrait}}"></file-picker>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.IdolToken"}}</label>
+      <file-picker name="system.idol.token" type="image" value="{{system.idol.token}}"></file-picker>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.IdolMulti"}}</label>
+      <input type="checkbox" name="system.idol.multi" {{#if system.idol.multi}}checked{{/if}}>
+    </div>
+    {{#if system.idol.multi}}
+    {{#each system.idol.creatures as |c i|}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.IdolCreatureName"}}</label>
+      <input type="text" data-idol-creature="{{i}}" data-field="name" value="{{c.name}}">
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.IdolPortrait"}}</label>
+      <file-picker data-idol-creature="{{i}}" data-field="portrait" type="image" value="{{c.portrait}}"></file-picker>
+    </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.IdolToken"}}</label>
+      <file-picker data-idol-creature="{{i}}" data-field="token" type="image" value="{{c.token}}"></file-picker>
+    </div>
+    {{/each}}
+    <div class="field-row">
+      <label>{{localize "LASTARC.IdolCreatures"}}: {{system.idol.creatures.length}}</label>
+      <a data-action="addIdolCreature" title="{{localize "LASTARC.IdolAddCreature"}}"><i class="fas fa-plus"></i></a>
+      <a data-action="removeIdolCreature" title="{{localize "LASTARC.IdolRemoveCreature"}}"><i class="fas fa-minus"></i></a>
+    </div>
+    {{/if}}
+    {{/if}}
     {{/if}}
 
     {{#if (eq item.type "lastResort")}}
