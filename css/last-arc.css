@@ -455,6 +455,22 @@
   border-bottom: none;
 }
 
+/* Star sign badge left of the name (Zodiac optional rule only). */
+.last-arc-character .name-row .zodiac-badge {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.last-arc-character .name-row .zodiac-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: none;
+}
+
 .last-arc-character .header-row {
   display: flex;
   gap: 10px;

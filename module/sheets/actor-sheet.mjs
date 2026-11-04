@@ -691,6 +691,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.starSignItem = this.actor.items.find(i => i.type === "starSign") ?? null;
     context.afflictionItem = this.actor.items.find(i => i.type === "affliction") ?? null;
     context.showStarSign = optionalRuleEnabled("zodiac") || !!context.starSignItem;
+    // Header badge left of the name: only while the Zodiac optional rule is on and a sign is set.
+    context.showZodiacBadge = optionalRuleEnabled("zodiac") && !!context.starSignItem;
     context.aetheryteEnabled = optionalRuleEnabled("aetheryteShards");
 
     // Bags (Chapter 10 container system) — each bag's own contents list

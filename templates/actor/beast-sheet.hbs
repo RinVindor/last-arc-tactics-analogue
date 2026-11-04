@@ -14,6 +14,11 @@
 
     <div class="header-fields">
       <div class="name-row">
+        {{#if showZodiacBadge}}
+        <span class="zodiac-badge" data-item-id="{{starSignItem.id}}" data-action="itemEdit" title="{{starSignItem.name}}{{#if starSignItem.system.epithet}} ({{starSignItem.system.epithet}}){{/if}}">
+          <img src="{{starSignItem.img}}" alt="{{starSignItem.name}}">
+        </span>
+        {{/if}}
         <input class="charname" type="text" name="name" value="{{actor.name}}" placeholder="{{localize 'LASTARC.NpcName'}}">
 
       <div class="header-row">
