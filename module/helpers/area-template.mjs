@@ -52,6 +52,23 @@
  * "V13 Prototype 2").
  */
 
+const SYSTEM_ID = "last-arc-tactics-analogue";
+
+/**
+ * Re-target when an area-template Region's geometry changes — e.g. the GM
+ * drags it, or cuts a Grid Space "Hole" (v14.370 Region Layer) to exclude
+ * allies. Only the user who placed the template has their targets updated,
+ * since targets are per-user. Regions not placed by placeAreaTemplate are
+ * ignored (no flag).
+ */
+Hooks.on("updateRegion", (region, changes) => {
+  const info = region.getFlag(SYSTEM_ID, "areaTemplate");
+  if (!info || info.userId !== game.user.id) return;
+  if (!("shapes" in changes) && !("elevation" in changes)) return;
+  if (region.parent !== canvas.scene) return;
+  targetTokensInRegion(region);
+});
+
 const SHAPE_TO_REGION_TYPE = {
   circle: "circle",
   cone: "cone",
@@ -131,7 +148,8 @@ export async function placeAreaTemplate(item) {
     shapes: [shape],
     visibility: CONST.REGION_VISIBILITY.ALWAYS,
     highlightMode: "coverage",
-    displayMeasurements: true
+    displayMeasurements: true,
+    flags: { [SYSTEM_ID]: { areaTemplate: { userId: game.user.id, itemUuid: item.uuid } } }
   });
 
   if (!region) return null;

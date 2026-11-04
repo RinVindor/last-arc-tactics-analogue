@@ -15,6 +15,7 @@ import {
   getActorToken,
   findThreateningTokens,
   alliesAdjacentToTarget,
+  findFlankingAllies,
   defensivePenalty
 } from "../helpers/threat.mjs";
 import { zodiacRollMode, singleTarget } from "../helpers/zodiac.mjs";
@@ -77,6 +78,12 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
   const defaultIntoMelee = kind === "attack" && isRanged && (!!actor.system.rangedIntoMelee || adjacentAllies.length > 0);
   const intoMeleeValue = actor.system.rangedIntoMeleePenalty ?? -5;
 
+  // Flanking (Chapter 10): melee only, +2 to the attack roll.
+  const FLANK_BONUS = 2;
+  const meleeAttack = kind === "attack" && !isRanged;
+  const flankingAllies = meleeAttack ? findFlankingAllies(token, target) : [];
+  const defaultFlanking = flankingAllies.length > 0;
+
   const penaltyFor = (count) => defensivePenalty({ actor, kind, method, threats: threatsForCount(detected, count) });
 
   let choice = {
@@ -84,6 +91,7 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
     defensively: defaultDefensively,
     threatCount: defaultCount,
     intoMelee: defaultIntoMelee,
+    flanking: defaultFlanking,
     extra: Object.fromEntries(extraOptions.map(o => [o.key, o.type === "number" ? (Number(o.value) || 0) : !!o.checked]))
   };
 
@@ -129,6 +137,18 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
         </div>`);
     }
 
+    if (meleeAttack) {
+      const flankLine = flankingAllies.length
+        ? i18n("LASTARC.RollOptionsFlankingWith", { names: flankingAllies.map(t => escape(t.name)).join(", ") })
+        : i18n(target ? "LASTARC.RollOptionsNotFlanking" : "LASTARC.RollOptionsNoTarget");
+      rows.push(`
+        <div class="form-group">
+          <label><input type="checkbox" name="flanking" ${defaultFlanking ? "checked" : ""}>
+            ${i18n("LASTARC.RollOptionsFlanking", { bonus: signed(FLANK_BONUS) })}</label>
+          <p class="hint">${flankLine}</p>
+        </div>`);
+    }
+
     for (const o of extraOptions) {
       if (o.type === "number") {
         rows.push(`
@@ -164,6 +184,7 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
               defensively: !!els.defensively?.checked && !grabbed,
               threatCount: Math.max(0, parseInt(els.threatCount?.value, 10) || 0),
               intoMelee: !!els.intoMelee?.checked,
+              flanking: !!els.flanking?.checked,
               extra: Object.fromEntries(extraOptions.map(o => {
                 const el = els[`extra-${o.key}`];
                 if (o.type !== "number") return [o.key, !!el?.checked];
@@ -237,6 +258,14 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
       : game.i18n.localize("LASTARC.RollNoteIntoMeleePreciseShot"));
   }
 
+  let appliedFlanking = 0;
+  if (meleeAttack && choice.flanking) {
+    appliedFlanking = FLANK_BONUS;
+    modifier += appliedFlanking;
+    const names = flankingAllies.map(t => escape(t.name)).join(", ");
+    notes.push(game.i18n.format("LASTARC.RollNoteFlanking", { bonus: signed(appliedFlanking), names: names ? ` (${names})` : "" }));
+  }
+
   // Zodiac System (Chapter 17 optional rule): the second d20 is rolled
   // by rollD20Contested; noted here so the chat card says why.
   const zodiac = zodiacRollMode(actor, singleTarget());
@@ -256,6 +285,8 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
     threatCount: choice.threatCount,
     intoMelee: appliedIntoMelee !== 0 || (kind === "attack" && isRanged && choice.intoMelee),
     intoMeleePenalty: appliedIntoMelee,
+    flanking: appliedFlanking !== 0,
+    flankingBonus: appliedFlanking,
     provokes,
     extra: choice.extra ?? {},
     notes

@@ -157,6 +157,61 @@ export function alliesAdjacentToTarget(attackerToken, targetToken) {
 }
 
 /**
+ * Whether the straight line between two points passes through a box
+ * (Liang–Barsky clipping). Coordinates are in pixels.
+ */
+function segmentHitsBox(p, q, box) {
+  let t0 = 0, t1 = 1;
+  const dx = q.x - p.x, dy = q.y - p.y;
+  const edges = [[-dx, p.x - box.left], [dx, box.right - p.x], [-dy, p.y - box.top], [dy, box.bottom - p.y]];
+  for (const [pk, qk] of edges) {
+    if (pk === 0) { if (qk < 0) return false; continue; }
+    const t = qk / pk;
+    if (pk < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+    else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return t0 <= t1;
+}
+
+/**
+ * Flanking (Chapter 10): making a melee attack against a target that is
+ * directly between you and an ally, while the target is within that
+ * ally's threatened area, gives +2 to the melee attack roll. "Directly
+ * between" is read as: the line from the attacker's centre to the ally's
+ * centre passes through the target's space (shrunk a hair so a line that
+ * only grazes a corner doesn't count). The ally doesn't need a weapon
+ * equipped — an unarmed ally still threatens adjacent squares (or its
+ * reach/footprint if larger). The GM has the final say, so the
+ * roll options dialog shows this as an editable default.
+ * @param {Token} attackerToken
+ * @param {Token} targetToken
+ * @returns {Token[]}  Allies the attacker is flanking the target with.
+ */
+export function findFlankingAllies(attackerToken, targetToken) {
+  if (!attackerToken || !targetToken || !canvas?.ready) return [];
+  const size = canvas.grid?.size || 100;
+  const inset = size * 0.05;
+  const td = targetToken.document;
+  const box = {
+    left: td.x + inset,
+    top: td.y + inset,
+    right: td.x + (td.width ?? 1) * size - inset,
+    bottom: td.y + (td.height ?? 1) * size - inset
+  };
+  return canvas.tokens.placeables.filter(ally => {
+    if (ally === attackerToken || ally === targetToken || !ally.actor || ally.document.hidden) return false;
+    if (!areAllies(attackerToken, ally) || !areEnemies(ally, targetToken) || !isActive(ally)) return false;
+    // Flanking only cares about position, not whether the ally is armed
+    // (bare-handed fighters like monks flank too): every ally threatens
+    // at least its own reach/footprint, minimum 1 square, for this check.
+    const footprint = Math.max(1, Math.round(Math.max(ally.document.width ?? 1, ally.document.height ?? 1)));
+    const reach = Math.max(1, footprint, threatReach(ally));
+    if (squaresBetween(ally, targetToken) > reach) return false;
+    return segmentHitsBox(attackerToken.center, ally.center, box);
+  });
+}
+
+/**
  * Total penalty for casting or performing defensively.
  *
  * Each threatening creature imposes the base penalty (Spellcraft -5;
