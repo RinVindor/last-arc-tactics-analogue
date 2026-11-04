@@ -5,6 +5,7 @@ import { getRollOptions, rollOptionNotesHtml } from "./apps/roll-options-dialog.
 import { zodiacRollMode, singleTarget } from "./helpers/zodiac.mjs";
 import { critThreshold, itemRules, wornRules, itemRuleSum, wornRuleSum, breakOnNatural1, hpDamageDice, addDice, diceCount, spellcraftBonus, spellMpReduction, spellDamageRules, spellDefenceAdjustment, poisonDefenceBonus, confirmGearRule, hasFeature, performHealRules, performWhileSilenced, persistentBreakOnNatural1, stepPenalty, explodedDiceCount, damageTakenRules, effectiveDamageType, setDieSize, slayerApplies, blockRerollRules } from "./helpers/gear-rules.mjs";
 import { getActorToken, squaresBetween, weaponReach } from "./helpers/threat.mjs";
+import { markFightDefensivelyBenefit, attackBlockedByFightDefensively, fightDefensivelyBlockedByMovement } from "./helpers/fight-defensively.mjs";
 import { guardianForceBonus, manaCedeFor } from "./helpers/summoning.mjs";
 import { resolveItemAnimation } from "./helpers/spell-animations.mjs";
 import { aeonOf, aeonDefenceBonus, DRAGONPHASE_TYPES } from "./helpers/aeons.mjs";
@@ -264,6 +265,7 @@ async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, f
 
   if (targetActor) {
     await targetActor.setFlag(game.system.id, "incomingAttack", incomingAttackData(roll.total, { actor, attackerName, blockPenalty, weaponUuid, isRanged, damageType }));
+    await markFightDefensivelyBenefit(targetActor);
   }
 
   return { roll, natural, outcome, targetDefence, target, concealmentPenalty, rerolledOnes };
@@ -332,7 +334,10 @@ async function resolveExtraTarget(target, roll, { actor = null, isRanged = false
   if (natural !== null && natural >= critThreshold) outcome = "critical";
   else if (natural === 1) outcome = "fumble";
   else if (targetDefence !== null) outcome = roll.total >= targetDefence ? "hit" : "miss";
-  if (targetActor) await targetActor.setFlag(game.system.id, "incomingAttack", incomingAttackData(roll.total, { actor, attackerName, blockPenalty, weaponUuid, isRanged, damageType }));
+  if (targetActor) {
+    await targetActor.setFlag(game.system.id, "incomingAttack", incomingAttackData(roll.total, { actor, attackerName, blockPenalty, weaponUuid, isRanged, damageType }));
+    await markFightDefensivelyBenefit(targetActor);
+  }
   return { target, targetDefence, outcome };
 }
 
@@ -672,6 +677,7 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
 export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false } = {}) {
   const actor = naturalAttackItem?.actor;
   if (!actor || actor.type !== "beast") return null;
+  if (attackBlockedByFightDefensively(actor)) return null;
 
   const attackConfig = naturalAttackItem.system;
   const attackType = attackConfig?.attackType;
@@ -986,6 +992,7 @@ export async function rollArtilleryAttack(artilleryItem) {
 export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = false } = {}) {
   const actor = weapon.actor;
   if (!actor) return null;
+  if (attackBlockedByFightDefensively(actor)) return null;
 
   let ammo = null;
   if (weapon.system.capacity > 0) {
@@ -1091,9 +1098,14 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     if (hasFeature(actor, "Lunge")) extraOptions.push({ key: "lunge", label: i18n("LASTARC.AtkOptLunge") });
     if (canUnseat && !unseatAnyAttack) extraOptions.push({ key: "counterattack", label: i18n("LASTARC.AtkOptCounterattack") });
   }
+  // Already fighting defensively from the Fight Defensively action (the
+  // no-attack +5/+10 Ref): any attack, counterattacks included, drops it
+  // to the attacking value (+2/+5) — rolling with this box ticked does that.
+  const fightDefNoAttack = !!actor.getFlag(game.system.id, "fightingDefensivelyNoAttack");
   extraOptions.push({
     key: "fightDefensively",
     label: i18n("LASTARC.AtkOptFightDefensively", { penalty: signed(fightDefPenalty), ref: fightDefRef }),
+    hint: fightDefNoAttack ? i18n("LASTARC.AtkOptFightDefensivelyAttackedHint", { ref: fightDefRef }) : "",
     checked: !!actor.getFlag(game.system.id, "fightingDefensively")
   });
   // Aiming: Sarnga ("your target is treated as weak"), Deadly Aim (+1
@@ -1200,7 +1212,11 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const notes = [];
   let optionModifier = 0;
   if (charging) { optionModifier += chargeBonus; notes.push(i18n("LASTARC.AtkNoteCharge", { bonus: signed(chargeBonus) })); }
-  if (opt.fightDefensively) { optionModifier += fightDefPenalty; notes.push(i18n("LASTARC.AtkNoteFightDefensively", { penalty: signed(fightDefPenalty), ref: fightDefRef })); }
+  if (opt.fightDefensively) {
+    optionModifier += fightDefPenalty;
+    notes.push(i18n("LASTARC.AtkNoteFightDefensively", { penalty: signed(fightDefPenalty), ref: fightDefRef }));
+    if (fightDefNoAttack) notes.push(i18n("LASTARC.AtkNoteFightDefensivelyAttacked", { ref: fightDefRef }));
+  }
   if (rapidShot) { optionModifier += rapidShotPenalty; notes.push(i18n("LASTARC.AtkNoteRapidShot", { penalty: signed(rapidShotPenalty) })); }
   if (volley) { optionModifier += volleyPenalty; notes.push(i18n("LASTARC.AtkNoteVolley", { penalty: signed(volleyPenalty) })); }
   if (cleaving) notes.push(i18n(whirlwind ? "LASTARC.AtkNoteWhirlwind" : "LASTARC.AtkNoteCleave"));
@@ -1316,6 +1332,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   if (opt.fightDefensively) {
     await applyTurnEffect(actor, "fightingDefensively", i18n("LASTARC.TurnEffectFightingDefensively"), fightDefRef);
     await actor.setFlag(game.system.id, "fightingDefensively", true);
+    if (fightDefNoAttack) await actor.unsetFlag(game.system.id, "fightingDefensivelyNoAttack");
   }
 
   const outcomeLabels = {
@@ -2662,6 +2679,9 @@ export async function useCombatAction(action) {
   const actor = action.actor;
   if (!actor) return false;
 
+  // Fight Defensively allows only a shift: blocked after moving more than 1 square this turn.
+  if (action.name === "Fight Defensively" && fightDefensivelyBlockedByMovement(actor)) return false;
+
   const category = action.system.category;
   const spent = await actor.spendAction(category);
 
@@ -2690,6 +2710,7 @@ export async function useCombatAction(action) {
     const ref = actor.system.skills?.acrobatics?.trained ? 10 : 5;
     await applyTurnEffect(actor, "fightingDefensively", game.i18n.localize("LASTARC.TurnEffectFightingDefensively"), ref);
     await actor.setFlag(game.system.id, "fightingDefensively", true);
+    await actor.setFlag(game.system.id, "fightingDefensivelyNoAttack", true);
   }
 
   if (!result) {

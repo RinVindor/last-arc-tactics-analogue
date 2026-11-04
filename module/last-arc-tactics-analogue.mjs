@@ -72,6 +72,7 @@ import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonD
 import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, shapeOwner } from "./helpers/shapeshift.mjs";
 import LastArcSummonMenu from "./apps/summon-menu.mjs";
 import LastArcShapeMenu from "./apps/shape-menu.mjs";
+import { registerFightDefensivelyHooks } from "./helpers/fight-defensively.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -732,6 +733,9 @@ Hooks.on("createItem", (item) => {
 // registers a listener for a hook Item Piles fires itself once IT is
 // ready, so it's a no-op with the module not installed/active.
 registerItemPilesIntegration();
+
+// Fight Defensively: movement past a shift (1 square) ends it.
+registerFightDefensivelyHooks();
 
 /**
  * Combat Tracker integration (Chapter 10): automatically reset the

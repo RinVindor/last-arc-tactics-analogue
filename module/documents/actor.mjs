@@ -1515,6 +1515,9 @@ export default class LastArcActor extends Actor {
     // Charging and fighting defensively last until the start of your next turn.
     await this.unsetFlag(game.system.id, "charging");
     await this.unsetFlag(game.system.id, "fightingDefensively");
+    await this.unsetFlag(game.system.id, "fightingDefensivelyNoAttack");
+    await this.unsetFlag(game.system.id, "fightingDefensivelyBenefited");
+    await this.unsetFlag(game.system.id, "squaresMovedThisTurn");
     await this.unsetFlag(game.system.id, "rangedAttackThisTurn");
     // Mighty Strikes lasts until the start of your next turn; Power
     // Attack only to the end of your turn (also cleared then).
