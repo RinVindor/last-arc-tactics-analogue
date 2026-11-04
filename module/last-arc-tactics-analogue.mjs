@@ -428,7 +428,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "blinded",
     name: "LASTARC.ConditionBlinded",
-    img: "icons/svg/blind.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/blind.png"
   });
 
   // Concealment / Total Concealment (Chapter 12): "-2 penalty to your
@@ -462,7 +462,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "confused",
     name: "LASTARC.ConditionConfused",
-    img: "icons/svg/daze.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/confusion.png"
   });
 
   // ----- Curse (Chapter 13) — 8 named variants, each its own status so
@@ -479,14 +479,14 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "cursedAgony",
     name: "LASTARC.ConditionCurseAgony",
-    img: "icons/svg/skull.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/curse.png"
   });
 
   // Curse: Exhaustion — -10 to all Defences.
   registerStatusEffect({
     id: "cursedExhaustion",
     name: "LASTARC.ConditionCurseExhaustion",
-    img: "icons/svg/downgrade.svg",
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/curse.png",
     changes: Object.keys(LAST_ARC.defences).map(key => (
       { key: `system.defences.${key}.misc`, mode: ADD, value: "-10" }
     ))
@@ -502,7 +502,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "cursedMisfortune",
     name: "LASTARC.ConditionCurseMisfortune",
-    img: "icons/svg/degen.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/curse.png"
   });
 
   // Curse: Withering — max HP capped at 1/2 max, not affected by
@@ -513,7 +513,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "cursedWithering",
     name: "LASTARC.ConditionCurseWithering",
-    img: "icons/svg/blood.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/curse.png"
   });
 
   // Curse: Dim — max MP capped at 1/2 max. Same reasoning as Withering
@@ -521,7 +521,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "cursedDim",
     name: "LASTARC.ConditionCurseDim",
-    img: "icons/svg/frozen.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/curse.png"
   });
 
   // Curse: Doom — dies in 1d4+1 turns (a death effect). The countdown
@@ -531,7 +531,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "cursedDoom",
     name: "LASTARC.ConditionCurseDoom",
-    img: "icons/svg/skull.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/curse.png"
   });
 
   // Curse: Lycanthropy / Vampyrism — the contracted-but-not-yet-turned
@@ -543,12 +543,12 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "cursedLycanthropy",
     name: "LASTARC.ConditionCurseLycanthropy",
-    img: "icons/svg/aura.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/curse.png"
   });
   registerStatusEffect({
     id: "cursedVampyrism",
     name: "LASTARC.ConditionCurseVampyrism",
-    img: "icons/svg/aura.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/curse.png"
   });
 
   // Disease: "always treats its current HP as its max HP and cannot
@@ -562,7 +562,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "diseased",
     name: "LASTARC.ConditionDiseased",
-    img: "icons/svg/biohazard.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/disease.png"
   });
 
   // Drench: cold/electric (this system's "ice"/"lightning" damage
@@ -573,7 +573,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "drenched",
     name: "LASTARC.ConditionDrenched",
-    img: "icons/svg/ice-shield.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/drench.png"
   });
 
   // Oil: fire damage deals +2 dice to an oiled creature — see
@@ -582,7 +582,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "oiled",
     name: "LASTARC.ConditionOiled",
-    img: "icons/svg/fire-shield.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/oil.png"
   });
 
   // Paralysis: 25% chance each turn to become flat-footed and unable
@@ -592,7 +592,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "paralysed",
     name: "LASTARC.ConditionParalysis",
-    img: "icons/svg/paralysis.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/paralysis.png"
   });
 
   // Petrify: flat-footed, no actions, not helpless; a creature petrified
@@ -605,7 +605,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "petrified",
     name: "LASTARC.ConditionPetrified",
-    img: "icons/svg/stoned.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/petrification.png"
   });
 
   // Silence: can't use skills requiring vocalization. Automated for the
@@ -618,7 +618,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "silenced",
     name: "LASTARC.ConditionSilenced",
-    img: "icons/svg/mute.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/silence.png"
   });
 
   // Sleep: flat-footed, no actions, not helpless; any damage wakes the
@@ -632,7 +632,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "asleep",
     name: "LASTARC.ConditionAsleep",
-    img: "icons/svg/sleep.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/sleep.png"
   });
 
   // Slow: movement halved (minimum 1 square) — conditional math with a
@@ -642,7 +642,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "slowed",
     name: "LASTARC.ConditionSlowed",
-    img: "icons/svg/degen.svg",
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/slow.png",
     changes: [
       { key: "system.skills.acrobatics.misc", mode: ADD, value: "-10" },
       { key: "system.skills.athletics.misc", mode: ADD, value: "-10" }
@@ -662,7 +662,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "toad",
     name: "LASTARC.ConditionToad",
-    img: "icons/svg/downgrade.svg",
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/toad.png",
     changes: [
       ...Object.keys(LAST_ARC.defences).map(key => (
         { key: `system.defences.${key}.misc`, mode: ADD, value: "-10" }
@@ -684,7 +684,7 @@ Hooks.once("init", async () => {
   registerStatusEffect({
     id: "zombified",
     name: "LASTARC.ConditionZombified",
-    img: "icons/svg/bones.svg"
+    img: "systems/last-arc-tactics-analogue/assets/icons/statuses/zombify.png"
   });
 
   console.log("Last Arc: Tactics Analogue | Ready");

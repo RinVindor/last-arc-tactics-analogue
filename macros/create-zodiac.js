@@ -105,7 +105,7 @@ const SKILL_LABELS = {
     toCreate.push({
       name,
       type: "starSign",
-      img: "icons/svg/sun.svg",
+      img: `systems/last-arc-tactics-analogue/assets/icons/zodiac/${name.toLowerCase()}.png`,
       folder: folder.id,
       system: {
         chartNumber, month, epithet, patron, loreFocus, compatible, incompatible,

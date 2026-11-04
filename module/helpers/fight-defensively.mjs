@@ -12,7 +12,7 @@
  *    Anything past 1 square ends Fight Defensively, and the action can't
  *    be taken after already moving more than 1 square.
  *
- * Movement is counted per actor in squares (diagonals as 1), only while a
+ * Movement is counted per actor in squares (using the grid's diagonal rule), only while a
  * combat is running, and resets with the rest of the turn state in
  * LastArcActor#resetActions.
  */
@@ -60,12 +60,21 @@ export async function endFightDefensively(actor, reasonKey) {
   }
 }
 
-/** Squares between two top-left positions, diagonals counting as 1. */
+/**
+ * Squares between two top-left positions, measured the way the world's
+ * grid measures movement (core.gridDiagonals, driven by this system's
+ * Diagonal Movement Cost setting: 1.5 by default, or 1). A single
+ * diagonal step is 1 either way, so a diagonal shift stays legal. Falls
+ * back to diagonals as 1 on a gridless scene.
+ */
 function squaresMoved(from, to) {
   const size = canvas.grid?.size || 100;
-  const dx = Math.abs((to.x ?? from.x) - from.x) / size;
-  const dy = Math.abs((to.y ?? from.y) - from.y) / size;
-  return Math.round(Math.max(dx, dy));
+  const dest = { x: to.x ?? from.x, y: to.y ?? from.y };
+  if (canvas.grid?.measurePath && !canvas.grid.isGridless) {
+    const { distance } = canvas.grid.measurePath([from, dest]);
+    return Math.round(distance / (canvas.scene.grid.distance || 1));
+  }
+  return Math.round(Math.max(Math.abs(dest.x - from.x), Math.abs(dest.y - from.y)) / size);
 }
 
 export function registerFightDefensivelyHooks() {

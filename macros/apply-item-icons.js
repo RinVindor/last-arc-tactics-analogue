@@ -36,7 +36,9 @@ const ICONS = {
   class: ["bard", "initiate", "mage", "nonheroic", "ranger", "rogue", "warrior"],
   gear: ["adventurers-pack", "alchemy-kit", "bait", "magick-bag", "magick-pouch", "medical-kit", "smiths-tools",
     "survival-kit", "tent", "thieves-tools"],
-  size: ["fine", "diminutive", "tiny", "small", "medium", "large", "huge", "gargantuan", "colossal"]
+  size: ["fine", "diminutive", "tiny", "small", "medium", "large", "huge", "gargantuan", "colossal"],
+  zodiac: ["aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn",
+    "aquarius", "pisces", "ophiuchus"]
 };
 
 const ACTION_ICONS = {
@@ -125,6 +127,8 @@ const DEFAULT_IMAGES = new Set(["icons/svg/item-bag.svg", "icons/svg/mystery-man
       case "naturalAttack": return has("bestiary", slug);
       case "class": return has("class", slug);
       case "size": return has("size", slug);
+      // Zodiac icons are PNGs, unlike the rest of assets/icons.
+      case "starSign": return ICONS.zodiac.includes(slug) ? `${ICON_DIR}/zodiac/${slug}.png` : undefined;
       case "gear": return gearIcon(item);
       case "material": {
         const match = RESOURCE_ICONS.find(([re]) => re.test(item.name));
@@ -135,7 +139,9 @@ const DEFAULT_IMAGES = new Set(["icons/svg/item-bag.svg", "icons/svg/mystery-man
   }
 
   const changes = item => {
-    if (!OVERWRITE_CUSTOM && !DEFAULT_IMAGES.has(item.img ?? "")) return null;
+    // Star signs were created with a sun placeholder, so that counts as a default for them.
+    const isDefault = DEFAULT_IMAGES.has(item.img ?? "") || (item.type === "starSign" && item.img === "icons/svg/sun.svg");
+    if (!OVERWRITE_CUSTOM && !isDefault) return null;
     const img = iconFor(item);
     return img && img !== item.img ? { _id: item.id, img } : null;
   };
