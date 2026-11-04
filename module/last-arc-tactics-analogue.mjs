@@ -76,6 +76,12 @@ import LastArcShapeMenu from "./apps/shape-menu.mjs";
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
 
+  // ----- Region template mode (v14.370+) -----
+  // Last Arc is a square-grid tactics game: make every Measured Template
+  // Mode shape (circle/cone/line) snap to whole grid spaces. Guarded so
+  // older v14 builds without templateModeConfig just skip it.
+  if (CONFIG.Region?.templateModeConfig) CONFIG.Region.templateModeConfig.gridBased = true;
+
   // ----- Currencies (GM-configurable) -----
   // The list of denominations shown on every character sheet's Currency
   // row and available to point an external module like Item Piles at —
