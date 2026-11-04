@@ -1209,6 +1209,46 @@ async function syncAllTokenSizes() {
   return { actors: actorUpdates.length, tokens };
 }
 
+/*
+ * Diagonal movement (Chapter 10): diagonals cost 1.5 squares. Foundry
+ * can't charge fractional squares, so the closest core rule is
+ * ALTERNATING_1 (1, 2, 1, 2 — an average of 1.5, exact every second
+ * diagonal). The GM picks between that (default) and 1 square per
+ * diagonal in the system's settings; the choice is pushed into core's
+ * own Grid Diagonals setting, which drives the ruler and token movement.
+ */
+const DIAGONAL_SETTING = "diagonalMovement";
+const DIAGONAL_RULES = {
+  onePointFive: () => CONST.GRID_DIAGONALS?.ALTERNATING_1,
+  one: () => CONST.GRID_DIAGONALS?.EQUIDISTANT
+};
+
+async function applyDiagonalRule() {
+  if (!game.user.isGM || game.user !== game.users.activeGM) return;
+  const rule = DIAGONAL_RULES[game.settings.get(game.system.id, DIAGONAL_SETTING)]?.();
+  if (rule === undefined || game.settings.get("core", "gridDiagonals") === rule) return;
+  await game.settings.set("core", "gridDiagonals", rule);
+}
+
+Hooks.once("init", () => {
+  game.settings.register(game.system.id, DIAGONAL_SETTING, {
+    name: "LASTARC.SettingDiagonalName",
+    hint: "LASTARC.SettingDiagonalHint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      onePointFive: "LASTARC.SettingDiagonalOnePointFive",
+      one: "LASTARC.SettingDiagonalOne"
+    },
+    default: "onePointFive",
+    requiresReload: false,
+    onChange: () => applyDiagonalRule()
+  });
+});
+
+Hooks.once("ready", () => applyDiagonalRule());
+
 const TOKEN_SIZE_SYNC_SETTING = "tokenSizeSyncVersion";
 const TOKEN_SIZE_SYNC_VERSION = 1;
 
