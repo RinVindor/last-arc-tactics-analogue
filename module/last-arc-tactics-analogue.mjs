@@ -1112,9 +1112,57 @@ function tokenScaleForSize(sizeKey) {
   return LAST_ARC.sizeTokenScale[sizeKey] ?? LAST_ARC.sizeTokenScale.medium;
 }
 
+const SIZED_ACTOR_TYPES = ["character", "npc", "beast", "vehicle"];
+
+/** The size key an actor should currently be: a vehicle's own field, otherwise its Size item (Medium if none). */
+function sizeKeyFor(actor) {
+  if (!actor) return "medium";
+  if (actor.type === "vehicle") return actor.system?.details?.size || "medium";
+  return actor.items.find(i => i.type === "size")?.system.sizeKey || "medium";
+}
+
+/**
+ * Resize every placed token of a base actor on every scene (GM only).
+ * Linked tokens take the base actor's size; unlinked tokens take their
+ * own synthetic actor's size, so a token whose delta swapped its Size
+ * item (e.g. one Large wolf among Medium ones) keeps its own footprint.
+ * @returns {Promise<number>}  How many tokens were resized.
+ */
+async function resizePlacedTokens(actor) {
+  if (!game.user.isGM) return 0;
+  let count = 0;
+  for (const scene of game.scenes) {
+    const updates = [];
+    for (const t of scene.tokens) {
+      if (t.actorId !== actor.id) continue;
+      const { width, height } = tokenScaleForSize(t.actorLink ? sizeKeyFor(actor) : sizeKeyFor(t.actor ?? actor));
+      if (t.width !== width || t.height !== height) updates.push({ _id: t.id, width, height });
+    }
+    if (!updates.length) continue;
+    try {
+      await scene.updateEmbeddedDocuments("Token", updates);
+      count += updates.length;
+    } catch (err) {
+      console.warn(`Last Arc | Could not resize placed token(s) on scene "${scene.name}":`, err);
+    }
+  }
+  return count;
+}
+
 async function applyActorTokenSize(actor, sizeKey) {
   if (!actor || !actor.isOwner) return;
   const { width, height } = tokenScaleForSize(sizeKey);
+
+  // A Size item changed on an unlinked token's own actor: resize just
+  // that token, not the base actor's prototype.
+  if (actor.isToken) {
+    const tokenDoc = actor.token;
+    if (tokenDoc && (tokenDoc.width !== width || tokenDoc.height !== height)) {
+      try { await tokenDoc.update({ width, height }); }
+      catch (err) { console.warn("Last Arc | Could not resize token:", err); }
+    }
+    return;
+  }
 
   if (actor.prototypeToken.width !== width || actor.prototypeToken.height !== height) {
     try {
@@ -1124,19 +1172,55 @@ async function applyActorTokenSize(actor, sizeKey) {
     }
   }
 
-  if (!game.user.isGM) return;
-  for (const scene of game.scenes) {
-    const updates = scene.tokens
-      .filter(t => t.actorId === actor.id && t.actorLink && (t.width !== width || t.height !== height))
-      .map(t => ({ _id: t.id, width, height }));
-    if (!updates.length) continue;
-    try {
-      await scene.updateEmbeddedDocuments("Token", updates);
-    } catch (err) {
-      console.warn(`Last Arc | Could not resize placed token(s) on scene "${scene.name}":`, err);
+  await resizePlacedTokens(actor);
+}
+
+/**
+ * Bring every world actor's prototype token, and every placed token, in
+ * line with its current size. Run once automatically per world (see the
+ * ready hook below) and available any time as
+ * `game.lastArc.syncTokenSizes()` from a macro or the console.
+ * @returns {Promise<{actors: number, tokens: number}>}
+ */
+async function syncAllTokenSizes() {
+  if (!game.user.isGM) {
+    ui.notifications?.warn(game.i18n.localize("LASTARC.TokenSizeSyncGMOnly"));
+    return { actors: 0, tokens: 0 };
+  }
+  const actorUpdates = [];
+  for (const actor of game.actors) {
+    if (!SIZED_ACTOR_TYPES.includes(actor.type)) continue;
+    const { width, height } = tokenScaleForSize(sizeKeyFor(actor));
+    if (actor.prototypeToken.width !== width || actor.prototypeToken.height !== height) {
+      actorUpdates.push({ _id: actor.id, "prototypeToken.width": width, "prototypeToken.height": height });
     }
   }
+  if (actorUpdates.length) await Actor.updateDocuments(actorUpdates);
+
+  let tokens = 0;
+  for (const actor of game.actors) {
+    if (SIZED_ACTOR_TYPES.includes(actor.type)) tokens += await resizePlacedTokens(actor);
+  }
+  ui.notifications?.info(game.i18n.format("LASTARC.TokenSizeSyncDone", { actors: actorUpdates.length, tokens }));
+  return { actors: actorUpdates.length, tokens };
 }
+
+const TOKEN_SIZE_SYNC_SETTING = "tokenSizeSyncVersion";
+const TOKEN_SIZE_SYNC_VERSION = 1;
+
+Hooks.once("init", () => {
+  game.settings.register(game.system.id, TOKEN_SIZE_SYNC_SETTING, {
+    scope: "world", config: false, type: Number, default: 0
+  });
+});
+
+Hooks.once("ready", async () => {
+  game.lastArc.syncTokenSizes = syncAllTokenSizes;
+  if (!game.user.isGM || game.user !== game.users.activeGM) return;
+  if (game.settings.get(game.system.id, TOKEN_SIZE_SYNC_SETTING) >= TOKEN_SIZE_SYNC_VERSION) return;
+  await syncAllTokenSizes();
+  await game.settings.set(game.system.id, TOKEN_SIZE_SYNC_SETTING, TOKEN_SIZE_SYNC_VERSION);
+});
 
 async function syncTokenSizeFromSizeItem(item) {
   if (item.type !== "size") return;
