@@ -965,6 +965,7 @@
     "VehicleOccupantRemove": "Disembark",
     "VehicleOccupantMissing": "(missing actor)",
     "VehicleOccupantWrongType": "Only characters, NPCs and beasts can board a vehicle.",
+    "VehicleOccupantFromCompendium": "Import this actor into the world before boarding it onto a vehicle.",
     "VehicleOnlyAcceptsArtillery": "A vehicle can only carry Artillery items.",
     "ReflexFlatFooted": "Ref (Flat-Footed)",
     "PilotAtHelm": "Pilot at Helm",
