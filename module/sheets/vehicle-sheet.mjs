@@ -196,6 +196,11 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
       ui.notifications?.warn(game.i18n.localize("LASTARC.VehicleOccupantWrongType"));
       return null;
     }
+    // A compendium actor isn't in the world, so it can never be aboard.
+    if (actor.pack) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.VehicleOccupantFromCompendium"));
+      return null;
+    }
     const occupants = this.actor.system.occupants ?? [];
     if (occupants.includes(actor.uuid)) return null;
     await this.actor.update({ "system.occupants": [...occupants, actor.uuid] });

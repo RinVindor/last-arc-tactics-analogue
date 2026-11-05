@@ -18,10 +18,40 @@ export function vehicleGaugePenalty(vehicle) {
   return (LAST_ARC.breakGauge[vehicle?.system?.breakGauge?.value] ?? LAST_ARC.breakGauge[0]).penalty;
 }
 
+/**
+ * The UUIDs an occupant list could hold for this actor. Occupants are
+ * dropped from the sidebar, so the list holds world actor UUIDs. An
+ * unlinked token's actor (most NPCs and beasts) is a separate synthetic
+ * actor with its own UUID, so it also matches on its base actor's.
+ */
+function occupantKeys(actor) {
+  const keys = [actor.uuid];
+  const token = actor.isToken ? actor.token : null;
+  if (token && !token.actorLink) {
+    const base = token.baseActor ?? (token.actorId ? game.actors?.get(token.actorId) : null);
+    if (base?.uuid) keys.push(base.uuid);
+  }
+  return keys;
+}
+
 /** Every vehicle in the world listing this actor as an occupant. */
 export function vehiclesCarrying(actor) {
   if (!actor?.uuid || typeof game === "undefined" || !game.actors) return [];
-  return game.actors.filter(a => a.type === "vehicle" && (a.system.occupants ?? []).includes(actor.uuid));
+  const keys = occupantKeys(actor);
+  return game.actors.filter(a => a.type === "vehicle"
+    && (a.system.occupants ?? []).some(uuid => keys.includes(uuid)));
+}
+
+/** Unlinked tokens of a world actor, across every scene (their synthetic actors). */
+function unlinkedTokenActors(actor) {
+  if (actor.isToken || !game.scenes) return [];
+  const actors = [];
+  for (const scene of game.scenes) {
+    for (const token of scene.tokens) {
+      if (!token.actorLink && token.actorId === actor.id && token.actor) actors.push(token.actor);
+    }
+  }
+  return actors;
 }
 
 /**
@@ -43,8 +73,10 @@ export async function refreshOccupants(uuids) {
   for (const uuid of new Set(uuids ?? [])) {
     const actor = await fromUuid(uuid).catch(() => null);
     if (!actor) continue;
-    actor.prepareData();
-    actor.render?.(false);
-    for (const token of actor.getActiveTokens?.() ?? []) token.renderFlags?.set({ refreshBars: true });
+    for (const a of [actor, ...unlinkedTokenActors(actor)]) {
+      a.prepareData();
+      a.render?.(false);
+      for (const token of a.getActiveTokens?.() ?? []) token.renderFlags?.set({ refreshBars: true });
+    }
   }
 }
