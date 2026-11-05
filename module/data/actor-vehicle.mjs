@@ -1,6 +1,6 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 
-const { SchemaField, NumberField, StringField, HTMLField, BooleanField } = foundry.data.fields;
+const { SchemaField, NumberField, StringField, HTMLField, BooleanField, ArrayField } = foundry.data.fields;
 
 /**
  * DataModel for the "vehicle" Actor type — Chapter 11's Airships
@@ -89,10 +89,8 @@ export default class LastArcVehicleData extends foundry.abstract.TypeDataModel {
       // every other actor type (Chapter 10, p.166: "Objects and
       // vehicles all have their own Break Gauges... vehicles apply
       // their Break Gauge penalties to their occupants" — that
-      // occupant-penalty half isn't automated anywhere in this system
-      // yet, same as it isn't for a damaged weapon/armour's own
-      // condition penalty; it's a GM/table reminder, shown as a hint on
-      // the sheet).
+      // occupant half is automated through `occupants` below and
+      // helpers/vehicle-occupants.mjs).
       breakThreshold: new SchemaField({
         total: new NumberField({ required: true, integer: true, initial: 10 })
       }),
@@ -123,7 +121,12 @@ export default class LastArcVehicleData extends foundry.abstract.TypeDataModel {
       // engine, same reasoning as Loot/Steal being dropped from the
       // Bestiary data model (see actor-beast.mjs).
       carriedCraft: new StringField({ required: true, initial: "" }),
-      space: new StringField({ required: true, initial: "" })
+      space: new StringField({ required: true, initial: "" }),
+
+      // Actor UUIDs aboard this vehicle (dragged onto the sheet). Each
+      // takes this vehicle's Break Gauge penalty if it's worse than
+      // their own — see helpers/vehicle-occupants.mjs.
+      occupants: new ArrayField(new StringField({ required: true, blank: false }), { initial: [] })
     };
   }
 }

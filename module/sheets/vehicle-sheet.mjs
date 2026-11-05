@@ -1,5 +1,6 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
+import { vehicleGaugePenalty } from "../helpers/vehicle-occupants.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -47,9 +48,10 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
       itemEdit: LastArcVehicleSheet.#onItemEdit,
       itemDelete: LastArcVehicleSheet.#onItemDelete,
       itemRollAttack: LastArcVehicleSheet.#onItemRollAttack,
-      breakGaugeUp: LastArcVehicleSheet.#onBreakGaugeUp,
-      breakGaugeDown: LastArcVehicleSheet.#onBreakGaugeDown,
-      changeVehicleTab: LastArcVehicleSheet.#onChangeVehicleTab
+      breakGaugeSet: LastArcVehicleSheet.#onBreakGaugeSet,
+      changeVehicleTab: LastArcVehicleSheet.#onChangeVehicleTab,
+      occupantOpen: LastArcVehicleSheet.#onOccupantOpen,
+      occupantRemove: LastArcVehicleSheet.#onOccupantRemove
     }
   };
 
@@ -102,8 +104,25 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
     context.hpPct = hpMax > 0 ? Math.round((system.resources.hp.value / hpMax) * 100) : 0;
 
     const gaugeValue = system.breakGauge.value;
-    context.breakGaugeSteps = Array.from({ length: 6 }, (_, i) => ({ filled: i <= gaugeValue }));
+    // Same clickable 6-step track as the character sheet header.
+    context.breakGaugeSteps = LAST_ARC.breakGauge.map((step, index) => ({
+      index,
+      label: game.i18n.localize(step.label),
+      penalty: step.penalty,
+      broken: !!step.broken,
+      active: index === gaugeValue,
+      filled: index <= gaugeValue
+    }));
+    context.gaugeLabel = game.i18n.localize((LAST_ARC.breakGauge[gaugeValue] ?? LAST_ARC.breakGauge[0]).label);
     context.broken = gaugeValue >= 5;
+    context.gaugePenalty = vehicleGaugePenalty(this.actor);
+
+    // Occupants (p.166): they take this vehicle's Break Gauge penalty.
+    // An entry whose actor was deleted still shows, so it can be removed.
+    context.occupants = (system.occupants ?? []).map(uuid => {
+      const a = fromUuidSync(uuid, { strict: false });
+      return { uuid, exists: !!a, name: a?.name ?? game.i18n.localize("LASTARC.VehicleOccupantMissing"), img: a?.img ?? "icons/svg/mystery-man.svg" };
+    });
 
     context.artilleryItems = this.actor.items
       .filter(i => i.type === "artillery")
@@ -165,6 +184,35 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
     return super._onDropItem(event, item);
   }
 
+  /**
+   * Dropping a character, NPC or beast onto the sheet boards it as an
+   * occupant (helpers/vehicle-occupants.mjs). Item drops carry on as
+   * before.
+   * @override
+   */
+  async _onDropActor(event, actor) {
+    if (!this.actor.isOwner || !actor) return null;
+    if (!["character", "npc", "beast"].includes(actor.type)) {
+      ui.notifications?.warn(game.i18n.localize("LASTARC.VehicleOccupantWrongType"));
+      return null;
+    }
+    const occupants = this.actor.system.occupants ?? [];
+    if (occupants.includes(actor.uuid)) return null;
+    await this.actor.update({ "system.occupants": [...occupants, actor.uuid] });
+    return actor;
+  }
+
+  static async #onOccupantOpen(event, target) {
+    const uuid = target.closest("[data-occupant-uuid]")?.dataset.occupantUuid;
+    (await fromUuid(uuid))?.sheet?.render(true);
+  }
+
+  static async #onOccupantRemove(event, target) {
+    const uuid = target.closest("[data-occupant-uuid]")?.dataset.occupantUuid;
+    const occupants = (this.actor.system.occupants ?? []).filter(u => u !== uuid);
+    await this.actor.update({ "system.occupants": occupants });
+  }
+
   static async #onItemCreate(event, target) {
     const type = target.dataset.type || "artillery";
     const name = game.i18n.format("LASTARC.NewItemName", { type: game.i18n.localize(`TYPES.Item.${type}`) });
@@ -186,12 +234,13 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
     this.actor.items.get(itemId)?.rollAttack();
   }
 
-  static #onBreakGaugeUp() {
-    this.actor.shiftBreakGauge(-1);
-  }
-
-  static #onBreakGaugeDown() {
-    this.actor.shiftBreakGauge(1);
+  // Clicking a dot fills the track up to it; clicking the current
+  // (last filled) dot again steps back one — same as the character sheet.
+  static #onBreakGaugeSet(event, target) {
+    const step = Number(target.dataset.step);
+    const current = this.actor.system.breakGauge.value;
+    const next = (step === current) ? Math.max(0, step - 1) : step;
+    this.actor.shiftBreakGauge(next - current);
   }
 
   static #onChangeVehicleTab(event, target) {

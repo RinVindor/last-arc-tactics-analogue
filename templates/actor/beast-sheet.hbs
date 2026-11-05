@@ -470,6 +470,7 @@
               <input type="checkbox" data-action="itemToggleExplodeExtraDice" {{#if item.system.damage.explodeExtraDiceActive}}checked{{/if}}>
             </label>
             {{/if}}
+            {{#if (and (or (eq item.type "weapon") (eq item.type "armor")) (gt item.system.breakGauge.value 0))}}<span class="gear-damage-badge" title="{{localize 'LASTARC.GearPenaltyHint'}}"><i class="fas fa-hammer"></i> {{signed (gearGaugePenalty item.system.breakGauge.value)}}</span>{{/if}}
             <label class="equip-toggle">
               <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
             </label>
@@ -494,6 +495,7 @@
             <img src="{{item.img}}" class="item-img">
             <span class="item-name" data-action="itemEdit">{{item.name}}</span>
             <span class="item-detail">Ref {{signed item.system.defenceBonus.reflex}} / Fort {{signed item.system.defenceBonus.fortitude}}</span>
+            {{#if (and (or (eq item.type "weapon") (eq item.type "armor")) (gt item.system.breakGauge.value 0))}}<span class="gear-damage-badge" title="{{localize 'LASTARC.GearPenaltyHint'}}"><i class="fas fa-hammer"></i> {{signed (gearGaugePenalty item.system.breakGauge.value)}}</span>{{/if}}
             <label class="equip-toggle">
               <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
             </label>
@@ -722,6 +724,7 @@
             <img src="{{item.img}}" class="item-img">
             <span class="item-name" data-action="itemEdit">{{item.name}}</span>
             <span class="item-detail">{{item.system.category}}{{#if item.system.material}} · {{item.system.material.name}}{{/if}}</span>
+            {{#if (and (or (eq item.type "weapon") (eq item.type "armor")) (gt item.system.breakGauge.value 0))}}<span class="gear-damage-badge" title="{{localize 'LASTARC.GearPenaltyHint'}}"><i class="fas fa-hammer"></i> {{signed (gearGaugePenalty item.system.breakGauge.value)}}</span>{{/if}}
             <label class="equip-toggle">
               <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
             </label>
@@ -743,6 +746,7 @@
             <img src="{{item.img}}" class="item-img">
             <span class="item-name" data-action="itemEdit">{{item.name}}</span>
             <span class="item-detail">{{item.system.category}}{{#if item.system.material}} · {{item.system.material.name}}{{/if}}</span>
+            {{#if (and (or (eq item.type "weapon") (eq item.type "armor")) (gt item.system.breakGauge.value 0))}}<span class="gear-damage-badge" title="{{localize 'LASTARC.GearPenaltyHint'}}"><i class="fas fa-hammer"></i> {{signed (gearGaugePenalty item.system.breakGauge.value)}}</span>{{/if}}
             <label class="equip-toggle">
               <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
             </label>
@@ -764,6 +768,7 @@
             <img src="{{item.img}}" class="item-img">
             <span class="item-name" data-action="itemEdit">{{item.name}}</span>
             <span class="item-detail">{{item.system.limbType}}{{#if item.system.material}} · {{item.system.material.name}}{{/if}}</span>
+            {{#if (and (or (eq item.type "weapon") (eq item.type "armor")) (gt item.system.breakGauge.value 0))}}<span class="gear-damage-badge" title="{{localize 'LASTARC.GearPenaltyHint'}}"><i class="fas fa-hammer"></i> {{signed (gearGaugePenalty item.system.breakGauge.value)}}</span>{{/if}}
             <label class="equip-toggle">
               <input type="checkbox" data-action="itemToggleEquip" title="{{localize 'LASTARC.EquipTooltip'}}" {{#if item.system.equipped}}checked{{/if}}>
             </label>

@@ -6,6 +6,7 @@ import { defaultForSpell, resolveItemAnimation } from "../helpers/spell-animatio
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
 import { SHARD_KINDS } from "../helpers/aetheryte.mjs";
+import { ZODIAC_SIGNS, OPHIUCHUS, isOphiuchus } from "../helpers/zodiac.mjs";
 import { AEONS, aeonKeyForIdol } from "../helpers/aeons.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -479,6 +480,10 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.performMethodOptions = Object.entries(LAST_ARC.performMethods).map(([key, m]) => ({
       key, label: game.i18n.localize(m.label)
     }));
+    context.poisonStatusOptions = [{ key: "", label: game.i18n.localize("LASTARC.PoisonGaugeStatusNone") }]
+      .concat((Array.isArray(CONFIG.statusEffects) ? CONFIG.statusEffects : Object.values(CONFIG.statusEffects))
+        .filter(e => e?.id).map(e => ({ key: e.id, label: game.i18n.localize(e.name ?? e.label ?? e.id) }))
+        .sort((a, b) => a.label.localeCompare(b.label)));
     context.areaShapeOptions = [
       { key: "none", label: game.i18n.localize("LASTARC.AreaShapeNone") },
       { key: "circle", label: game.i18n.localize("LASTARC.AreaShapeCircle") },
@@ -500,9 +505,29 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.afflictionAttributes = Object.entries(LAST_ARC.attributes).map(([key, label]) => ({
       key, label: game.i18n.localize(label), value: this.item.system.adjustments?.[key] ?? 0
     }));
-    context.starSignSkills = Object.entries(LAST_ARC.skills).map(([key, s]) => ({
-      key, label: game.i18n.localize(s.label), checked: !!this.item.system.skills?.[key]
-    }));
+    context.isOphiuchus = isOphiuchus(this.item);
+    context.starSignSkills = Object.entries(LAST_ARC.skills)
+      .filter(([key]) => !context.isOphiuchus || !OPHIUCHUS.excludedSkills.includes(key))
+      .map(([key, s]) => ({
+        key, label: game.i18n.localize(s.label), checked: !!this.item.system.skills?.[key]
+      }));
+    if (context.isOphiuchus) {
+      // One dropdown per pick (2 compatible, 3 incompatible), each
+      // pre-selected from the stored comma-separated list.
+      const picks = (text, count) => {
+        const chosen = String(text ?? "").split(",").map(s => s.trim()).filter(Boolean);
+        return Array.from({ length: count }, (_, i) => ({
+          index: i,
+          options: ZODIAC_SIGNS.map(name => ({
+            name, selected: chosen[i]?.toLowerCase() === name.toLowerCase()
+          }))
+        }));
+      };
+      context.ophiuchusCompatible = picks(this.item.system.compatible, OPHIUCHUS.compatibleCount);
+      context.ophiuchusIncompatible = picks(this.item.system.incompatible, OPHIUCHUS.incompatibleCount);
+      context.ophiuchusSkillCount = context.starSignSkills.filter(s => s.checked).length;
+      context.ophiuchusSkillMax = OPHIUCHUS.skillCount;
+    }
     context.traitCategoryOptions = ["language", "sense", "immunity", "resistance", "weakness"].map(key => ({
       key, label: game.i18n.localize(`LASTARC.TraitCategory${key.charAt(0).toUpperCase()}${key.slice(1)}`)
     }));
@@ -658,6 +683,7 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
   async _processSubmitData(event, form, formData) {
     const liveForm = this.element?.querySelector("form.last-arc-item") ?? form;
     const liveData = new foundry.applications.ux.FormDataExtended(liveForm).object;
+    if (isOphiuchus(this.item)) this._applyOphiuchusPicks(liveData);
 
     try {
       await this.document.update(liveData);
@@ -666,5 +692,47 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       ui.notifications?.error(`Last Arc: failed to save item changes — ${err.message}`);
       throw err;
     }
+  }
+
+  /**
+   * Ophiuchus (Zodiac System, p.375): enforce "any 3 skills (not weapon
+   * skills, Spellcraft, or Perform)", and fold the sign dropdowns
+   * (ophCompat.N / ophIncompat.N) back into the comma-separated
+   * compatible/incompatible strings helpers/zodiac.mjs reads. A sign
+   * can't be both, and can't be picked twice in one list.
+   */
+  _applyOphiuchusPicks(data) {
+    const warn = (msg) => ui.notifications?.warn(msg);
+
+    for (const key of OPHIUCHUS.excludedSkills) data[`system.skills.${key}`] = false;
+    const prev = this.item.system.skills ?? {};
+    const checked = Object.keys(LAST_ARC.skills).filter(k => data[`system.skills.${k}`]);
+    if (checked.length > OPHIUCHUS.skillCount) {
+      // Keep what was already ticked; drop the newly ticked extras.
+      const keep = [...checked.filter(k => prev[k]), ...checked.filter(k => !prev[k])].slice(0, OPHIUCHUS.skillCount);
+      for (const k of checked) if (!keep.includes(k)) data[`system.skills.${k}`] = false;
+      warn(game.i18n.format("LASTARC.OphiuchusSkillLimit", { count: OPHIUCHUS.skillCount }));
+    }
+
+    const collect = (prefix, count) => {
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const v = data[`${prefix}.${i}`];
+        delete data[`${prefix}.${i}`];
+        if (!v) continue;
+        if (out.includes(v)) { warn(game.i18n.format("LASTARC.OphiuchusDuplicateSign", { sign: v })); continue; }
+        out.push(v);
+      }
+      return out;
+    };
+    const compat = collect("ophCompat", OPHIUCHUS.compatibleCount);
+    let incompat = collect("ophIncompat", OPHIUCHUS.incompatibleCount);
+    const clash = incompat.filter(s => compat.includes(s));
+    if (clash.length) {
+      warn(game.i18n.format("LASTARC.OphiuchusSignClash", { signs: clash.join(", ") }));
+      incompat = incompat.filter(s => !compat.includes(s));
+    }
+    data["system.compatible"] = compat.join(", ");
+    data["system.incompatible"] = incompat.join(", ");
   }
 }

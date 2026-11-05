@@ -37,6 +37,20 @@
           <input type="number" class="narrow-input" name="system.breakThreshold.total" value="{{system.breakThreshold.total}}">
         </div>
       </div>
+
+      <div class="break-gauge-panel {{#if broken}}broken{{/if}}" title="{{localize 'LASTARC.BreakGauge'}}">
+        <div class="break-gauge-track">
+          {{#each breakGaugeSteps as |step|}}
+          <a class="gauge-step gauge-step-{{step.index}} {{#if step.filled}}filled{{/if}} {{#if step.active}}active{{/if}} {{#if step.broken}}broken{{/if}}"
+             data-action="breakGaugeSet" data-step="{{step.index}}"
+             title="{{step.label}} ({{step.penalty}})"></a>
+          {{/each}}
+        </div>
+        <div class="break-gauge-info">
+          <span class="gauge-label">{{#if broken}}{{localize "LASTARC.VehicleDisabled"}}{{else}}{{gaugeLabel}}{{/if}}</span>
+          <span class="gauge-penalty" title="{{localize 'LASTARC.VehicleOccupantPenaltyHint'}}">{{signed gaugePenalty}}</span>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -61,23 +75,27 @@
         <label>{{localize "LASTARC.DefenceFortitude"}}
           <input type="number" class="narrow-input" name="system.defences.fortitude.total" value="{{system.defences.fortitude.total}}">
         </label>
-        <label class="checkbox-label" title="{{localize 'LASTARC.PilotAtHelmHint'}}">
+        <label class="checkbox-label helm-checkbox" title="{{localize 'LASTARC.PilotAtHelmHint'}}">
           <input type="checkbox" name="system.defences.pilotAtHelm" {{#if system.defences.pilotAtHelm}}checked{{/if}}>
           {{localize "LASTARC.PilotAtHelm"}}
         </label>
       </div>
 
-      <h3>{{localize "LASTARC.BreakGauge"}}</h3>
-      <div class="break-gauge-panel {{#if broken}}broken{{/if}}">
-        <button type="button" class="roll-button gauge-btn" data-action="breakGaugeUp" title="{{localize 'LASTARC.BreakGaugeRecover'}}">▲</button>
-        <div class="break-gauge-track">
-          {{#each breakGaugeSteps as |step|}}
-          <div class="gauge-step {{#if step.filled}}filled{{/if}}"></div>
-          {{/each}}
-        </div>
-        <button type="button" class="roll-button gauge-btn" data-action="breakGaugeDown" title="{{localize 'LASTARC.BreakGaugeWorsen'}}">▼</button>
-        {{#if broken}}<span class="gauge-label">{{localize "LASTARC.VehicleDisabled"}}</span>{{/if}}
-      </div>
+      <h3>{{localize "LASTARC.VehicleOccupants"}}</h3>
+      {{#if occupants.length}}
+      <ol class="item-list vehicle-occupants">
+        {{#each occupants as |o|}}
+        <li class="item" data-occupant-uuid="{{o.uuid}}">
+          <img class="occupant-portrait" src="{{o.img}}"> <span class="item-name">{{o.name}}</span>
+          <span class="item-controls">
+            {{#if o.exists}}<button type="button" class="icon-button" data-action="occupantOpen" title="{{localize 'LASTARC.VehicleOccupantOpen'}}"><i class="fas fa-edit"></i></button>{{/if}}
+            <button type="button" class="icon-button" data-action="occupantRemove" title="{{localize 'LASTARC.VehicleOccupantRemove'}}"><i class="fas fa-right-from-bracket"></i></button>
+          </span>
+        </li>
+        {{/each}}
+      </ol>
+      {{/if}}
+      <p class="field-hint">{{localize "LASTARC.VehicleOccupantsHint"}}</p>
     </section>
 
     <section class="vehicle-section">

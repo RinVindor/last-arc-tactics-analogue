@@ -101,9 +101,14 @@ export async function playItemAnimation(item, target = null) {
  * @returns {Promise<Roll>} The kept roll (whichever of the one or two
  *   evaluated rolls applies).
  */
+/** Whether this actor is cursed with Misfortune ("cannot reroll d20 results"). */
+export function hasMisfortune(actor) {
+  return !!actor?.statuses?.has("cursedMisfortune");
+}
+
 export async function rollD20Contested(formula, data = {}, actor = null, { zodiac = false } = {}) {
   const first = await new Roll(formula, data).evaluate();
-  const misfortune = !!actor?.statuses?.has("cursedMisfortune");
+  const misfortune = hasMisfortune(actor);
   const zodiacMode = zodiac ? (zodiacRollMode(actor, singleTarget())?.mode ?? null) : null;
   if (!misfortune && !zodiacMode) return first;
 
@@ -232,7 +237,7 @@ async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, f
   // achieved" (Failnaught, Ogre Shield) — not while cursed with
   // Misfortune, which forbids rerolling d20s.
   let rerolledOnes = 0;
-  if (rerollOnes && !actor?.statuses?.has("cursedMisfortune")) {
+  if (rerollOnes && !hasMisfortune(actor)) {
     while (roll.dice[0]?.total === 1 && rerolledOnes < 20) {
       roll = await rollD20Contested("1d20 + @total + @modifier", { total: skillTotal, modifier: modifier + concealmentPenalty }, actor, { zodiac: true });
       rerolledOnes++;
@@ -1291,7 +1296,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     }
   }
   // Focused Shot: after aiming, reroll a missed shot, keeping the second result.
-  if (focusedShot && aiming && !["hit", "critical"].includes(resolved.outcome)
+  // Not while cursed with Misfortune ("cannot reroll d20 results").
+  if (focusedShot && aiming && !hasMisfortune(actor) && !["hit", "critical"].includes(resolved.outcome)
       && await confirmGearRule({ source: "Focused Shot", label: i18n("LASTARC.FocusedShotPrompt", { total: resolved.roll.total }) })) {
     const second = await resolveAttackRoll(attackArgs);
     notes.push(i18n("LASTARC.AtkNoteFocusedShot", { first: resolved.roll.total, second: second.roll.total }));
@@ -1657,31 +1663,36 @@ async function resolvePoisonAttack(formula, targetOverride = null, defenceKey = 
  * target's HP or MP; always posts the poison's full effect text and
  * Medicine removal DC as a reminder regardless, since several book
  * poisons are Break-Gauge/status-only with no dice of their own (e.g.
- * Basilisk Venom) and several others print a reduced "otherwise, half
- * damage/effect" clause on a miss that this doesn't attempt to auto-
- * apply (left for the table to read off the card and apply by hand —
- * too many bespoke per-poison exceptions to model generically).
- * @param {object} data  {name, effectFormula, effectResource, effectText, removalDC}
+ * Basilisk Venom). Break-Gauge poisons push the target `breakGaugeSteps`
+ * toward Broken; `half` (a missed trigger on a poison whose missEffect
+ * is "half") halves both the rolled effect and the steps, rounded down.
+ * Bespoke status riders in the effect text are still applied by hand.
+ * Persistent steps are tallied onto the source recurring `effect` (so
+ * they lift when it ends), and a gauge-threshold `gaugeStatus` rider is
+ * applied once the target's gauge reaches `gaugeStatusAt`.
+ * @param {object} data  {name, effectFormula, effectResource, effectText, removalDC, breakGaugeSteps?, breakGaugePersistent?, gaugeStatus?, gaugeStatusAt?, half?}
  * @param {object} [options]
  * @param {Actor|null} [options.actor]    For chat speaker/roll data.
  * @param {Token|null} [options.target]   Defaults to the user's current first target.
  * @returns {Promise<Roll|null>}
  */
-export async function rollPoisonEffect(data, { actor = null, target = null } = {}) {
+export async function rollPoisonEffect(data, { actor = null, target = null, effect = null } = {}) {
   target = target ?? Array.from(game.user.targets)[0] ?? null;
   const targetActor = target?.actor ?? null;
 
   const lines = [`<div class="last-arc-attack">`];
-  lines.push(`<strong>${data.name}</strong> — ${game.i18n.localize("LASTARC.PoisonEffect")}`);
+  lines.push(`<strong>${data.name}</strong> — ${game.i18n.localize(data.half ? "LASTARC.PoisonEffectHalf" : "LASTARC.PoisonEffect")}`);
 
   let roll = null;
   if (data.effectFormula) {
     const formula = applyExplodingModifier(data.effectFormula);
     roll = await new Roll(formula, actor?.getRollData() ?? {}).evaluate();
+    const amount = data.half ? Math.floor(roll.total / 2) : roll.total;
+    if (data.half) lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.PoisonHalvedAmount", { rolled: roll.total, amount })}</div>`);
 
-    if (targetActor) {
+    if (targetActor && amount > 0) {
       if (data.effectResource === "mp") {
-        const result = await targetActor.applyMpLoss(roll.total);
+        const result = await targetActor.applyMpLoss(amount);
         lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.MpDrained", {
           name: targetActor.name,
           lost: result.mpLost,
@@ -1693,7 +1704,7 @@ export async function rollPoisonEffect(data, { actor = null, target = null } = {
         // the target beforehand" — this function is exactly that case
         // (a poison/recurring effect's own damage), so it never wakes
         // a sleeping target, unlike ordinary weapon/spell damage.
-        const result = await targetActor.applyDamage(roll.total, { wakesSleeper: false });
+        const result = await targetActor.applyDamage(amount, { wakesSleeper: false });
         lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.DamageApplied", {
           name: targetActor.name,
           dealt: result.damageDealt,
@@ -1710,6 +1721,44 @@ export async function rollPoisonEffect(data, { actor = null, target = null } = {
         if (result.lethalRisk) {
           lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.LethalRiskWarning", { name: targetActor.name })}</div>`);
         }
+      }
+    }
+  }
+
+  // Break-Gauge poisons (e.g. Basilisk Venom): push the target toward
+  // Broken (higher gauge value = more broken, see LAST_ARC.breakGauge).
+  const rawSteps = Number(data.breakGaugeSteps) || 0;
+  const steps = data.half ? Math.floor(rawSteps / 2) : rawSteps;
+  if (targetActor && steps > 0 && typeof targetActor.shiftBreakGauge === "function") {
+    const before = targetActor.system.breakGauge?.value ?? 0;
+    await targetActor.shiftBreakGauge(steps);
+    const after = targetActor.system.breakGauge?.value ?? before;
+    const moved = after - before;
+    lines.push(`<div class="attack-note">${game.i18n.format(data.breakGaugePersistent ? "LASTARC.PoisonBreakGaugeShiftPersistent" : "LASTARC.PoisonBreakGaugeShift", {
+      name: targetActor.name, steps: moved,
+      label: game.i18n.localize(LAST_ARC.breakGauge[after]?.label ?? "")
+    })}</div>`);
+    // Persistent steps live on the recurring effect itself, so removing or
+    // fading the poison lifts them (see LastArcActor's injuries tally).
+    if (moved > 0 && data.breakGaugePersistent && effect?.parent) {
+      const prev = effect.flags?.[game.system.id]?.[RECURRING_FLAG]?.persistentSteps ?? 0;
+      await effect.update({ [`flags.${game.system.id}.${RECURRING_FLAG}.persistentSteps`]: prev + moved });
+    }
+  }
+
+  // Gauge-threshold rider ("4 or more steps down... they become petrified").
+  // Checked on every effect roll, so a gauge already that low from other
+  // sources still triggers it.
+  if (targetActor && data.gaugeStatus) {
+    const gauge = targetActor.system.breakGauge?.value ?? 0;
+    if (gauge >= (data.gaugeStatusAt ?? 4) && !targetActor.statuses?.has(data.gaugeStatus)) {
+      const statusCfg = CONFIG.statusEffects.find?.(e => e.id === data.gaugeStatus);
+      const statusLabel = game.i18n.localize(statusCfg?.name ?? data.gaugeStatus);
+      if (statusCfg) {
+        await targetActor.toggleStatusEffect(data.gaugeStatus, { active: true });
+        lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.PoisonGaugeStatusApplied", { name: targetActor.name, status: statusLabel, at: data.gaugeStatusAt })}</div>`);
+      } else {
+        lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.PoisonGaugeStatusUnknown", { name: targetActor.name, status: data.gaugeStatus })}</div>`);
       }
     }
   }
@@ -1761,6 +1810,11 @@ export async function applyPoisonToTarget(poison) {
     effectFormula: poison.system.poison.effectFormula,
     effectResource: poison.system.poison.effectResource,
     effectText: poison.system.description,
+    missEffect: poison.system.poison.missEffect,
+    breakGaugeSteps: poison.system.poison.breakGaugeSteps,
+    breakGaugePersistent: poison.system.poison.breakGaugePersistent,
+    gaugeStatus: poison.system.poison.gaugeStatus,
+    gaugeStatusAt: poison.system.poison.gaugeStatusAt,
     removalSkill: "medicine",
     removalDC: poison.system.poison.removalDC,
     fadeAfterConsecutiveMisses: POISON_FADE_AFTER_MISSES
@@ -1802,6 +1856,11 @@ export async function rollAppliedPoisonAttack(weapon, target, { ammo = null } = 
       effectFormula: applied.effectFormula,
       effectResource: applied.effectResource,
       effectText: applied.effectText,
+      missEffect: applied.missEffect,
+      breakGaugeSteps: applied.breakGaugeSteps,
+      breakGaugePersistent: applied.breakGaugePersistent ?? true,
+      gaugeStatus: applied.gaugeStatus ?? "",
+      gaugeStatusAt: applied.gaugeStatusAt ?? 4,
       removalSkill: "medicine",
       removalDC: applied.removalDC,
       fadeAfterConsecutiveMisses: POISON_FADE_AFTER_MISSES
@@ -1817,7 +1876,8 @@ export async function rollAppliedPoisonAttack(weapon, target, { ammo = null } = 
   await weapon.update({
     "system.appliedPoison": {
       active: false, uuid: "", name: "", attackFormula: "", effectFormula: "",
-      effectResource: "hp", effectText: "", removalDC: null
+      effectResource: "hp", effectText: "", missEffect: "none", breakGaugeSteps: 0,
+      breakGaugePersistent: true, gaugeStatus: "", gaugeStatusAt: 4, removalDC: null
     }
   });
 }
@@ -1861,14 +1921,22 @@ export async function triggerRecurringEffect(effect) {
 
   await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: lines.join("") });
 
-  if (outcome === "hit") {
+  // A hit applies the full effect; a miss applies half if the poison
+  // carries an "otherwise, half damage/effect" clause (missEffect "half").
+  const halfOnMiss = outcome === "miss" && data.missEffect === "half";
+  if (outcome === "hit" || halfOnMiss) {
     await rollPoisonEffect({
       name: data.sourceName,
       effectFormula: data.effectFormula,
       effectResource: data.effectResource,
       effectText: data.effectText,
-      removalDC: data.removalDC
-    }, { actor, target: pseudoTarget });
+      removalDC: data.removalDC,
+      breakGaugeSteps: data.breakGaugeSteps ?? 0,
+      breakGaugePersistent: data.breakGaugePersistent ?? true,
+      gaugeStatus: data.gaugeStatus ?? "",
+      gaugeStatusAt: data.gaugeStatusAt ?? 4,
+      half: halfOnMiss
+    }, { actor, target: pseudoTarget, effect });
   }
 
   // Fading (Chapter 7): a poison — or anything else built with a
@@ -1920,7 +1988,8 @@ export async function tryRemoveRecurringEffect(actor, effectId) {
   const skillLabel = game.i18n.localize(LAST_ARC.skills[skillKey]?.label ?? skillKey);
   const dc = data.removalDC;
 
-  const roll = await new Roll("1d20 + @total", { total: skill?.total ?? 0 }).evaluate();
+  // A Skill check, so Curse: Misfortune keeps the lower of two.
+  const roll = await rollD20Contested("1d20 + @total", { total: skill?.total ?? 0 }, actor);
   const success = (dc !== null && dc !== undefined) ? roll.total >= dc : false;
 
   const lines = [`<div class="last-arc-attack">`];
@@ -2034,57 +2103,79 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
   // same as rollSkill.
   const roll = await rollD20Contested("1d20 + @total", { total: spellcraftTotal }, actor, { zodiac: true });
 
-  const target = Array.from(game.user.targets)[0];
-  const targetActor = target?.actor;
-  // Gear rules: the target's own Defences against spells, and the
-  // caster's gear lowering that Defence for its school.
-  const defenceGear = (system.defenceType !== "none" && targetActor)
-    ? spellDefenceAdjustment(actor, targetActor, system.school, system.defenceType)
-    : { value: 0, sources: [] };
-  // Earth Shield / Arcane Supremacy: an Aeon's own Defence against spells.
-  if (system.defenceType !== "none" && targetActor) {
-    const aeonBonus = aeonDefenceBonus(targetActor, { defence: system.defenceType, spell: true });
-    defenceGear.value += aeonBonus.value;
-    defenceGear.sources.push(...aeonBonus.sources);
-  }
+  // Area of Effect (Chapter 8): an area spell — or one cast with Multi
+  // High Arcana — resolves against EVERY targeted token (the area
+  // template auto-targets everything under it, see helpers/area-
+  // template.mjs). One Spellcraft roll, checked against each target's
+  // own Defence; anything else only ever uses the first target.
+  const isArea = !!(system.area?.shape && system.area.shape !== "none");
+  const multiTarget = isArea || activeKey === "multi";
+  const allTargets = Array.from(game.user.targets);
+  const chosenTargets = multiTarget ? allTargets : allTargets.slice(0, 1);
+  const target = chosenTargets[0];
+
   // Dragonphase (Fomalhaut): casting a spell sets (or clears) its
   // resistance to that spell's element.
   if (aeonOf(actor)?.dragonphase) {
     const element = DRAGONPHASE_TYPES.includes(system.damage?.type) ? system.damage.type : null;
     if ((actor.getFlag(game.system.id, "dragonphase") ?? null) !== element) await actor.setFlag(game.system.id, "dragonphase", element);
   }
-  const baseDefence = targetActor?.system?.defences?.[system.defenceType]?.total ?? null;
-  const targetDefence = (system.defenceType !== "none")
-    ? (baseDefence === null ? null : baseDefence + defenceGear.value)
-    : null;
+
   const gearNotes = [
-    ...schoolBonus.sources.map(s => game.i18n.format("LASTARC.GearNote", { item: s, effect: `+${schoolBonus.value} Spellcraft` })),
-    ...(defenceGear.value ? [game.i18n.format("LASTARC.GearDefenceNote", { items: defenceGear.sources.join(", "), value: defenceGear.value >= 0 ? `+${defenceGear.value}` : `${defenceGear.value}` })] : [])
+    ...schoolBonus.sources.map(s => game.i18n.format("LASTARC.GearNote", { item: s, effect: `+${schoolBonus.value} Spellcraft` }))
   ];
 
-  let outcome;
-  if (system.defenceType === "none") outcome = "hit";
-  else if (targetDefence === null) outcome = "unknown";
-  else outcome = roll.total >= targetDefence ? "hit" : "miss";
+  // Per-target resolution: Defence (with gear/Aeon adjustments), outcome,
+  // and Mirror Shield evasion.
+  const entries = [];
+  for (const token of (chosenTargets.length ? chosenTargets : [null])) {
+    const targetActor = token?.actor ?? null;
+    const notes = [];
+    // Gear rules: the target's own Defences against spells, and the
+    // caster's gear lowering that Defence for its school.
+    const defenceGear = (system.defenceType !== "none" && targetActor)
+      ? spellDefenceAdjustment(actor, targetActor, system.school, system.defenceType)
+      : { value: 0, sources: [] };
+    // Earth Shield / Arcane Supremacy: an Aeon's own Defence against spells.
+    if (system.defenceType !== "none" && targetActor) {
+      const aeonBonus = aeonDefenceBonus(targetActor, { defence: system.defenceType, spell: true });
+      defenceGear.value += aeonBonus.value;
+      defenceGear.sources.push(...aeonBonus.sources);
+    }
+    const baseDefence = targetActor?.system?.defences?.[system.defenceType]?.total ?? null;
+    const targetDefence = (system.defenceType !== "none")
+      ? (baseDefence === null ? null : baseDefence + defenceGear.value)
+      : null;
+    if (defenceGear.value) notes.push(game.i18n.format("LASTARC.GearDefenceNote", { items: defenceGear.sources.join(", "), value: defenceGear.value >= 0 ? `+${defenceGear.value}` : `${defenceGear.value}` }));
 
-  // Mirror Shield / Mirror Mail: a 20% chance each (they stack) for the
-  // target to be unaffected by a spell, including an ally's.
-  const evasion = targetActor ? wornRuleSum(targetActor, "spellEvasion", "chance") : 0;
-  if (outcome === "hit" && evasion > 0) {
-    const evadeRoll = await new Roll("1d100").evaluate();
-    const evaded = evadeRoll.total <= evasion;
-    gearNotes.push(game.i18n.format(evaded ? "LASTARC.SpellEvaded" : "LASTARC.SpellNotEvaded", {
-      name: target.name, roll: evadeRoll.total, chance: evasion,
-      items: wornRules(targetActor, "spellEvasion").map(r => r.source).join(", ")
-    }));
-    if (evaded) outcome = "evaded";
+    let outcome;
+    if (system.defenceType === "none") outcome = "hit";
+    else if (targetDefence === null) outcome = "unknown";
+    else outcome = roll.total >= targetDefence ? "hit" : "miss";
+
+    // Mirror Shield / Mirror Mail: a 20% chance each (they stack) for the
+    // target to be unaffected by a spell, including an ally's.
+    const evasion = targetActor ? wornRuleSum(targetActor, "spellEvasion", "chance") : 0;
+    if (outcome === "hit" && evasion > 0) {
+      const evadeRoll = await new Roll("1d100").evaluate();
+      const evaded = evadeRoll.total <= evasion;
+      notes.push(game.i18n.format(evaded ? "LASTARC.SpellEvaded" : "LASTARC.SpellNotEvaded", {
+        name: token.name, roll: evadeRoll.total, chance: evasion,
+        items: wornRules(targetActor, "spellEvasion").map(r => r.source).join(", ")
+      }));
+      if (evaded) outcome = "evaded";
+    }
+    entries.push({ token, targetActor, targetDefence, outcome, notes });
   }
+  const anyHit = entries.some(e => e.outcome === "hit");
+  const hits = entries.filter(e => e.outcome === "hit" && e.targetActor);
 
   // Pick the first tier (highest threshold first) whose threshold the
   // roll total meets, or whose threshold is blank (an "any success" tier).
+  // The tier depends only on the roll, so it's shared by every target hit.
   const tiers = [system.tier1, system.tier2, system.tier3, system.tier4, system.tier5, system.tier6].filter(t => t?.label);
   tiers.sort((a, b) => (b.threshold ?? -Infinity) - (a.threshold ?? -Infinity));
-  const reachedTier = (outcome === "hit")
+  const reachedTier = anyHit
     ? tiers.find(t => t.threshold === null || t.threshold === undefined || roll.total >= t.threshold)
     : null;
 
@@ -2093,17 +2184,21 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
 
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${spell.name}</strong> — ${categoryLabel}${activeKey ? ` (${game.i18n.localize(LAST_ARC.highArcana[activeKey].label)})` : ""}`);
-  if (target && targetDefence !== null) {
-    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.SpellVsDefence", {
-      target: target.name,
-      defenceType: game.i18n.localize(LAST_ARC.defences[system.defenceType]?.label ?? system.defenceType),
-      defence: targetDefence
-    })}</div>`);
-  }
+  if (entries.length > 1) lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.AreaTargetsResolved", { count: entries.length })}</div>`);
   lines.push(rollOptionNotesHtml(rollOptions));
   for (const note of gearNotes) lines.push(`<div class="attack-note">${note}</div>`);
-  if (system.defenceType !== "none" || outcome === "evaded") {
-    lines.push(`<div class="attack-outcome outcome-${outcome === "evaded" ? "miss" : outcome}">${game.i18n.localize(outcomeLabels[outcome])}</div>`);
+  for (const e of entries) {
+    if (e.token && e.targetDefence !== null) {
+      lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.SpellVsDefence", {
+        target: e.token.name,
+        defenceType: game.i18n.localize(LAST_ARC.defences[system.defenceType]?.label ?? system.defenceType),
+        defence: e.targetDefence
+      })}</div>`);
+    }
+    for (const note of e.notes) lines.push(`<div class="attack-note">${note}</div>`);
+    if (system.defenceType !== "none" || e.outcome === "evaded") {
+      lines.push(`<div class="attack-outcome outcome-${e.outcome === "evaded" ? "miss" : e.outcome}">${game.i18n.localize(outcomeLabels[e.outcome])}</div>`);
+    }
   }
   if (reachedTier) {
     lines.push(`<div class="attack-note"><strong>${reachedTier.label}</strong></div>`);
@@ -2126,24 +2221,26 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
   await playItemAnimation(spell, target);
 
   // A tier that moves its target "+N steps on the Break Gauge" (healing
-  // magick) moves the target up the gauge; an Empyrean Sceptre adds a
-  // step to white magick that does. Not for spells on items ("the
+  // magick) moves each target hit up the gauge; an Empyrean Sceptre adds
+  // a step to white magick that does. Not for spells on items ("the
   // target item").
-  const recovery = outcome === "hit" && targetActor && reachedTier?.label
+  const recovery = hits.length && reachedTier?.label
     && !/target item/i.test(reachedTier.label)
     ? reachedTier.label.match(/moved?\s+\+(\d+)\s+steps?\s+(?:up\s+|on\s+)?the Break Gauge/i) : null;
   if (recovery) {
     const bonus = wornRules(actor, "spellBreakRecovery").filter(r => r.school === system.school);
     const steps = Number(recovery[1]) + bonus.reduce((a, r) => a + (Number(r.value) || 0), 0);
-    const before = targetActor.system.breakGauge.value;
-    for (let i = 0; i < steps; i++) await targetActor.shiftBreakGauge(-1);
-    const moved = before - targetActor.system.breakGauge.value;
-    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${
-      game.i18n.format("LASTARC.SpellBreakRecovery", { name: targetActor.name, steps: moved })
-    }${bonus.length ? ` (${bonus.map(r => r.source).join(", ")} +${bonus.reduce((a, r) => a + (Number(r.value) || 0), 0)})` : ""}</div></div>` });
+    for (const { targetActor } of hits) {
+      const before = targetActor.system.breakGauge.value;
+      for (let i = 0; i < steps; i++) await targetActor.shiftBreakGauge(-1);
+      const moved = before - targetActor.system.breakGauge.value;
+      ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${
+        game.i18n.format("LASTARC.SpellBreakRecovery", { name: targetActor.name, steps: moved })
+      }${bonus.length ? ` (${bonus.map(r => r.source).join(", ")} +${bonus.reduce((a, r) => a + (Number(r.value) || 0), 0)})` : ""}</div></div>` });
+    }
   }
 
-  if (outcome === "hit") {
+  if (anyHit) {
     let damageFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
     if (damageFormula) {
       // Intensified Spell: double the damage dice.
@@ -2157,86 +2254,86 @@ export async function rollSpellCast(spell, { skipDialog = false } = {}) {
       }
       // Gear rules: wands and staves for this school and damage type,
       // "+1 die at maximum HP / at or below 1/4 HP" accessories, and
-      // situational ones (e.g. outdoors) the caster confirms.
+      // situational ones (e.g. outdoors) the caster confirms. These are
+      // the caster's own, so they go into the one shared roll.
       const spellGear = spellDamageRules(actor, system.school, system.damage?.type);
-      let gearDice = spellGear.dice + hpDamageDice(actor, system.damage?.type).dice
-        + (system.defenceType !== "none" ? damageTakenRules(targetActor, system.damage?.type).dice : 0);
+      let gearDice = spellGear.dice + hpDamageDice(actor, system.damage?.type).dice;
       for (const rule of spellGear.situational) {
         if (await confirmGearRule(rule)) gearDice += Number(rule.dice) || 0;
       }
       damageFormula = addDice(damageFormula, gearDice);
       if (spellGear.perDie) damageFormula += ` + ${spellGear.perDie * diceCount(damageFormula)}`;
-      // NOTE 7 (Exploding Dice): applies to spell damage too (e.g. the
-      // "greedy grimoire"/imp/nymph's MP-restore dice, a bard
-      // performance's d6s — all called out in the book as "may
-      // explode"). No per-spell threshold/extra-dice override yet (the
-      // book only calls out lower-threshold/extra-dice exceptions on
-      // equipment, not spells), so this is always the default rule.
-      // Swarms, Packs, and Hordes (Chapter 16): "take +2 dice of damage
-      // from area attacks" (+4 for a Horde) — only for an area-shaped
-      // spell (system.area.shape !== "none") hitting a swarm/pack/horde-
-      // toggled Beast target, added at the formula's own primary die
-      // size same as Drench/Oil's "+2 dice" bonus in rollWeaponDamage.
-      if (system.area?.shape && system.area.shape !== "none") {
-        const swarmBonus = targetActor?.system?.swarmAreaDamageDiceBonus ?? 0;
-        if (swarmBonus > 0) {
-          const faces = primaryDieFaces(damageFormula);
-          if (faces) damageFormula += ` + ${swarmBonus}d${faces}`;
-        }
-      }
-      damageFormula = applyExplodingModifier(damageFormula);
+      const faces = primaryDieFaces(damageFormula);
+      // NOTE 7 (Exploding Dice): applies to spell damage too.
       // Pass roll data so formulas can reference the caster's own stats
       // (e.g. "5 + @details.level" for level-scaled healing spells).
-      const damageRoll = await new Roll(damageFormula, actor.getRollData()).evaluate();
+      const damageRoll = await new Roll(applyExplodingModifier(damageFormula), actor.getRollData()).evaluate();
 
       const damageFlavorParts = [game.i18n.format("LASTARC.RollSpellDamage", { spell: spell.name })];
 
-      // Auto-apply to the target's HP (Chapter 10) only for spells that
+      // Auto-apply to each target hit (Chapter 10) only for spells that
       // actually opposed a Defence (system.defenceType !== "none") — a
       // "none"-defence spell is typically an unopposed heal or buff, and
       // this system doesn't track a separate "healing" damage type, so
       // applying it as damage there would be wrong.
-      if (system.defenceType !== "none" && targetActor) {
+      if (system.defenceType !== "none") {
         const spellTypeLabel = system.damage?.type ? game.i18n.localize(LAST_ARC.damageTypes[system.damage.type] ?? system.damage.type) : "";
-        // Arcane Supremacy (Fomalhaut): area spells that hit deal half.
-        const halved = system.area?.shape && system.area.shape !== "none" && aeonOf(targetActor)?.halveAreaDamage;
-        if (halved) damageFlavorParts.push(game.i18n.format("LASTARC.AeonAreaHalved", { name: targetActor.name }));
-        const result = await targetActor.applyDamage(halved ? Math.floor(damageRoll.total / 2) : damageRoll.total, { damageType: system.damage?.type || null });
-        if (result.immune) {
-          damageFlavorParts.push(game.i18n.format("LASTARC.DamageImmune", { name: targetActor.name, type: spellTypeLabel }));
-        } else {
-          damageFlavorParts.push(game.i18n.format("LASTARC.DamageApplied", {
-            name: targetActor.name,
-            dealt: result.damageDealt,
-            dr: result.damageReduction,
-            hpAfter: result.hpAfter,
-            hpMax: targetActor.system.resources.hp.max
-          }));
-          if (result.absorbedByTemp > 0) {
-            damageFlavorParts.push(game.i18n.format("LASTARC.DamageAbsorbedByTemp", { name: targetActor.name, amount: result.absorbedByTemp }));
+        for (const { targetActor } of hits) {
+          const parts = [];
+          // Target-specific extra dice, rolled separately per target:
+          // "takes +N dice" gear on the target, and Swarms/Packs/Hordes
+          // (Chapter 16) "+2 dice of damage from area attacks" (+4 Horde).
+          const extraDice = damageTakenRules(targetActor, system.damage?.type).dice
+            + (isArea ? (targetActor.system?.swarmAreaDamageDiceBonus ?? 0) : 0);
+          let total = damageRoll.total;
+          if (extraDice > 0 && faces) {
+            const extraRoll = await new Roll(applyExplodingModifier(`${extraDice}d${faces}`)).evaluate();
+            total += extraRoll.total;
+            parts.push(game.i18n.format("LASTARC.AreaExtraDice", { name: targetActor.name, dice: `${extraDice}d${faces}`, roll: extraRoll.total }));
           }
-          if (result.affinity === "resistant") {
-            damageFlavorParts.push(game.i18n.format("LASTARC.DamageResistant", { name: targetActor.name, type: spellTypeLabel }));
-          } else if (result.affinity === "weak") {
-            damageFlavorParts.push(game.i18n.format("LASTARC.DamageWeakness", { name: targetActor.name, type: spellTypeLabel }));
-          }
-          if (result.gaugeShifted) {
-            damageFlavorParts.push(game.i18n.format("LASTARC.BreakThresholdBeaten", { name: targetActor.name }));
-          }
-          if (result.lethalRisk) {
-            damageFlavorParts.push(game.i18n.format("LASTARC.LethalRiskWarning", { name: targetActor.name }));
-          }
+          // Arcane Supremacy (Fomalhaut): area spells that hit deal half.
+          const halved = isArea && aeonOf(targetActor)?.halveAreaDamage;
+          if (halved) parts.push(game.i18n.format("LASTARC.AeonAreaHalved", { name: targetActor.name }));
+          const result = await targetActor.applyDamage(halved ? Math.floor(total / 2) : total, { damageType: system.damage?.type || null });
+          parts.push(...damageResultNotes(targetActor, result, spellTypeLabel));
+          damageFlavorParts.push(parts.join(" — "));
         }
       }
 
       await damageRoll.toMessage({
         speaker: ChatMessage.getSpeaker({ actor }),
-        flavor: damageFlavorParts.join(" — ")
+        flavor: damageFlavorParts.join(hits.length > 1 ? "<br>" : " — ")
       });
     }
   }
 
   return roll;
+}
+
+/**
+ * Chat-card notes for one applyDamage result (dealt/DR/HP, temp HP,
+ * resistance/weakness, Break threshold, lethal risk, immunity) — shared
+ * by spell and performance damage, applied per target.
+ * @param {Actor} targetActor
+ * @param {object} result  LastArcActor#applyDamage's return value.
+ * @param {string} typeLabel  Localized damage type, for immunity/affinity notes.
+ * @returns {string[]}
+ */
+function damageResultNotes(targetActor, result, typeLabel) {
+  if (result.immune) return [game.i18n.format("LASTARC.DamageImmune", { name: targetActor.name, type: typeLabel })];
+  const notes = [game.i18n.format("LASTARC.DamageApplied", {
+    name: targetActor.name,
+    dealt: result.damageDealt,
+    dr: result.damageReduction,
+    hpAfter: result.hpAfter,
+    hpMax: targetActor.system.resources.hp.max
+  })];
+  if (result.absorbedByTemp > 0) notes.push(game.i18n.format("LASTARC.DamageAbsorbedByTemp", { name: targetActor.name, amount: result.absorbedByTemp }));
+  if (result.affinity === "resistant") notes.push(game.i18n.format("LASTARC.DamageResistant", { name: targetActor.name, type: typeLabel }));
+  else if (result.affinity === "weak") notes.push(game.i18n.format("LASTARC.DamageWeakness", { name: targetActor.name, type: typeLabel }));
+  if (result.gaugeShifted) notes.push(game.i18n.format("LASTARC.BreakThresholdBeaten", { name: targetActor.name }));
+  if (result.lethalRisk) notes.push(game.i18n.format("LASTARC.LethalRiskWarning", { name: targetActor.name }));
+  return notes;
 }
 
 /**
@@ -2311,20 +2408,30 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
     defensive: performDefensivePenalty
   }, actor, { zodiac: true });
 
-  const target = Array.from(game.user.targets)[0];
-  const targetActor = target?.actor;
-  const targetWill = system.opposesWill ? (targetActor?.system?.defences?.will?.total ?? null) : null;
-
-  let outcome;
-  if (!system.opposesWill) outcome = "hit";
-  else if (targetWill === null) outcome = "unknown";
-  else outcome = roll.total >= targetWill ? "hit" : "miss";
+  // Area of Effect (Chapter 9): an area performance resolves against
+  // EVERY targeted token (auto-targeted by its area template) — one
+  // Perform roll, checked against each target's own Will Defence.
+  // Anything else only ever uses the first target.
+  const isArea = !!(system.area?.shape && system.area.shape !== "none");
+  const allTargets = Array.from(game.user.targets);
+  const chosenTargets = isArea ? allTargets : allTargets.slice(0, 1);
+  const entries = (chosenTargets.length ? chosenTargets : [null]).map(token => {
+    const targetActor = token?.actor ?? null;
+    const targetWill = system.opposesWill ? (targetActor?.system?.defences?.will?.total ?? null) : null;
+    let outcome;
+    if (!system.opposesWill) outcome = "hit";
+    else if (targetWill === null) outcome = "unknown";
+    else outcome = roll.total >= targetWill ? "hit" : "miss";
+    return { token, targetActor, targetWill, outcome };
+  });
+  const anyHit = entries.some(e => e.outcome === "hit");
+  const hits = entries.filter(e => e.outcome === "hit" && e.targetActor);
 
   // Pick the first tier (highest threshold first) whose threshold the
   // roll total meets, or whose threshold is blank (an "any success" tier).
   const tiers = [system.tier1, system.tier2, system.tier3, system.tier4, system.tier5, system.tier6].filter(t => t?.label);
   tiers.sort((a, b) => (b.threshold ?? -Infinity) - (a.threshold ?? -Infinity));
-  const reachedTier = (outcome === "hit")
+  const reachedTier = anyHit
     ? tiers.find(t => t.threshold === null || t.threshold === undefined || roll.total >= t.threshold)
     : null;
 
@@ -2333,14 +2440,17 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
 
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${performance.name}</strong> — ${methodLabel}${instrumentName ? ` (${instrumentName} +${instrumentBonus})` : ""}`);
-  if (target && targetWill !== null) {
-    lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.PerformVsWill", {
-      target: target.name,
-      defence: targetWill
-    })}</div>`);
-  }
-  if (system.opposesWill) {
-    lines.push(`<div class="attack-outcome outcome-${outcome}">${game.i18n.localize(outcomeLabels[outcome])}</div>`);
+  if (entries.length > 1) lines.push(`<div class="attack-note">${game.i18n.format("LASTARC.AreaTargetsResolved", { count: entries.length })}</div>`);
+  for (const e of entries) {
+    if (e.token && e.targetWill !== null) {
+      lines.push(`<div class="attack-target">${game.i18n.format("LASTARC.PerformVsWill", {
+        target: e.token.name,
+        defence: e.targetWill
+      })}</div>`);
+    }
+    if (system.opposesWill) {
+      lines.push(`<div class="attack-outcome outcome-${e.outcome}">${game.i18n.localize(outcomeLabels[e.outcome])}</div>`);
+    }
   }
   if (reachedTier) {
     lines.push(`<div class="attack-note"><strong>${reachedTier.label}</strong></div>`);
@@ -2360,7 +2470,7 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
   // check costs a persistent Break Gauge step for the encounter.
   const performHeal = performHealRules(actor, system.method);
   const affected = game.user.targets.size;
-  if (outcome === "hit" && performHeal.value && affected) {
+  if (anyHit && performHeal.value && affected) {
     const hp = actor.system.resources.hp;
     const healed = Math.min(hp.max - hp.value, performHeal.value * affected);
     if (healed > 0) await actor.update({ "system.resources.hp.value": hp.value + healed });
@@ -2373,26 +2483,15 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
       game.i18n.format("LASTARC.GearPersistentBreak", { item: persistentSource, name: actor.name })}</div></div>` });
   }
 
-  if (outcome === "hit") {
-    let effectFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
+  if (anyHit) {
+    const effectFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
     if (effectFormula) {
-      // Swarms, Packs, and Hordes (Chapter 16): "take +2 dice of damage
-      // from area attacks" (+4 for a Horde) — HP damage only (not an MP
-      // drain), only for an area-shaped performance against a swarm/
-      // pack/horde-toggled Beast target.
-      if ((system.damage?.resource ?? "hp") === "hp" && system.area?.shape && system.area.shape !== "none") {
-        const swarmBonus = targetActor?.system?.swarmAreaDamageDiceBonus ?? 0;
-        if (swarmBonus > 0) {
-          const faces = primaryDieFaces(effectFormula);
-          if (faces) effectFormula += ` + ${swarmBonus}d${faces}`;
-        }
-      }
       // NOTE 7 (Exploding Dice): applies to a performance's damage/drain
       // dice too (Scamp's Nocturne's MP-loss die is explicitly called
       // out as "may explode" in the book; Savage Scherzo's damage dice
       // follow the same universal rule as everything else).
-      const explodingFormula = applyExplodingModifier(effectFormula);
-      const effectRoll = await new Roll(explodingFormula, actor.getRollData()).evaluate();
+      const effectRoll = await new Roll(applyExplodingModifier(effectFormula), actor.getRollData()).evaluate();
+      const faces = primaryDieFaces(effectFormula);
 
       const resource = system.damage?.resource ?? "hp";
       const effectFlavorParts = [game.i18n.format(
@@ -2400,7 +2499,8 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
         { performance: performance.name }
       )];
 
-      if (targetActor) {
+      const perfTypeLabel = system.damage?.type ? game.i18n.localize(LAST_ARC.damageTypes[system.damage.type] ?? system.damage.type) : "";
+      for (const { targetActor } of hits) {
         if (resource === "mp") {
           const result = await targetActor.applyMpLoss(effectRoll.total);
           effectFlavorParts.push(game.i18n.format("LASTARC.MpDrained", {
@@ -2408,40 +2508,26 @@ export async function rollPerformanceUse(performance, { skipDialog = false } = {
             lost: result.mpLost,
             mpAfter: result.mpAfter
           }));
-        } else {
-          const perfTypeLabel = system.damage?.type ? game.i18n.localize(LAST_ARC.damageTypes[system.damage.type] ?? system.damage.type) : "";
-          const result = await targetActor.applyDamage(effectRoll.total, { damageType: system.damage?.type || null });
-          if (result.immune) {
-            effectFlavorParts.push(game.i18n.format("LASTARC.DamageImmune", { name: targetActor.name, type: perfTypeLabel }));
-          } else {
-            effectFlavorParts.push(game.i18n.format("LASTARC.DamageApplied", {
-              name: targetActor.name,
-              dealt: result.damageDealt,
-              dr: result.damageReduction,
-              hpAfter: result.hpAfter,
-              hpMax: targetActor.system.resources.hp.max
-            }));
-            if (result.absorbedByTemp > 0) {
-              effectFlavorParts.push(game.i18n.format("LASTARC.DamageAbsorbedByTemp", { name: targetActor.name, amount: result.absorbedByTemp }));
-            }
-            if (result.affinity === "resistant") {
-              effectFlavorParts.push(game.i18n.format("LASTARC.DamageResistant", { name: targetActor.name, type: perfTypeLabel }));
-            } else if (result.affinity === "weak") {
-              effectFlavorParts.push(game.i18n.format("LASTARC.DamageWeakness", { name: targetActor.name, type: perfTypeLabel }));
-            }
-            if (result.gaugeShifted) {
-              effectFlavorParts.push(game.i18n.format("LASTARC.BreakThresholdBeaten", { name: targetActor.name }));
-            }
-            if (result.lethalRisk) {
-              effectFlavorParts.push(game.i18n.format("LASTARC.LethalRiskWarning", { name: targetActor.name }));
-            }
-          }
+          continue;
         }
+        const parts = [];
+        // Swarms, Packs, and Hordes (Chapter 16): "take +2 dice of damage
+        // from area attacks" (+4 for a Horde) — rolled per target.
+        const extraDice = isArea ? (targetActor.system?.swarmAreaDamageDiceBonus ?? 0) : 0;
+        let total = effectRoll.total;
+        if (extraDice > 0 && faces) {
+          const extraRoll = await new Roll(applyExplodingModifier(`${extraDice}d${faces}`)).evaluate();
+          total += extraRoll.total;
+          parts.push(game.i18n.format("LASTARC.AreaExtraDice", { name: targetActor.name, dice: `${extraDice}d${faces}`, roll: extraRoll.total }));
+        }
+        const result = await targetActor.applyDamage(total, { damageType: system.damage?.type || null });
+        parts.push(...damageResultNotes(targetActor, result, perfTypeLabel));
+        effectFlavorParts.push(parts.join(" — "));
       }
 
       await effectRoll.toMessage({
         speaker: ChatMessage.getSpeaker({ actor }),
-        flavor: effectFlavorParts.join(" — ")
+        flavor: effectFlavorParts.join(hits.length > 1 ? "<br>" : " — ")
       });
     }
   }
@@ -2545,10 +2631,11 @@ async function rollActionCheck(action) {
   if (system.rollType === "skillCheck") {
     const skill = actor.system.skills[system.checkKey];
     const dc = system.targetNumber;
-    const roll = await new Roll("1d20 + @total + @modifier", {
+    // A real named Skill check, so Curse: Misfortune keeps the lower of two.
+    const roll = await rollD20Contested("1d20 + @total + @modifier", {
       total: skill?.total ?? 0,
       modifier: system.checkModifier ?? 0
-    }).evaluate();
+    }, actor);
     const outcome = (dc !== null && dc !== undefined) ? (roll.total >= dc ? "hit" : "miss") : "unknown";
     return { roll, opposedRoll: null, outcome, targetDefence: dc, target: null, attackerName: null };
   }
@@ -2633,7 +2720,7 @@ async function rollActionCheck(action) {
     // and Heater Shield once per encounter keep the second roll; the
     // elemental shields keep the higher roll against their damage type.
     const rerolls = shield ? blockRerollRules(actor, shield, incoming) : [];
-    if (!blocked(result) && rerolls.length) {
+    if (!blocked(result) && rerolls.length && !hasMisfortune(actor)) {
       const rule = rerolls.find(r => r.keep === "higher") ?? rerolls[0];
       const ok = await confirmGearRule({ source: rule.source, label: game.i18n.format("LASTARC.BlockRerollPrompt", {
         item: rule.source, total: result.roll.total,

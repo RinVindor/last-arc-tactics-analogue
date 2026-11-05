@@ -20,6 +20,28 @@
 
 import { optionalRuleEnabled } from "./optional-rules.mjs";
 
+/** The twelve signs of the 1d12 chart (Ophiuchus picks from these). */
+export const ZODIAC_SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio",
+  "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+
+/**
+ * Ophiuchus (chart number 0): "any 3 skills (not weapon skills,
+ * Spellcraft, or Perform)", compatible with any two signs, incompatible
+ * with any three. Weapon skills are a separate list, so they never show.
+ */
+export const OPHIUCHUS = {
+  skillCount: 3,
+  excludedSkills: ["spellcraft", "perform"],
+  compatibleCount: 2,
+  incompatibleCount: 3
+};
+
+/** Whether a Star Sign item is Ophiuchus (the pick-your-own sign). */
+export function isOphiuchus(item) {
+  return item?.type === "starSign" &&
+    (item.system?.chartNumber === 0 || item.name?.trim().toLowerCase() === "ophiuchus");
+}
+
 /** The actor's Star Sign item, or null. */
 export function getStarSign(actor) {
   return actor?.items?.find(i => i.type === "starSign") ?? null;

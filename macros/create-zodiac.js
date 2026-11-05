@@ -71,7 +71,7 @@ const SIGNS = [
     "Depicted as a ship sailing through a storm. Trailblazers and pioneers are often born under it. Its brightest star is the southern counterpart to Aquarius's north star and can be seen even on the stormiest nights."],
   ["Ophiuchus", 0, "Adhik Mass", "The Watcher", "Polaris, primal of time and space",
     [], "", "", "",
-    "Depicted as a disembodied face with hollow eyes. Very few are born under it, as Val'Daera only moves into its view once every 3 years. <strong>Associated Skills:</strong> any 3 skills (not weapon skills, Spellcraft, or Perform). <strong>Compatible:</strong> any two signs. <strong>Incompatible:</strong> any three signs. Tick the skills and type the signs on this item."]
+    "Depicted as a disembodied face with hollow eyes. Very few are born under it, as Val'Daera only moves into its view once every 3 years. <strong>Associated Skills:</strong> any 3 skills (not weapon skills, Spellcraft, or Perform). <strong>Compatible:</strong> any two signs. <strong>Incompatible:</strong> any three signs. Pick the skills and signs on this item's sheet."]
 ];
 
 const SKILL_LABELS = {
