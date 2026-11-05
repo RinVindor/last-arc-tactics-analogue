@@ -71,6 +71,23 @@ export default class LastArcGearData extends LastArcItemBaseData {
       // same as every other damage roll in this system.
       effectFormula: new StringField({ required: false, initial: "", blank: true }),
       effectResource: new StringField({ required: true, initial: "hp", choices: ["hp", "mp"] }),
+      // What the poison still does when its per-turn attack MISSES —
+      // several book poisons print "otherwise, half damage/effect".
+      // "none" (default): nothing on a miss. "half": effect dice and
+      // Break Gauge steps are halved (rounded down) on a miss.
+      missEffect: new StringField({ required: true, initial: "none", choices: ["none", "half"] }),
+      // Break Gauge steps the target is pushed toward Broken on a hit
+      // (Chapter 10 track, 0-5) — for Break-Gauge poisons like Basilisk
+      // Venom. 0 = none.
+      breakGaugeSteps: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 }),
+      // Book poisons move "persistent" steps: recovery can't climb back
+      // above them while the poison is still in the target's system.
+      breakGaugePersistent: new BooleanField({ required: true, initial: true }),
+      // Gauge-threshold rider ("If the target is 4 or more steps down the
+      // Break Gauge, they become petrified"): a status id applied once the
+      // target's gauge reaches gaugeStatusAt. Blank = none.
+      gaugeStatus: new StringField({ required: true, initial: "", blank: true }),
+      gaugeStatusAt: new NumberField({ required: true, integer: true, initial: 4, min: 1, max: 5 }),
       // Medicine DC to remove the poison once it's taken hold (Chapter
       // 7's own "Requires a DC ## Medicine check to remove" line) — not
       // automated (no Medicine-check button here), just surfaced on the

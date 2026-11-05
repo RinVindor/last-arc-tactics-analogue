@@ -396,6 +396,11 @@ export default class LastArcItem extends Item {
         effectFormula: this.system.poison.effectFormula,
         effectResource: this.system.poison.effectResource,
         effectText: this.system.description,
+        missEffect: this.system.poison.missEffect,
+        breakGaugeSteps: this.system.poison.breakGaugeSteps,
+        breakGaugePersistent: this.system.poison.breakGaugePersistent,
+        gaugeStatus: this.system.poison.gaugeStatus,
+        gaugeStatusAt: this.system.poison.gaugeStatusAt,
         removalDC: this.system.poison.removalDC
       }
     });

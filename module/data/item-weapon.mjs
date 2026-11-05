@@ -137,6 +137,11 @@ export default class LastArcWeaponData extends LastArcEquipmentBaseData {
       effectFormula: new StringField({ required: false, initial: "" }),
       effectResource: new StringField({ required: true, initial: "hp", choices: ["hp", "mp"] }),
       effectText: new StringField({ required: false, initial: "" }),
+      missEffect: new StringField({ required: true, initial: "none", choices: ["none", "half"] }),
+      breakGaugeSteps: new NumberField({ required: true, integer: true, initial: 0, min: 0, max: 5 }),
+      breakGaugePersistent: new BooleanField({ required: true, initial: true }),
+      gaugeStatus: new StringField({ required: true, initial: "", blank: true }),
+      gaugeStatusAt: new NumberField({ required: true, integer: true, initial: 4, min: 1, max: 5 }),
       removalDC: new NumberField({ required: false, integer: true, nullable: true, initial: null, min: 0 })
     });
 

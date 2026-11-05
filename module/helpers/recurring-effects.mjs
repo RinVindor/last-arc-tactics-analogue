@@ -38,6 +38,11 @@ export const RECURRING_FLAG = "recurringEffect";
  * @param {string} [data.effectFormula]  Damage/MP-loss dice rolled automatically on a hit, if any.
  * @param {string} [data.effectResource] "hp" (default) or "mp" — which resource effectFormula reduces.
  * @param {string} [data.effectText]     Reminder text posted every trigger (and shown on the tab).
+ * @param {string} [data.missEffect]     "none" (default) or "half" — what a missed trigger still does (half effect dice + half Break Gauge steps).
+ * @param {number} [data.breakGaugeSteps] Break Gauge steps toward Broken applied on a hit (0 = none).
+ * @param {boolean} [data.breakGaugePersistent] Steps this effect moves are persistent while it lasts (tallied into injuries.persistentSteps).
+ * @param {string} [data.gaugeStatus]    Status id applied once the carrier's gauge reaches gaugeStatusAt (blank = none).
+ * @param {number} [data.gaugeStatusAt]  Gauge value (1-5) that triggers gaugeStatus.
  * @param {string} [data.removalSkill]   Skill key checked to remove this ("medicine" for poison).
  * @param {number|null} [data.removalDC] DC for that removal check.
  * @param {number|null} [data.fadeAfterConsecutiveMisses]  If set, the effect deletes itself once its attackFormula has failed to beat defenceKey this many trigger checks in a row (Chapter 7: poison "fades" after 2 consecutive misses). null/omitted (the default) means it never fades on its own — only explicit removal (or a future Disease/spell's own end condition) clears it.
@@ -51,6 +56,11 @@ export function buildRecurringEffectData({
   effectFormula = "",
   effectResource = "hp",
   effectText = "",
+  missEffect = "none",
+  breakGaugeSteps = 0,
+  breakGaugePersistent = true,
+  gaugeStatus = "",
+  gaugeStatusAt = 4,
   removalSkill = "medicine",
   removalDC = null,
   fadeAfterConsecutiveMisses = null
@@ -60,7 +70,12 @@ export function buildRecurringEffectData({
   // trigger and checks it against fadeAfterConsecutiveMisses.
   return {
     kind, sourceName, attackFormula, defenceKey, effectFormula, effectResource, effectText,
-    removalSkill, removalDC, fadeAfterConsecutiveMisses, consecutiveMisses: 0
+    missEffect, breakGaugeSteps, breakGaugePersistent, gaugeStatus, gaugeStatusAt,
+    removalSkill, removalDC, fadeAfterConsecutiveMisses, consecutiveMisses: 0,
+    // Persistent Break Gauge steps this effect has actually moved so far
+    // (internal, like consecutiveMisses) — summed into the carrier's
+    // injuries.persistentSteps, so they lift when the effect ends.
+    persistentSteps: 0
   };
 }
 

@@ -61,10 +61,10 @@
  *     placed, same as the item sheet's own default; edit as needed.
  *   Every poison's full effect text (including each one's own
  *   "Otherwise, half damage/effect on a miss" clause, where printed) is
- *   still preserved in its description in full — this system doesn't
- *   auto-apply that halved-on-a-miss clause (too many bespoke per-poison
- *   exceptions to model generically), so read it off the card and adjust
- *   the roll by hand when it applies.
+ *   still preserved in its description in full. The miss clause, Break
+ *   Gauge steps (persistent) and the "4+ steps down → status" rider are
+ *   automated via poison.missEffect / breakGaugeSteps / gaugeStatus;
+ *   one-off riders (e.g. Basilisk Venom's half speed) are still by hand.
  *
  * SCOPING DECISIONS — Spell Scrolls, Orchestral Scores, and Poisons all
  * have real book mechanics beyond "an item with a description":
@@ -2764,7 +2764,12 @@
           "attackFormula": "1d20+15",
           "effectFormula": "",
           "effectResource": "hp",
-          "removalDC": 20
+          "removalDC": 20,
+          "missEffect": "none",
+          "breakGaugeSteps": 1,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "petrified",
+          "gaugeStatusAt": 4
         }
       }
     }
@@ -2811,7 +2816,12 @@
           "attackFormula": "1d20+15",
           "effectFormula": "2d6",
           "effectResource": "hp",
-          "removalDC": 20
+          "removalDC": 20,
+          "missEffect": "half",
+          "breakGaugeSteps": 1,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "",
+          "gaugeStatusAt": 4
         }
       }
     }
@@ -2858,7 +2868,12 @@
           "attackFormula": "1d20+25",
           "effectFormula": "8d6",
           "effectResource": "hp",
-          "removalDC": 30
+          "removalDC": 30,
+          "missEffect": "half",
+          "breakGaugeSteps": 2,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "",
+          "gaugeStatusAt": 4
         }
       }
     }
@@ -2905,7 +2920,12 @@
           "attackFormula": "1d20+10",
           "effectFormula": "",
           "effectResource": "hp",
-          "removalDC": 15
+          "removalDC": 15,
+          "missEffect": "none",
+          "breakGaugeSteps": 1,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "asleep",
+          "gaugeStatusAt": 4
         }
       }
     }
@@ -2952,7 +2972,12 @@
           "attackFormula": "1d20+25",
           "effectFormula": "6d6",
           "effectResource": "hp",
-          "removalDC": 30
+          "removalDC": 30,
+          "missEffect": "half",
+          "breakGaugeSteps": 1,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "",
+          "gaugeStatusAt": 4
         }
       }
     }
@@ -2999,7 +3024,12 @@
           "attackFormula": "1d20+20",
           "effectFormula": "2d6",
           "effectResource": "hp",
-          "removalDC": 25
+          "removalDC": 25,
+          "missEffect": "half",
+          "breakGaugeSteps": 1,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "",
+          "gaugeStatusAt": 4
         },
         "area": {
           "shape": "circle",
@@ -3050,7 +3080,12 @@
           "attackFormula": "1d20+15",
           "effectFormula": "4d6",
           "effectResource": "mp",
-          "removalDC": 25
+          "removalDC": 25,
+          "missEffect": "half",
+          "breakGaugeSteps": 1,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "silenced",
+          "gaugeStatusAt": 4
         }
       }
     }
@@ -3097,7 +3132,12 @@
           "attackFormula": "1d20+20",
           "effectFormula": "",
           "effectResource": "hp",
-          "removalDC": 20
+          "removalDC": 20,
+          "missEffect": "half",
+          "breakGaugeSteps": 2,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "dead",
+          "gaugeStatusAt": 5
         }
       }
     }
@@ -3144,7 +3184,12 @@
           "attackFormula": "1d20+10",
           "effectFormula": "",
           "effectResource": "hp",
-          "removalDC": 15
+          "removalDC": 15,
+          "missEffect": "none",
+          "breakGaugeSteps": 1,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "blinded",
+          "gaugeStatusAt": 4
         }
       }
     }
@@ -3191,7 +3236,12 @@
           "attackFormula": "1d20+10",
           "effectFormula": "",
           "effectResource": "hp",
-          "removalDC": 15
+          "removalDC": 15,
+          "missEffect": "none",
+          "breakGaugeSteps": 1,
+          "breakGaugePersistent": true,
+          "gaugeStatus": "paralysed",
+          "gaugeStatusAt": 4
         }
       }
     }

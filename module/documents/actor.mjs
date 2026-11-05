@@ -2,12 +2,13 @@ import { LAST_ARC } from "../helpers/config.mjs";
 import { rollLastArcCheck } from "../dice.mjs";
 import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "./item.mjs";
 import { CURRENCY_PERSONAL_KEY, getCoinBulkRate } from "../helpers/currencies.mjs";
-import { getActiveRecurringEffects } from "../helpers/recurring-effects.mjs";
+import { getActiveRecurringEffects, RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
 import { isImmuneToStatus } from "../helpers/status-immunity.mjs";
 import { hasAdditionalTrait } from "../helpers/additional-traits.mjs";
 import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
 import { starSignSkillBonus } from "../helpers/zodiac.mjs";
+import { occupantVehiclePenalty } from "../helpers/vehicle-occupants.mjs";
 import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
 import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty } from "../helpers/gear-rules.mjs";
 import { redirectLinkedDamage } from "../helpers/summoning.mjs";
@@ -417,8 +418,31 @@ export default class LastArcActor extends Actor {
     // attack rolls, skill checks, and attribute checks. -----
     const gaugeTier = LAST_ARC.breakGauge[system.breakGauge.value] ?? LAST_ARC.breakGauge[0];
     system.breakGauge.label = gaugeTier.label;
-    system.breakGauge.penalty = gaugeTier.penalty;
     system.breakGauge.broken = !!gaugeTier.broken;
+    // "Vehicles apply their Break Gauge penalties to their occupants"
+    // (p.166): use whichever is worse, the actor's own or the vehicle's
+    // (helpers/vehicle-occupants.mjs). Everything below reads .penalty.
+    const aboard = occupantVehiclePenalty(this);
+    system.breakGauge.ownPenalty = gaugeTier.penalty;
+    system.breakGauge.vehiclePenalty = aboard.penalty;
+    system.breakGauge.vehicleName = aboard.vehicle?.name ?? "";
+    // Damaged gear: an equipped weapon or armour's own Break Gauge
+    // penalty applies to all of the wielder's/wearer's actions, same as
+    // their own. A Broken item stays at -10; whether it still works is
+    // the GM's call. The worst equipped item counts, then the worst of
+    // own / vehicle / item applies (no stacking).
+    let gear = { penalty: 0, name: "" };
+    for (const item of this.items) {
+      if (!["weapon", "armor"].includes(item.type) || !item.system.equipped) continue;
+      const p = (LAST_ARC.breakGauge[item.system.breakGauge?.value] ?? LAST_ARC.breakGauge[0]).penalty;
+      if (p < gear.penalty) gear = { penalty: p, name: item.name };
+    }
+    system.breakGauge.gearPenalty = gear.penalty;
+    system.breakGauge.gearName = gear.name;
+    system.breakGauge.penalty = Math.min(gaugeTier.penalty, aboard.penalty, gear.penalty);
+    // Which source set the final penalty, for the sheet's indicator.
+    system.breakGauge.penaltySource = system.breakGauge.penalty >= gaugeTier.penalty ? "own"
+      : (aboard.penalty <= gear.penalty ? "vehicle" : "gear");
 
     // ----- Injury & Dismemberment (Chapter 10, p.164) — tallied from the
     // injury ActiveEffects helpers/injuries.mjs creates. Read below by
@@ -426,6 +450,11 @@ export default class LastArcActor extends Actor {
     const injuries = getInjurySummary(this);
     // Persistent steps from cursed gear (Bloodstring Lyre), for the encounter.
     injuries.persistentSteps += this.getFlag(game.system.id, "gearPersistentSteps") ?? 0;
+    // Persistent steps from poisons still in the actor's system — they lift
+    // when the recurring effect is removed or fades (dice.mjs#rollPoisonEffect).
+    for (const effect of getActiveRecurringEffects(this)) {
+      injuries.persistentSteps += effect.flags[game.system.id][RECURRING_FLAG]?.persistentSteps ?? 0;
+    }
     system.injuries = injuries;
 
     // ----- Equipped armour: find the most-restrictive Max Agility Bonus
@@ -1360,7 +1389,12 @@ export default class LastArcActor extends Actor {
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: this }),
       content: `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.HeroPoints")}</strong>`
-        + `<div class="attack-note">${game.i18n.format("LASTARC.HeroPointSpent", { name: this.name, remaining })}</div></div>`
+        + `<div class="attack-note">${game.i18n.format("LASTARC.HeroPointSpent", { name: this.name, remaining })}</div>`
+        // Curse: Misfortune — "cannot reroll d20 results"; the +1d6 and
+        // fall-unconscious uses are still open.
+        + (this.statuses?.has("cursedMisfortune")
+          ? `<div class="attack-note">${game.i18n.localize("LASTARC.HeroPointMisfortune")}</div>` : "")
+        + `</div>`
     });
 
     return { remaining };
@@ -1377,9 +1411,8 @@ export default class LastArcActor extends Actor {
    *
    * The book also denies HP recovery here to a character suffering a
    * persistent condition or status effect that directly impacts HP or
-   * MP (disease, poison, etc.) — this system doesn't track a
-   * detectable "persistent" flag for that, so a GM should skip or
-   * adjust this call by hand for an affected character.
+   * MP (disease, poison, etc.) — detected below via the Diseased and
+   * Zombified statuses and any active recurring effect (poison).
    *
    * @param {number} hours  Hours spent resting.
    * @returns {Promise<{hpHealed:number, mpRecovered:number, hoursApplied:number, fullDay:boolean}>}
@@ -1402,9 +1435,13 @@ export default class LastArcActor extends Actor {
     // helpers/recurring-effects.mjs) rather than a status id, since
     // that's what poison (and, later, Disease-as-a-recurring-effect/
     // spell-DoTs) actually is in this system.
-    const hasPersistentHpCondition = this.statuses?.has("diseased")
-      || this.statuses?.has("zombified")
-      || getActiveRecurringEffects(this).length > 0;
+    // Names of whatever is blocking HP recovery, for the chat card.
+    const hpBlockers = [
+      ...["diseased", "zombified"].filter(id => this.statuses?.has(id)).map(id =>
+        game.i18n.localize(CONFIG.statusEffects.find?.(e => e.id === id)?.name ?? id)),
+      ...getActiveRecurringEffects(this).map(e => e.name)
+    ];
+    const hasPersistentHpCondition = hpBlockers.length > 0;
 
     const hpResult = (hpAmount > 0 && !hasPersistentHpCondition)
       ? await this.applyHealing(hpAmount)
@@ -1434,6 +1471,9 @@ export default class LastArcActor extends Actor {
       + `<div class="attack-note">${game.i18n.format("LASTARC.RestRecovered", {
           name: this.name, hours: cappedHours, hp: hpResult.hpHealed, mp: mpResult.mpRecovered
         })}</div>`
+      + ((hpAmount > 0 && hasPersistentHpCondition) ? `<div class="attack-note">${game.i18n.format("LASTARC.RestHpBlocked", {
+          name: this.name, conditions: hpBlockers.join(", ")
+        })}</div>` : "")
       + (fullDay ? `<div class="attack-note">${game.i18n.format("LASTARC.RestFullDay", { name: this.name })}</div>` : "")
       + `</div>`;
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content });

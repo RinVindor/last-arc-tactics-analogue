@@ -568,6 +568,28 @@
         <option value="mp" {{#if (eq system.poison.effectResource "mp")}}selected{{/if}}>MP (drain)</option>
       </select>
     </div>
+    <div class="field-row">
+      <label>{{localize "LASTARC.PoisonMissEffect"}}</label>
+      <select name="system.poison.missEffect" title="What a missed per-turn attack still does, for poisons that print 'otherwise, half damage/effect'.">
+        <option value="none" {{#if (eq system.poison.missEffect "none")}}selected{{/if}}>{{localize "LASTARC.PoisonMissNone"}}</option>
+        <option value="half" {{#if (eq system.poison.missEffect "half")}}selected{{/if}}>{{localize "LASTARC.PoisonMissHalf"}}</option>
+      </select>
+      <label>{{localize "LASTARC.PoisonBreakGaugeSteps"}}</label>
+      <input type="number" class="narrow-input" name="system.poison.breakGaugeSteps" value="{{system.poison.breakGaugeSteps}}" min="0" max="5" title="Steps toward Broken applied on a hit (halved on a miss if On a Miss is Half). 0 = none.">
+    </div>
+    <div class="field-row">
+      <label title="Persistent steps can't be recovered while the poison is still in effect.">
+        <input type="checkbox" name="system.poison.breakGaugePersistent" {{#if system.poison.breakGaugePersistent}}checked{{/if}}> {{localize "LASTARC.PoisonBreakGaugePersistent"}}
+      </label>
+      <label>{{localize "LASTARC.PoisonGaugeStatus"}}</label>
+      <select name="system.poison.gaugeStatus" title="Status applied once the target's Break Gauge is this many steps down.">
+        {{#each poisonStatusOptions as |s|}}
+        <option value="{{s.key}}" {{#if (eq s.key ../system.poison.gaugeStatus)}}selected{{/if}}>{{s.label}}</option>
+        {{/each}}
+      </select>
+      <label>{{localize "LASTARC.PoisonGaugeStatusAt"}}</label>
+      <input type="number" class="narrow-input" name="system.poison.gaugeStatusAt" value="{{system.poison.gaugeStatusAt}}" min="1" max="5">
+    </div>
     <div class="field-row" title="Only meaningful for an Inhaled poison — placed via the inventory row's Place Template button, same as a burst spell.">
       <label>Area Template (Inhaled)</label>
       <select name="system.area.shape">
@@ -765,6 +787,9 @@
     </div>
     <div class="field-row description" style="margin-top: 4px;">
       <label>{{localize "LASTARC.StarSignSkills"}}</label>
+      {{#if isOphiuchus}}
+      <span class="hint">{{localize "LASTARC.OphiuchusSkillHint" count=ophiuchusSkillCount max=ophiuchusSkillMax}}</span>
+      {{/if}}
     </div>
     <div class="proficiency-grid">
       {{#each starSignSkills as |s|}}
@@ -777,6 +802,26 @@
       <label>{{localize "LASTARC.StarSignLoreFocus"}}</label>
       <input type="text" name="system.loreFocus" value="{{system.loreFocus}}" placeholder="e.g. terrestrial">
     </div>
+    {{#if isOphiuchus}}
+    <div class="field-row" title="{{localize 'LASTARC.OphiuchusCompatHint'}}">
+      <label>{{localize "LASTARC.ZodiacCompatible"}}</label>
+      {{#each ophiuchusCompatible as |pick|}}
+      <select name="ophCompat.{{pick.index}}">
+        <option value="">—</option>
+        {{#each pick.options as |o|}}<option value="{{o.name}}" {{#if o.selected}}selected{{/if}}>{{o.name}}</option>{{/each}}
+      </select>
+      {{/each}}
+    </div>
+    <div class="field-row" title="{{localize 'LASTARC.OphiuchusCompatHint'}}">
+      <label>{{localize "LASTARC.ZodiacIncompatible"}}</label>
+      {{#each ophiuchusIncompatible as |pick|}}
+      <select name="ophIncompat.{{pick.index}}">
+        <option value="">—</option>
+        {{#each pick.options as |o|}}<option value="{{o.name}}" {{#if o.selected}}selected{{/if}}>{{o.name}}</option>{{/each}}
+      </select>
+      {{/each}}
+    </div>
+    {{else}}
     <div class="field-row" title="{{localize 'LASTARC.StarSignCompatHint'}}">
       <label>{{localize "LASTARC.ZodiacCompatible"}}</label>
       <input type="text" name="system.compatible" value="{{system.compatible}}" placeholder="e.g. Leo, Sagittarius">
@@ -785,6 +830,7 @@
       <label>{{localize "LASTARC.ZodiacIncompatible"}}</label>
       <input type="text" name="system.incompatible" value="{{system.incompatible}}" placeholder="e.g. Cancer, Capricorn, Libra">
     </div>
+    {{/if}}
     {{/if}}
 
     {{#if (eq item.type "spell")}}

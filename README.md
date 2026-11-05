@@ -62,7 +62,7 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
 
 ## Known Limitations
 
-- Area-of-effect targeting isn't automated — target affected tokens by hand.
+- Area-of-effect weapon attacks (artillery, Swarm/Horde ranged) still target by hand; area spells and performances resolve against every token under their template.
 - Spell conditions beyond Grabbed/Prone aren't modelled.
 - Counterattack and Activate Trap are reference cards only.
 - Combat Tracker action resets require a connected GM client.

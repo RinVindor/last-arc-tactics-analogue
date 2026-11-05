@@ -73,6 +73,7 @@ import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, sh
 import LastArcSummonMenu from "./apps/summon-menu.mjs";
 import LastArcShapeMenu from "./apps/shape-menu.mjs";
 import { registerFightDefensivelyHooks } from "./helpers/fight-defensively.mjs";
+import { refreshOccupants } from "./helpers/vehicle-occupants.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -295,7 +296,7 @@ Hooks.once("init", async () => {
 
   DocumentSheetConfig.unregisterSheet(foundry.documents.Item, "core", foundry.appv1.sheets.ItemSheet);
   DocumentSheetConfig.registerSheet(foundry.documents.Item, game.system.id, LastArcItemSheet, {
-    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait", "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory", "artillery"],
+    types: ["weapon", "armor", "gear", "spell", "performance", "technick", "action", "material", "instrument", "accessory", "prosthetic", "ammunition", "bag", "race", "class", "advancedClass", "classFeature", "talent", "size", "ethos", "trait", "naturalAttack", "naturalArmor", "temperament", "additionalTrait", "creatureCategory", "artillery", "lastResort", "starSign", "affliction"],
     makeDefault: true,
     label: "LASTARC.ItemSheet"
   });
@@ -304,6 +305,8 @@ Hooks.once("init", async () => {
   Handlebars.registerHelper("eq", (a, b) => a === b);
   Handlebars.registerHelper("gt", (a, b) => Number(a) > Number(b));
   Handlebars.registerHelper("lt", (a, b) => Number(a) < Number(b));
+  // A weapon/armour Break Gauge step -> its penalty (helpers/config.mjs).
+  Handlebars.registerHelper("gearGaugePenalty", (step) => (LAST_ARC.breakGauge[Number(step)] ?? LAST_ARC.breakGauge[0]).penalty);
   Handlebars.registerHelper("or", (...args) => {
     const values = args.slice(0, -1); // drop Handlebars' trailing options object
     return values.some(v => !!v);
@@ -493,12 +496,12 @@ Hooks.once("init", async () => {
   });
 
   // Curse: Misfortune — reroll all attack rolls and skill checks,
-  // keeping the lower result, and can't reroll d20s (Hero Points).
-  // Every d20 roll in this system is built at its own call site (attack
-  // rolls, skill checks, spellcraft, weapon skills, etc.) rather than
-  // funneled through one shared roll function, so applying a "keep
-  // lower of two" rule everywhere would mean touching every one of
-  // those call sites — toggle-only marker for now, applied by hand.
+  // keeping the lower result, and can't reroll d20s. Automated in
+  // dice.mjs: attack rolls, skill checks, spellcraft and performance
+  // rolls go through rollD20Contested (keep lower of two); gear
+  // rerolls (natural-1 rerolls, Focused Shot, shield block rerolls) are
+  // skipped; the chat Reroll button is withheld (renderChatMessageHTML
+  // below); and spending a Hero Point warns that it can't reroll.
   registerStatusEffect({
     id: "cursedMisfortune",
     name: "LASTARC.ConditionCurseMisfortune",
@@ -1309,4 +1312,31 @@ Hooks.on("createActor", (actor) => {
     const sizeItem = actor.items.find(i => i.type === "size");
     if (sizeItem) applyActorTokenSize(actor, sizeItem.system.sizeKey);
   }
+});
+
+/**
+ * Vehicle occupants (p.166): an occupant's Break Gauge penalty is
+ * derived from the vehicle it's aboard (helpers/vehicle-occupants.mjs),
+ * so re-prepare those occupants on every client whenever the vehicle's
+ * gauge or occupant list changes — including the ones just removed,
+ * whose penalty has to drop back. preUpdateActor records the old list.
+ */
+Hooks.on("preUpdateActor", (actor, changed, options) => {
+  if (actor.type !== "vehicle") return;
+  options.lastArcPriorOccupants = [...(actor.system.occupants ?? [])];
+});
+Hooks.on("updateActor", (actor, changed, options) => {
+  if (actor.type !== "vehicle") return;
+  const touched = foundry.utils.hasProperty(changed, "system.breakGauge.value")
+    || foundry.utils.hasProperty(changed, "system.occupants");
+  if (!touched) return;
+  refreshOccupants([...(options.lastArcPriorOccupants ?? []), ...(actor.system.occupants ?? [])]);
+});
+Hooks.on("deleteActor", (actor) => {
+  if (actor.type === "vehicle") refreshOccupants(actor.system.occupants ?? []);
+});
+// Actors are prepared while game.actors is still filling in, so an
+// occupant prepared before its vehicle misses the penalty; redo it once.
+Hooks.once("ready", () => {
+  refreshOccupants(game.actors.filter(a => a.type === "vehicle").flatMap(a => a.system.occupants ?? []));
 });

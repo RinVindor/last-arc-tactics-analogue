@@ -2825,3 +2825,66 @@ button.summon-card:not(:disabled):hover {
   gap: 6px;
   align-items: center;
 }
+
+/* ---------- Vehicle sheet: header Break Gauge, Pilot at Helm, occupants ---------- */
+
+/* Break Gauge in the header, styled like the character sheet's. */
+.vehicle-header-fields .break-gauge-panel {
+  margin-bottom: 0;
+  padding: 6px 12px;
+}
+
+/* The sheet-wide input styling (padding, background) was also hitting
+   the checkbox, and the label floated mid-row while its neighbours sit
+   on the row's bottom edge. Pin it to the bottom at input height. */
+.last-arc-vehicle input[type="checkbox"] {
+  padding: 0;
+  width: auto;
+  height: auto;
+}
+
+.vehicle-defences-row .helm-checkbox {
+  align-self: flex-end;
+  height: 26px;
+}
+
+/* Occupants list: small portraits, compact rows. */
+.vehicle-occupants {
+  list-style: none;
+  margin: 0 0 4px 0;
+  padding: 0;
+}
+
+.vehicle-occupants .item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--la-border);
+}
+
+.vehicle-occupants .occupant-portrait {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  object-fit: cover;
+  border: 1px solid var(--la-border);
+  border-radius: 3px;
+}
+
+.vehicle-occupants .item-name {
+  flex: 1;
+}
+
+.vehicle-occupants .item-controls {
+  display: flex;
+  gap: 2px;
+}
+
+/* Damaged weapon/armour badge on item rows (its Break Gauge penalty). */
+.gear-damage-badge {
+  font-size: 0.75rem;
+  color: var(--la-accent);
+  white-space: nowrap;
+  cursor: help;
+}
