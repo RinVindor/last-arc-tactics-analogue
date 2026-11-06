@@ -4002,6 +4002,7 @@
       "name": "Boar Spear",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"chargeCounter"}],
         "description": "<p>This short-hafted spear was designed to skewer charging beasts. You may make a counterattack against a creature that charges into your threatened area.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -6048,6 +6049,7 @@
       "name": "Estoc",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"counterBreakThreshold","value":-10}],
         "description": "<p>A thrusting sword with a thick, triangular “blade”. Counterattacks treat the target’s Break Threshold as 10 lower. Additionally, small creatures may treat this as either as a 1-handed or light weapon.</p>",
         "quantity": 1,
         "bulk": 0.1,
@@ -6258,6 +6260,7 @@
       "name": "Fencing Sabre",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"counterExplodeDice","value":2}],
         "description": "<p>A duelling sword, great for exploiting openings. When making counterattacks, each explosive damage die generates 2 additional dice, rather than 1. Medium creatures may treat this as a light or 1-handed weapon.</p>",
         "quantity": 1,
         "bulk": 1,
@@ -10769,6 +10772,7 @@
       "name": "Comitatus",
       "type": "weapon",
       "system": {
+        "gearRules": [{"kind":"volleyArea","width":2,"height":4}],
         "description": "<p>This ballista has been refashioned for mobile use. When using the Volley talent, you may target a 2x4 area, rather than the normal 2x2. Requires 15 Str to wield.</p>",
         "quantity": 1,
         "bulk": 2,

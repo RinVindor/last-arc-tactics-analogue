@@ -1,3 +1,4 @@
+import { useTalent } from "../helpers/talents.mjs";
 import {
   rollWeaponAttack,
   rollWeaponDamage,
@@ -461,6 +462,8 @@ export default class LastArcItem extends Item {
     if (!this.actor) return;
     // A Last Resort (Chapter 17) shares the technick row's Use button.
     if (this.type === "lastResort") return useLastResort(this);
+    // A talent with a Use button (Indomitable — helpers/talents.mjs).
+    if (this.type === "talent") return useTalent(this);
     if (this.type !== "technick") return;
     return rollTechnickUse(this);
   }

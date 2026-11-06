@@ -7,7 +7,10 @@
  *
  * Put one on any actor (a GM-owned NPC works well as a trap holder),
  * target the tokens it affects, and use the Trigger button on its
- * inventory row (see module/helpers/traps.mjs). The attack is rolled
+ * inventory row (see module/helpers/traps.mjs). Place the holder's token
+ * (hidden, if you like) on the trapped square: in combat, an enemy moving
+ * into or out of it offers the holder's owner an Activate Trap button
+ * (module/helpers/trap-activation.mjs). The attack is rolled
  * against each target's Defence; damage is rolled once and applied in
  * full on a hit, or half on a miss where the book says so. Secondary
  * effects (Break Gauge steps, pins, statuses) are listed on the chat card

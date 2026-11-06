@@ -26,13 +26,14 @@ const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
 /**
  * Trigger a trap or hazard against the user's targeted tokens.
  * @param {Item} item  A Gear item with category "trap" or "hazard".
+ * @returns {Promise<boolean>} Whether it was triggered (false if cancelled).
  */
 export async function triggerTrap(item) {
   const trap = item.system.trap ?? {};
   const targets = Array.from(game.user.targets);
   if (!targets.length) {
     ui.notifications?.warn(game.i18n.localize("LASTARC.TrapNoTargets"));
-    return;
+    return false;
   }
 
   let choice;
@@ -53,9 +54,9 @@ export async function triggerTrap(item) {
       }
     });
   } catch (err) {
-    return;
+    return false;
   }
-  if (!choice) return;
+  if (!choice) return false;
 
   const speaker = item.actor ? ChatMessage.getSpeaker({ actor: item.actor }) : { alias: item.name };
   const typeKey = trap.damageType || null;
@@ -114,4 +115,5 @@ export async function triggerTrap(item) {
   if (trap.onHit) lines.push(`<div class="attack-note">${escape(trap.onHit)}</div>`);
   lines.push(`</div>`);
   await ChatMessage.create({ speaker, content: lines.join("") });
+  return true;
 }

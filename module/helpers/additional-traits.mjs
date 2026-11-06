@@ -26,3 +26,16 @@ export function getAdditionalTraitItem(actor, key) {
 export function hasAdditionalTrait(actor, key) {
   return !!getAdditionalTraitItem(actor, key);
 }
+
+/**
+ * Incorporeal right now: the Additional Trait (unless Phase has made the
+ * creature corporeal for a while), or the "incorporeal" status Phase
+ * grants anyone else.
+ * @param {Actor|null} actor
+ * @returns {boolean}
+ */
+export function isIncorporeal(actor) {
+  if (!actor) return false;
+  if (actor.statuses?.has("incorporeal")) return true;
+  return hasAdditionalTrait(actor, "incorporeal") && !actor.statuses?.has("corporeal");
+}

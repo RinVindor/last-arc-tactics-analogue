@@ -67,7 +67,7 @@ export async function endFightDefensively(actor, reasonKey) {
  * diagonal step is 1 either way, so a diagonal shift stays legal. Falls
  * back to diagonals as 1 on a gridless scene.
  */
-function squaresMoved(from, to) {
+export function squaresMoved(from, to) {
   const size = canvas.grid?.size || 100;
   const dest = { x: to.x ?? from.x, y: to.y ?? from.y };
   if (canvas.grid?.measurePath && !canvas.grid.isGridless) {

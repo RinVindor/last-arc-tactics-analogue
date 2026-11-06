@@ -4,14 +4,19 @@ import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "./item.mjs";
 import { CURRENCY_PERSONAL_KEY, getCoinBulkRate } from "../helpers/currencies.mjs";
 import { getActiveRecurringEffects, RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
 import { isImmuneToStatus } from "../helpers/status-immunity.mjs";
-import { hasAdditionalTrait } from "../helpers/additional-traits.mjs";
+import { isIncorporeal } from "../helpers/additional-traits.mjs";
 import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
 import { starSignSkillBonus } from "../helpers/zodiac.mjs";
 import { occupantVehiclePenalty } from "../helpers/vehicle-occupants.mjs";
 import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
-import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty } from "../helpers/gear-rules.mjs";
+import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty, hasFeature } from "../helpers/gear-rules.mjs";
+import { checkActionLimit, actionLimitReason } from "../helpers/action-limits.mjs";
+import { evasiveApplies, keepsAgiWhenFlatFooted, resetTalentUses, isRaging } from "../helpers/talents.mjs";
 import { redirectLinkedDamage } from "../helpers/summoning.mjs";
+
+/** A recovery action in progress: { count } minor actions spent so far. */
+export const RECOVERY_FLAG = "recoveryProgress";
 
 // Fallback used by LastArcActor#_prepareCharacterData when no "class"/
 // "advancedClass" Item is embedded on the actor yet — the old Warrior
@@ -50,6 +55,31 @@ export default class LastArcActor extends Actor {
     const phase = this.getFlag(game.system.id, "dragonphase");
     if (phase && this.system.damageAffinities && (this.system.damageAffinities[phase] ?? "normal") === "normal") {
       this.system.damageAffinities[phase] = "resistant";
+    }
+  }
+
+  /**
+   * Charm (Chapter 8): "Should the creature ... be moved down the Break
+   * Gauge by you or an ally, the effect ends." A higher gauge value is
+   * further down; every path that moves it (damage over the Threshold,
+   * gear, the sheet) is an update, so it's caught here.
+   * @override
+   */
+  async _preUpdate(changed, options, user) {
+    const allowed = await super._preUpdate(changed, options, user);
+    if (allowed === false) return false;
+    const next = foundry.utils.getProperty(changed, "system.breakGauge.value");
+    if (next !== undefined && this.statuses?.has("charmed") && Number(next) > (this.system.breakGauge?.value ?? 0)) {
+      options.lastArcEndCharm = true;
+    }
+    return allowed;
+  }
+
+  /** @override */
+  _onUpdate(changed, options, userId) {
+    super._onUpdate(changed, options, userId);
+    if (options.lastArcEndCharm && userId === game.user.id && this.statuses?.has("charmed")) {
+      this.toggleStatusEffect("charmed", { active: false });
     }
   }
 
@@ -439,7 +469,10 @@ export default class LastArcActor extends Actor {
     }
     system.breakGauge.gearPenalty = gear.penalty;
     system.breakGauge.gearName = gear.name;
-    system.breakGauge.penalty = Math.min(gaugeTier.penalty, aboard.penalty, gear.penalty);
+    // Roused Anger (Viking talent): "While raging, ignore Break Gauge
+    // effects" — the actor's own gauge penalty doesn't apply.
+    const rousedAnger = isRaging(this) && hasTalent("Roused Anger");
+    system.breakGauge.penalty = Math.min(rousedAnger ? 0 : gaugeTier.penalty, aboard.penalty, gear.penalty);
     // Which source set the final penalty, for the sheet's indicator.
     system.breakGauge.penaltySource = system.breakGauge.penalty >= gaugeTier.penalty ? "own"
       : (aboard.penalty <= gear.penalty ? "vehicle" : "gear");
@@ -520,7 +553,8 @@ export default class LastArcActor extends Actor {
       const target = system.defences[key];
       let attrMod = system.attributes[def.attribute].mod;
       if (key === "reflex" && maxAgiBonusCap !== null) attrMod = Math.min(attrMod, maxAgiBonusCap);
-      if (key === "reflex" && isFlatFooted) attrMod = Math.min(attrMod, 0);
+      // Anticipation I (Footpad talent) keeps the Agi bonus while flat-footed.
+      if (key === "reflex" && isFlatFooted && !keepsAgiWhenFlatFooted(this)) attrMod = Math.min(attrMod, 0);
       // Class Defence bonuses don't stack when multiclassing (p.54): use
       // the highest bonus any one class (base or Advanced) grants to this
       // Defence. Unlocked Class Features' own defenceBonus (see above)
@@ -805,13 +839,18 @@ export default class LastArcActor extends Actor {
     // its own skill. It starts from the base skill's untrained total (so
     // every general bonus to Lore or Perform still applies), then adds its
     // own Trained bonus, misc, and any gear bonus for that field. -----
+    // Educated (Academic talent): "+5 bonus to all untrained Lore skills,
+    // or a +2 if trained but not focused."
+    const educated = hasTalent("Educated");
+    const loreFocused = technickItems.some(t => /^Skill Focus \(lore/i.test(t.name));
     system.skillFieldTotals = (system.skillFields ?? []).map((f, index) => {
       const base = system.skills[f.skill];
       if (!base) return { ...f, index, total: 0 };
       const baseTrained = (base.trained && base.isClassSkill) ? LAST_ARC.trainedSkillBonus : 0;
       const label = LAST_ARC.skillFields[f.skill]?.[f.field] ?? f.field;
       const total = base.total - baseTrained + (f.trained ? LAST_ARC.trainedSkillBonus : 0) + (f.misc ?? 0)
-        + skillFieldBonus(this, f.skill, f.field);
+        + skillFieldBonus(this, f.skill, f.field)
+        + ((educated && f.skill === "lore") ? (f.trained ? (loreFocused ? 0 : 2) : 5) : 0);
       return { ...f, index, label, total };
     });
 
@@ -1119,9 +1158,10 @@ export default class LastArcActor extends Actor {
    * @param {boolean} [options.ignoreDR] Skip the Damage Reduction subtraction entirely.
    * @param {boolean} [options.wakesSleeper] Whether this damage wakes a Sleeping target if it deals any (default true).
    * @param {string|null} [options.damageType] A LAST_ARC.damageTypes key to check against system.damageAffinities.
+   * @param {boolean} [options.area] Damage from an area effect (the Evasive talent halves it).
    * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, tempBefore:number, tempAfter:number, absorbedByTemp:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean, affinity:string, immune:boolean}>}
    */
-  async applyDamage(rawAmount, { ignoreDR = false, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false, thresholdBeforeDR = false, noLink = false } = {}) {
+  async applyDamage(rawAmount, { ignoreDR = false, drIgnore = 0, thresholdShift = 0, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false, thresholdBeforeDR = false, noLink = false, area = false } = {}) {
     let affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
     // A slayer weapon "treats" its quarry as weak (gear-rules.mjs#slayerApplies).
     if (forceWeak && affinity !== "immune") affinity = "weak";
@@ -1153,13 +1193,19 @@ export default class LastArcActor extends Actor {
     // physical damage" — applied after Weakness/Resistance, before DR,
     // same ordering as everything else here.
     const PHYSICAL_DAMAGE_TYPES = ["slashing", "piercing", "bludgeoning"];
-    if (hasAdditionalTrait(this, "incorporeal") && PHYSICAL_DAMAGE_TYPES.includes(damageType)) {
+    if (isIncorporeal(this) && PHYSICAL_DAMAGE_TYPES.includes(damageType)) {
       adjustedAmount *= 0.5;
     }
+    // Evasive (Footpad talent): half damage from an area effect that beat
+    // this creature's Ref Defence, in light or no armour, and not while
+    // denied its Agi to Ref (helpers/talents.mjs).
+    const evasive = area && evasiveApplies(this);
+    if (evasive) adjustedAmount *= 0.5;
 
     // Gear rules: extra DR at or below 1/4 HP, or against ranged weapons
     // (helpers/gear-rules.mjs#extraDR).
-    const dr = ignoreDR ? 0 : (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value;
+    // drIgnore: "ignore N DR" (Swordplay's counterattacks), never below 0.
+    const dr = ignoreDR ? 0 : Math.max(0, (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value - drIgnore);
     const damageDealt = Math.max(0, Math.round(adjustedAmount) - dr);
 
     const hp = this.system.resources.hp;
@@ -1179,7 +1225,8 @@ export default class LastArcActor extends Actor {
     const remainingDamage = noLink ? damageDealt - absorbedByTemp : await redirectLinkedDamage(this, damageDealt - absorbedByTemp);
     const hpAfter = Math.max(0, Math.min(hpMax, hpBefore - remainingDamage));
 
-    const threshold = this.system.breakThreshold?.total ?? Infinity;
+    // thresholdShift: "treat the target's Break Threshold as 10 lower" (Estoc's counterattacks).
+    const threshold = (this.system.breakThreshold?.total ?? Infinity) + thresholdShift;
     // Mighty Charge checks the Threshold against the damage before DR.
     const thresholdDamage = thresholdBeforeDR ? Math.round(adjustedAmount) : damageDealt;
     const beatsThreshold = thresholdDamage > 0 && thresholdDamage >= threshold;
@@ -1204,6 +1251,13 @@ export default class LastArcActor extends Actor {
     if (damageDealt > 0 && wakesSleeper && this.statuses?.has("asleep")) {
       await this.toggleStatusEffect("asleep", { active: false });
     }
+    // Charm (Chapter 8): "Should the creature be attacked, take damage, or
+    // be moved down the Break Gauge by you or an ally, the effect ends."
+    // Any damage ends it here (who dealt it isn't tracked); an attack
+    // that misses is a GM call.
+    if (damageDealt > 0 && this.statuses?.has("charmed")) {
+      await this.toggleStatusEffect("charmed", { active: false });
+    }
 
     const lethalRisk = beatsThreshold && (hpBefore <= 0 || hpAfter <= 0);
     if (lethalRisk) await promptLethalBlow(this);
@@ -1221,6 +1275,7 @@ export default class LastArcActor extends Actor {
       gaugeShifted,
       lethalRisk,
       affinity,
+      evasive,
       immune: false
     };
   }
@@ -1462,6 +1517,8 @@ export default class LastArcActor extends Actor {
     if (fullDay && this.getFlag(game.system.id, "summonDaily")) {
       await this.unsetFlag(game.system.id, "summonDaily");
     }
+    // Once-per-day talents (Focused Spell, Indomitable — helpers/talents.mjs).
+    if (fullDay) await resetTalentUses(this, "day");
     // A Last Resort (Chapter 17) can be used once per day.
     if (fullDay && this.getFlag(game.system.id, LAST_RESORT_USED_FLAG)) {
       await this.unsetFlag(game.system.id, LAST_RESORT_USED_FLAG);
@@ -1489,13 +1546,24 @@ export default class LastArcActor extends Actor {
    * once, and is only available if none have been spent yet. Reactions
    * (Block, Counterattack, etc.) don't touch the economy at all.
    *
+   * Statuses that stop the action (asleep, petrified, a paralysed turn,
+   * Fear's lost turn; flat-footed for a reaction) refuse it with their
+   * own warning — see helpers/action-limits.mjs.
+   *
+   * Any action other than a recovery step breaks a recovery action in
+   * progress ("consecutive minor actions"); reactions don't.
+   *
    * @param {"primary"|"secondary"|"minor"|"allOut"|"reaction"} category
+   * @param {object} [options]
+   * @param {boolean} [options.recovery]  This minor action is a recovery step.
    * @returns {Promise<boolean>}  Whether an action was actually available and spent.
    */
-  async spendAction(category) {
+  async spendAction(category, { recovery = false } = {}) {
     const econ = this.system.actionEconomy;
 
+    if (!checkActionLimit(this, category)) return false;
     if (category === "reaction") return true;
+    if (!recovery && this.getFlag(game.system.id, RECOVERY_FLAG)) await this.unsetFlag(game.system.id, RECOVERY_FLAG);
 
     if (category === "primary") {
       if (econ.primaryUsed) return false;
@@ -1550,6 +1618,66 @@ export default class LastArcActor extends Actor {
    * since that resets "before the beginning of your next turn" too
    * (Chapter 10) — the same timing as the action economy reset.
    */
+  /**
+   * Recovery action (Chapter 10): three consecutive minor actions (two
+   * with the Shake it Off technick) move the creature one step up the
+   * Break Gauge. They can run across turns, and anything else the
+   * creature does in between starts the count again (spendAction). Each
+   * call is one of those minor actions; the last one moves the gauge.
+   *
+   * Refused while diseased ("cannot take recovery actions"), at the top
+   * of the gauge, or when every remaining step is persistent (injuries:
+   * "a recovery action will not work if the Break Gauge penalty is
+   * persistent").
+   * @returns {Promise<{count: number, required: number, recovered: boolean}|null>}
+   */
+  async takeRecoveryStep() {
+    const i18n = (key, data) => game.i18n.format(key, data);
+    const gauge = this.system.breakGauge?.value ?? 0;
+    if (this.statuses?.has("diseased")) {
+      ui.notifications?.warn(i18n("LASTARC.RecoveryDiseased", { name: this.name }));
+      return null;
+    }
+    if (gauge <= 0) {
+      ui.notifications?.warn(i18n("LASTARC.RecoveryAtTop", { name: this.name }));
+      return null;
+    }
+    if (gauge <= (this.system.injuries?.persistentSteps ?? 0)) {
+      ui.notifications?.warn(i18n("LASTARC.BreakGaugePersistentBlocked", { name: this.name }));
+      return null;
+    }
+
+    const required = hasFeature(this, "Shake it Off") ? 2 : 3;
+    const count = (this.getFlag(game.system.id, RECOVERY_FLAG)?.count ?? 0) + 1;
+    const spent = await this.spendAction("minor", { recovery: true });
+    if (!spent) {
+      // A status refusal has already warned; otherwise it's the economy.
+      if (!actionLimitReason(this, "minor")) {
+        ui.notifications?.warn(i18n("LASTARC.NoActionAvailable", {
+          name: game.i18n.localize("LASTARC.RecoveryAction"),
+          category: game.i18n.localize(LAST_ARC.actionCategories.minor)
+        }));
+      }
+      return null;
+    }
+
+    const recovered = count >= required;
+    if (recovered) {
+      await this.unsetFlag(game.system.id, RECOVERY_FLAG);
+      await this.shiftBreakGauge(-1);
+    } else {
+      await this.setFlag(game.system.id, RECOVERY_FLAG, { count });
+    }
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: this }),
+      content: `<div class="last-arc-attack"><strong>${this.name}</strong> — ${game.i18n.localize("LASTARC.RecoveryAction")}<div class="attack-note">${
+        recovered
+          ? i18n("LASTARC.RecoveryDone", { name: this.name, label: game.i18n.localize(this.system.breakGauge.label) })
+          : i18n("LASTARC.RecoveryProgress", { count, required })}</div></div>`
+    });
+    return { count, required, recovered };
+  }
+
   async resetActions() {
     await this.unsetFlag(game.system.id, "blocksThisRound");
     // Charging and fighting defensively last until the start of your next turn.
@@ -1559,6 +1687,8 @@ export default class LastArcActor extends Actor {
     await this.unsetFlag(game.system.id, "fightingDefensivelyBenefited");
     await this.unsetFlag(game.system.id, "squaresMovedThisTurn");
     await this.unsetFlag(game.system.id, "rangedAttackThisTurn");
+    // Shift / Disengage movement that doesn't provoke counterattacks.
+    await this.unsetFlag(game.system.id, "nonProvokingSquares");
     // Mighty Strikes lasts until the start of your next turn; Power
     // Attack only to the end of your turn (also cleared then).
     await this.unsetFlag(game.system.id, "mightyStrikes");

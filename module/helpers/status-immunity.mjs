@@ -1,4 +1,4 @@
-import { hasAdditionalTrait } from "./additional-traits.mjs";
+import { isIncorporeal } from "./additional-traits.mjs";
 import { getCreatureCategoryBenefits } from "./creature-category.mjs";
 
 /**
@@ -34,7 +34,7 @@ export function isImmuneToStatus(actor, statusId) {
   // perspective — a single checkbox covers both.
   if (statusId === "disease" && actor.system.statusImmunities?.diseased) return true;
 
-  if (hasAdditionalTrait(actor, "incorporeal") && ["oiled", "drenched", "grabbed"].includes(statusId)) {
+  if (isIncorporeal(actor) && ["oiled", "drenched", "grabbed"].includes(statusId)) {
     return true;
   }
 

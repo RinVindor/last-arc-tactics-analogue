@@ -922,7 +922,7 @@ LAST_ARC.beastNaturalArmorByLevel = [
 // (system.statusImmunitiesOther) rather than a fake checkbox that does
 // nothing.
 LAST_ARC.statusImmunityIds = [
-  "blinded", "confused", "cursedAgony", "cursedExhaustion", "cursedMisfortune",
+  "blinded", "charmed", "confused", "cursedAgony", "cursedExhaustion", "cursedMisfortune",
   "cursedWithering", "cursedDim", "cursedDoom", "diseased", "drenched", "oiled",
   "paralysed", "petrified", "silenced", "asleep", "slowed", "toad", "zombified",
   "poison",
@@ -942,6 +942,7 @@ LAST_ARC.statusImmunityIds = [
 // effect-kind label instead of a condition one.
 LAST_ARC.statusImmunityLabels = {
   blinded: "LASTARC.ConditionBlinded",
+  charmed: "LASTARC.ConditionCharmed",
   confused: "LASTARC.ConditionConfused",
   cursedAgony: "LASTARC.ConditionCurseAgony",
   cursedExhaustion: "LASTARC.ConditionCurseExhaustion",

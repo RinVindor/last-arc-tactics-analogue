@@ -4,6 +4,7 @@ import { getCurrencyDefinitions, CURRENCY_PERSONAL_KEY } from "../helpers/curren
 import { RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
 import { tryRemoveRecurringEffect, triggerRecurringEffect, rollParry, rollShieldBash } from "../dice.mjs";
 import { hasFeature } from "../helpers/gear-rules.mjs";
+import { usableTalentInfo } from "../helpers/talents.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { getSummoningContext, summonAeon, summonElemental, commandSummon, unsummon, resetSummonDaily } from "../helpers/summoning.mjs";
 import { getShapeContext, revertBeastForm } from "../helpers/shapeshift.mjs";
@@ -77,6 +78,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       resetActions: LastArcCharacterSheet.#onResetActions,
       toggleActionSlot: LastArcCharacterSheet.#onToggleActionSlot,
       secondWind: LastArcCharacterSheet.#onSecondWind,
+      recoveryAction: LastArcCharacterSheet.#onRecoveryAction,
       resetSecondWindDay: LastArcCharacterSheet.#onResetSecondWindDay,
       resetSecondWindEncounter: LastArcCharacterSheet.#onResetSecondWindEncounter,
       spendHeroPoint: LastArcCharacterSheet.#onSpendHeroPoint,
@@ -630,9 +632,11 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       }
       const other = game.i18n.localize("LASTARC.TalentTreeOther");
       const bySortLocal = (a, b) => (a.sort ?? 0) - (b.sort ?? 0);
+      // Talents with a Use button carry their uses left (helpers/talents.mjs).
+      const row = (item) => ({ id: item.id, img: item.img, name: item.name, system: item.system, use: usableTalentInfo(this.actor, item.name) });
       return Array.from(groups.entries())
         .sort(([a], [b]) => (a === other) - (b === other))
-        .map(([tree, items]) => ({ tree, items: items.sort(bySortLocal) }));
+        .map(([tree, items]) => ({ tree, items: items.sort(bySortLocal).map(row) }));
     })();
     context.talentPicksAvailable = system.talentPicksAvailable ?? 0;
     context.talentPicksUsed = system.talentPicksUsed ?? 0;
@@ -820,6 +824,14 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       active: index === system.breakGauge.value,
       filled: index <= system.breakGauge.value
     }));
+    // Recovery action progress (Chapter 10): "2/3" while one is underway.
+    const recoveryRequired = hasFeature(this.actor, "Shake it Off") ? 2 : 3;
+    const recoveryCount = this.actor.getFlag(game.system.id, "recoveryProgress")?.count ?? 0;
+    context.recovery = {
+      available: system.breakGauge.value > 0,
+      label: recoveryCount ? `${recoveryCount}/${recoveryRequired}` : "",
+      hint: game.i18n.format("LASTARC.RecoveryHint", { required: recoveryRequired })
+    };
 
     // Status Immunities (Chapter 16 statblock line, e.g. "Immunity
     // Paralysis, Poison") — meaningful on all 3 actor types (schema.
@@ -1653,6 +1665,11 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
   static #onSecondWind() {
     this.actor.takeSecondWind();
+  }
+
+  /** One minor action of a Recovery action — see LastArcActor#takeRecoveryStep. */
+  static #onRecoveryAction() {
+    this.actor.takeRecoveryStep();
   }
 
   /**

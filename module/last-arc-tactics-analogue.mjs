@@ -56,6 +56,8 @@ import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN
 import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets } from "./helpers/sheet-theme.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
 import { startOfTurnGear } from "./helpers/gear-rules.mjs";
+import { expireCasterTimedStatuses } from "./helpers/spell-conditions.mjs";
+import { startOfTurnActionLimits } from "./helpers/action-limits.mjs";
 import { triggerRecurringEffect } from "./dice.mjs";
 import { registerItemPilesIntegration } from "./helpers/item-piles-integration.mjs";
 import { registerLethalBlowHooks } from "./helpers/injuries.mjs";
@@ -68,11 +70,14 @@ import {
   checkSleepEndOfTurn,
   checkFastHealingStartOfTurn
 } from "./helpers/status-checks.mjs";
+import { expireTalentTempHp, resetTalentUses, tickTalentStates, endTalentStates } from "./helpers/talents.mjs";
 import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, syncSharedPool, getSummoningContext, startOfSummonerTurn, endEncounterMinions } from "./helpers/summoning.mjs";
 import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, shapeOwner } from "./helpers/shapeshift.mjs";
 import LastArcSummonMenu from "./apps/summon-menu.mjs";
 import LastArcShapeMenu from "./apps/shape-menu.mjs";
 import { registerFightDefensivelyHooks } from "./helpers/fight-defensively.mjs";
+import { registerCounterattackSetting, registerCounterattackHooks } from "./helpers/counterattacks.mjs";
+import { registerTrapActivationHooks } from "./helpers/trap-activation.mjs";
 import { refreshOccupants } from "./helpers/vehicle-occupants.mjs";
 
 Hooks.once("init", async () => {
@@ -184,6 +189,7 @@ Hooks.once("init", async () => {
   // defensively, shooting into melee) — a per-player preference, since
   // some players would rather always shift-click past it.
   registerRollOptionsSetting();
+  registerCounterattackSetting();
 
   // ----- Optional Rules (Chapter 17) -----
   // Aetheryte Shards, Last Resorts and the Zodiac System, each a world
@@ -368,9 +374,9 @@ Hooks.once("init", async () => {
   // being Grabbed (it's really just a prerequisite flag other technicks
   // check for), so rather than track it as a separate status, the
   // Grapple action simply re-applies/confirms Grabbed.
-  // Note: "can't fight, cast, or perform defensively" while grabbed isn't
-  // enforced automatically — there's no action-blocking hook in this
-  // system yet, so that part is a manual table reminder for now.
+  // "Can't fight, cast, or perform defensively": the roll options dialog
+  // won't cast or perform defensively, and helpers/action-limits.mjs
+  // refuses the Fight Defensively action.
   registerStatusEffect({
     id: "grabbed",
     name: "LASTARC.ConditionGrabbed",
@@ -412,8 +418,7 @@ Hooks.once("init", async () => {
   // express, so it's handled directly in actor.mjs's Reflex Defence
   // calc (checking actor.statuses for "flatFooted"/"petrified"/"asleep"
   // there) — same pattern as Prone's incoming-attack modifier above.
-  // The reaction restriction is a manual table reminder, same as
-  // Grabbed's action restriction.
+  // The reaction restriction is enforced by helpers/action-limits.mjs.
   registerStatusEffect({
     id: "flatFooted",
     name: "LASTARC.ConditionFlatFooted",
@@ -559,9 +564,7 @@ Hooks.once("init", async () => {
   // any healing gain (see LastArcActor#applyHealing and
   // #restAndRecover) rather than an ActiveEffect change, since it's a
   // behavior (ignore all healing), not a flat modifier. "Cannot take
-  // recovery actions" isn't enforced — this system doesn't automate
-  // recovery actions (3 consecutive minor actions to move up the Break
-  // Gauge) at all yet, so it's a reminder only.
+  // recovery actions" is enforced in LastArcActor#takeRecoveryStep.
   registerStatusEffect({
     id: "diseased",
     name: "LASTARC.ConditionDiseased",
@@ -601,8 +604,8 @@ Hooks.once("init", async () => {
   // Petrify: flat-footed, no actions, not helpless; a creature petrified
   // for a full hour dies. The flat-footed half is automated the same
   // way as the Flat-Footed status itself (actor.mjs's Reflex Defence
-  // calc checks for "petrified" directly). The action-block and the
-  // 1-hour death timer aren't automated — the latter runs on real
+  // calc checks for "petrified" directly). The action-block is enforced by
+  // helpers/action-limits.mjs; the 1-hour death timer isn't automated — the latter runs on real
   // elapsed world time rather than combat turns, which this system has
   // no existing hook for — so both are GM-tracked reminders.
   registerStatusEffect({
@@ -630,8 +633,8 @@ Hooks.once("init", async () => {
   // on damage is automated in actor.mjs's applyDamage (skipped for
   // poison/recurring-effect damage via its own wakesSleeper:false —
   // see dice.mjs's rollPoisonEffect). 25% chance to end at the end of
-  // each turn — see checkSleepEndOfTurn. The action-block itself is a
-  // reminder, same as Petrify/Paralysis.
+  // each turn — see checkSleepEndOfTurn. The action-block is enforced by
+  // helpers/action-limits.mjs, same as Petrify/Paralysis.
   registerStatusEffect({
     id: "asleep",
     name: "LASTARC.ConditionAsleep",
@@ -690,6 +693,43 @@ Hooks.once("init", async () => {
     img: "systems/last-arc-tactics-analogue/assets/icons/statuses/zombify.png"
   });
 
+  // Charm (Chapter 8, the Charm spell): treats the caster's allies as
+  // its allies and their enemies as its enemies. Who it fights for is
+  // the GM's to run; immunity to mind effects is automated in
+  // helpers/spell-conditions.mjs, and it ends on damage or on moving
+  // down the Break Gauge (LastArcActor#applyDamage / #_preUpdate).
+  registerStatusEffect({
+    id: "charmed",
+    name: "LASTARC.ConditionCharmed",
+    img: "icons/svg/angel.svg"
+  });
+
+  // Encumbered (Chapter 10, applied by the Gravity spell): the same
+  // condition heavy armour and overloaded Bulk give. A marker for now,
+  // like the sheet's own Bulk "Encumbered" label.
+  registerStatusEffect({
+    id: "encumbered",
+    name: "LASTARC.ConditionEncumbered",
+    img: "icons/svg/downgrade.svg"
+  });
+
+  // Incorporeal (the Phase spell): the creature counts as having the
+  // Incorporeal Additional Trait — half physical damage, immune to oil,
+  // drench and grabbed, Agi for unarmed attacks — through
+  // helpers/additional-traits.mjs's isIncorporeal. Corporeal is Phase
+  // cast on a creature that already has the trait: it loses it for the
+  // spell's duration.
+  registerStatusEffect({
+    id: "incorporeal",
+    name: "LASTARC.ConditionIncorporeal",
+    img: "icons/svg/aura.svg"
+  });
+  registerStatusEffect({
+    id: "corporeal",
+    name: "LASTARC.ConditionCorporeal",
+    img: "icons/svg/cancel.svg"
+  });
+
   console.log("Last Arc: Tactics Analogue | Ready");
 });
 
@@ -739,6 +779,12 @@ registerItemPilesIntegration();
 
 // Fight Defensively: movement past a shift (1 square) ends it.
 registerFightDefensivelyHooks();
+
+// Counterattacks: offer one when a token leaves a threatened square or
+// takes a provoking action (helpers/counterattacks.mjs).
+registerCounterattackHooks();
+// Activate Trap prompts when an enemy moves into or out of a trapped square.
+registerTrapActivationHooks();
 
 /**
  * Combat Tracker integration (Chapter 10): automatically reset the
@@ -881,6 +927,15 @@ Hooks.on("updateCombat", async (combat, changed) => {
   const actor = combat.combatant?.actor;
   if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
 
+  // "Until the start of your next turn" statuses this actor's spells
+  // put on others (helpers/spell-conditions.mjs) end now.
+  await expireCasterTimedStatuses(combat, actor);
+  // Talent temporary HP "until the start of your next turn" (Seraph's Pact).
+  await expireTalentTempHp(actor);
+  // Talent states (Rage, Effusion, Flourishes, Samba...) count down.
+  await tickTalentStates(actor);
+  // Fear's "no actions on its next turn" takes hold now (helpers/action-limits.mjs).
+  await startOfTurnActionLimits(actor);
   await checkConfusionStartOfTurn(actor);
   await checkParalysisStartOfTurn(actor);
   await checkDoomCountdown(actor);
@@ -939,6 +994,10 @@ Hooks.on("combatStart", async (combat) => {
   for (const actor of actors) {
     await actor.update({ "system.secondWind.usedThisEncounter": 0 });
   }
+  // Once-per-encounter talents (Spell Mastery's Focused Spell).
+  for (const actor of new Set(combat.combatants.map(c => c.actor).filter(Boolean))) {
+    await resetTalentUses(actor, "encounter");
+  }
 });
 
 /**
@@ -953,6 +1012,8 @@ Hooks.on("deleteCombat", async (combat) => {
   }
   for (const actor of combat.combatants.map(c => c.actor)) {
     if (actor?.getFlag(game.system.id, "gearPersistentSteps")) await actor.unsetFlag(game.system.id, "gearPersistentSteps");
+    if (actor) await resetTalentUses(actor, "encounter");
+    if (actor) await endTalentStates(actor);
   }
 });
 
