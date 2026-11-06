@@ -55,7 +55,11 @@ export const PHYSICAL_TYPES = ["slashing", "piercing", "bludgeoning"];
  *  noChargeBlockPenalty {}                                         the wearer's Blocks build no penalty during a mounted charge
  *  defenceVsUnseat   {value}                                        the wearer's Fort against Unseat
  *  unseatAnyAttack   {}                                             Unseat applies to this weapon's attacks, not just counterattacks
+ *  counterBreakThreshold {value}                                   this weapon's counterattacks treat the target's Break Threshold as `value` higher (Estoc: -10)
+ *  counterExplodeDice {value}                                       each exploding die on this weapon's counterattacks adds `value` dice (Fencing Sabre: 2)
+ *  chargeCounter     {}                                             the wielder may counterattack a creature that charges into its reach (Boar Spear)
  *  volleyStep        {value}                                        this weapon's Volley penalty is `value` steps better
+ *  volleyArea        {width, height}                                this weapon's Volley may target a width x height area instead of 2x2 (Comitatus)
  *  ammoSaver         {rapidShotMp, volleyMp}                        spend MP to fire Rapid Shot / Volley with 1 ammunition
  *  parryBonus        {value}                                        this weapon's parry rolls
  *  parryBreak        {margin}                                       a parry with this weapon that beats a weapon attack by margin breaks it a step
@@ -88,7 +92,8 @@ export const KINDS = [
   "breakOnNatural1", "blockPenalty", "poisonAttack", "performDefensive", "severedArm", "skillField", "situationalSkill",
   "stackingCrit", "rerollNatural1", "mountedRangedStep", "fightDefensively", "reachAdjacentStep", "chargeDice",
   "chargeDieSize", "breakPerExplosion", "altDamageType", "noChargeBlockPenalty", "defenceVsUnseat", "unseatAnyAttack",
-  "volleyStep", "ammoSaver", "parryBonus", "parryBreak", "shieldBashDice", "shieldBashType", "noShieldBashMounted",
+  "counterBreakThreshold", "counterExplodeDice", "chargeCounter",
+  "volleyStep", "volleyArea", "ammoSaver", "parryBonus", "parryBreak", "shieldBashDice", "shieldBashType", "noShieldBashMounted",
   "damageDiceTaken", "explosionDiceTaken", "performHeal", "persistentBreakOnNatural1", "performSilenced",
   "blockReroll", "blockBreakChance", "blockNoPenaltyOnNatural", "cursedTurnLoss", "startTempHp", "spellEvasion",
   "slayer", "weakWhenAiming", "twinShot", "stealthSnipe", "spellBreakRecovery", "blockReflect"

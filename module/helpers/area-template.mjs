@@ -121,6 +121,38 @@ function targetTokensInRegion(region) {
 }
 
 /**
+ * Let the user place a Region preview, then auto-target every token
+ * inside it. Shared by placeAreaTemplate (spells, performances, inhaled
+ * poisons) and placeSquareAreaTemplate (area weapon attacks).
+ * @param {string} name     The Region's name.
+ * @param {object} shape    A single shapes[] entry (see buildShapeData).
+ * @param {string} itemUuid The item the template was placed for.
+ * @returns {Promise<{region: RegionDocument, targeted: Token[]}|null>}  null if cancelled.
+ */
+async function placeRegionAndTarget(name, shape, itemUuid) {
+  const region = await canvas.regions.placeRegion({
+    name,
+    color: game.user.color,
+    shapes: [shape],
+    visibility: CONST.REGION_VISIBILITY.ALWAYS,
+    highlightMode: "coverage",
+    displayMeasurements: true,
+    flags: { [SYSTEM_ID]: { areaTemplate: { userId: game.user.id, itemUuid } } }
+  });
+
+  if (!region) return null;
+
+  const targeted = targetTokensInRegion(region);
+  if (targeted.length) {
+    ui.notifications?.info(game.i18n.format("LASTARC.AreaTemplateTargeted", {
+      count: targeted.length,
+      names: targeted.map(t => t.name).join(", ")
+    }));
+  }
+  return { region, targeted };
+}
+
+/**
  * Place an area-of-effect Region for a spell or performance item, using
  * its system.area {shape, size (in squares)}, then auto-target every
  * token that ends up inside it. No-ops with a warning if the item has no
@@ -141,26 +173,36 @@ export async function placeAreaTemplate(item) {
     return null;
   }
 
-  const shape = buildShapeData(item);
-  const region = await canvas.regions.placeRegion({
-    name: item.name,
-    color: game.user.color,
-    shapes: [shape],
-    visibility: CONST.REGION_VISIBILITY.ALWAYS,
-    highlightMode: "coverage",
-    displayMeasurements: true,
-    flags: { [SYSTEM_ID]: { areaTemplate: { userId: game.user.id, itemUuid: item.uuid } } }
-  });
+  const placed = await placeRegionAndTarget(item.name, buildShapeData(item), item.uuid);
+  return placed?.region ?? null;
+}
 
-  if (!region) return null;
-
-  const targeted = targetTokensInRegion(region);
-  if (targeted.length) {
-    ui.notifications?.info(game.i18n.format("LASTARC.AreaTemplateTargeted", {
-      count: targeted.length,
-      names: targeted.map(t => t.name).join(", ")
-    }));
+/**
+ * Place a rectangular area of `width` x `height` squares for an area
+ * weapon attack (Volley's 2x2, Comitatus' 2x4, Barrage's single square,
+ * a Bombard's 2x2), then auto-target every token inside it. The preview
+ * snaps to the grid and the mouse wheel rotates it, like every other
+ * placeRegion preview (a 2x4 area can be turned to run either way).
+ *
+ * @param {Item} item  The weapon or artillery Item making the attack.
+ * @param {object} [size]
+ * @param {number} [size.width]   Squares across.
+ * @param {number} [size.height]  Squares down.
+ * @returns {Promise<{region: RegionDocument, targeted: Token[]}|null>}
+ *   null if there is no scene to draw on (a warning is shown) or the
+ *   user cancelled the placement.
+ */
+export async function placeSquareAreaTemplate(item, { width = 2, height = 2 } = {}) {
+  if (!canvas?.ready || !canvas.scene) {
+    ui.notifications?.warn(game.i18n.localize("LASTARC.NoActiveScene"));
+    return null;
   }
-
-  return region;
+  const gridSize = canvas.scene.grid.size || 100;
+  const shape = {
+    type: "rectangle", x: 0, y: 0,
+    width: Math.max(1, width) * gridSize,
+    height: Math.max(1, height) * gridSize,
+    rotation: 0
+  };
+  return placeRegionAndTarget(item.name, shape, item.uuid);
 }

@@ -1105,6 +1105,15 @@ a.gauge-step {
   font-weight: bold;
 }
 
+.break-gauge-info .gauge-recover {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.break-gauge-info .gauge-recover:hover {
+  text-shadow: 0 0 6px var(--color-shadow-primary, #ff6400);
+}
+
 .secondary-stats {
   display: flex;
   gap: 12px;

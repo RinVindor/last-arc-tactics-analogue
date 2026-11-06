@@ -56,8 +56,8 @@ export default class LastArcArtilleryData extends foundry.abstract.TypeDataModel
       capacity: new NumberField({ required: true, integer: true, initial: 1, min: 0 }),
 
       // A Bombard's "targets all creatures in a 2x2 square... an area
-      // attack" — reference only (this system's area-effect templates
-      // are placed manually, same as a Spell's own itemPlaceTemplate).
+      // attack" — when set, rollArtilleryAttack places a 2x2 area on the
+      // scene and rolls against every token inside it (can't crit).
       isAreaAttack: new BooleanField({ required: true, initial: false }),
 
       // A Swivel Gun's "treats cumulative size penalties as -2 rather

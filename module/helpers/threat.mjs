@@ -22,6 +22,7 @@
 
 import { LAST_ARC } from "./config.mjs";
 import { performDefensiveOverride } from "./gear-rules.mjs";
+import { noCastDefensivelyPenalty } from "./talents.mjs";
 
 const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
 
@@ -92,7 +93,10 @@ export function threatReach(token) {
   const meleeWeapons = actor.items.filter(i => i.type === "weapon" && i.system.equipped && !i.system.ranged);
   const naturalAttacks = actor.items.filter(i => i.type === "naturalAttack" && i.system.attackType && i.system.attackType !== "none");
   const brawler = hasTechnick(actor, "Brawler I");
-  if (!meleeWeapons.length && !naturalAttacks.length && !brawler) return 0;
+  // Shield Bash: "you may now make counterattacks with your shield".
+  const shieldBasher = hasTechnick(actor, "Shield Bash")
+    && actor.items.some(i => i.type === "armor" && i.system.category === "shield" && i.system.equipped);
+  if (!meleeWeapons.length && !naturalAttacks.length && !brawler && !shieldBasher) return 0;
 
   const footprint = Math.max(1, Math.round(Math.max(token.document.width ?? 1, token.document.height ?? 1)));
   const fromWeapons = meleeWeapons.reduce((best, w) => Math.max(best, weaponReach(w)), 1);
@@ -121,14 +125,17 @@ export function squaresBetween(a, b) {
 
 /**
  * Every active enemy token whose threatened area covers this token.
- * @param {Token} token
+ * The token can also be a stand-in `{document: {id, x, y, width, height,
+ * disposition}, actor}` for where a token used to be, which is how a
+ * move out of a threatened square is checked (helpers/counterattacks.mjs).
+ * @param {Token|object} token
  * @returns {Array<{token: Token, name: string, disruptive: boolean}>}
  */
 export function findThreateningTokens(token) {
   if (!token || !canvas?.ready) return [];
   const threats = [];
   for (const other of canvas.tokens.placeables) {
-    if (other === token || !other.actor || other.actor === token.actor) continue;
+    if (other === token || other.document.id === token.document?.id || !other.actor || other.actor === token.actor) continue;
     if (other.document.hidden) continue;
     if (!areEnemies(token, other) || !isActive(other)) continue;
     const reach = threatReach(other);
@@ -229,6 +236,9 @@ export function findFlankingAllies(attackerToken, targetToken) {
  */
 export function defensivePenalty({ actor, kind, method = "instrument", threats = [] }) {
   if (!threats.length) return 0;
+  // Verdant Force I (Shapeshifter talent): no penalty for casting
+  // defensively while in Beast Shape.
+  if (kind === "spell" && noCastDefensivelyPenalty(actor)) return 0;
   let base = kind === "spell" ? -5 : (LAST_ARC.performMethods[method]?.meleePenalty ?? -5);
   // Gear rules: an instrument that softens performing defensively
   // (Meister's Rebec: -2 instead of -5).
