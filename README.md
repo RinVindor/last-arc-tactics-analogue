@@ -77,7 +77,19 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
   dragons). Only one pet or summon at a time. A pet is kept as its own actor,
   rises to the companion level as its owner levels, and uses the owner's Will
   Defence when it is higher. The same button commands or releases it. Guardian
-  Beast, Dragonheart, Wardscale and Dragon Surge are automated.
+  Beast, Dragonheart, Wardscale and Dragon Surge are automated. With Familiar,
+  buffs and penalties from outside (talent marks, effects made by hand) are
+  copied between you and your pet, without stacking and without statuses.
+- **Riding** — a Mount / Dismount button on the Tame menu and the Token HUD
+  rides your pet or a mount you control (one size larger, adjacent): a
+  secondary action, or Fast Mount for a minor action and DC 20 Ride, both
+  provoking. Rider and mount share a space, the mount's speed, and one turn's
+  actions (the mount's own turn is skipped), and moving either token moves
+  both. The mounted ranged penalty and the size penalties of Reach Weapons &
+  Mounts apply on their own. A mount going down or prone throws its rider
+  (Soft Fall is rolled), and Unseat ends the ride. Mounted Combat is offered
+  when the mount is hit, and works for a pet dragon in range with Wyrmtamer
+  and Steady Wing.
 - **Spell actions** — Abyssal Drain (with Dark Harvest), Mana Tap, Execration,
   Mana Wall, Spelleater, Dual Cast and Swift Spell have Use buttons on the
   Classes tab, and Counterspell is offered on counterattack cards, even

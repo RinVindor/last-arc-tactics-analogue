@@ -73,7 +73,8 @@ import {
 import { expireTalentTempHp, resetTalentUses, tickTalentStates, endTalentStates } from "./helpers/talents.mjs";
 import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, syncSharedPool, getSummoningContext, startOfSummonerTurn, endEncounterMinions, registerGMOps, endOfSummonerTurn } from "./helpers/summoning.mjs";
 import { TALENT_GM_OPS, tickSourceMarks, triggerTalentDots, endEncounterMarks, updateTerrorise } from "./helpers/talent-marks.mjs";
-import { PET_GM_OPS, PET_FLAG, PET_OF_FLAG, syncPetLevel, dragonheart, wardscale } from "./helpers/pets.mjs";
+import { PET_GM_OPS, PET_FLAG, PET_OF_FLAG, syncPetLevel, dragonheart, wardscale, registerFamiliarHooks } from "./helpers/pets.mjs";
+import { RIDING_GM_OPS, registerRidingHooks } from "./helpers/riding.mjs";
 import { registerGuardHooks, expireNextTurnPools, endEncounterPools } from "./helpers/guard-talents.mjs";
 import { expirePrayer, divineIntervention } from "./helpers/perform-talents.mjs";
 import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, shapeOwner } from "./helpers/shapeshift.mjs";
@@ -743,7 +744,10 @@ Hooks.once("init", async () => {
 Hooks.once("ready", () => registerSummoningSocket());
 // Talent marks and damage over time on creatures the user doesn't own
 // go through the same GM relay (helpers/talent-marks.mjs).
-Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS }));
+Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS, ...RIDING_GM_OPS }));
+// Riding a pet or mount (helpers/riding.mjs), and Familiar's shared buffs (helpers/pets.mjs).
+registerRidingHooks();
+registerFamiliarHooks();
 // "Block for" buttons on Shield Ally cards (helpers/guard-talents.mjs).
 Hooks.once("init", () => registerGuardHooks());
 // Divine Intervention: an ally under a Bishop's oratory drops to 0 HP (helpers/perform-talents.mjs).

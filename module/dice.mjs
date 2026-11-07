@@ -30,6 +30,7 @@ import {
   stabAndGrabAllowed, mugThreshold, offerLancet
 } from "./helpers/talent-marks.mjs";
 import { guardianBeast } from "./helpers/pets.mjs";
+import { offerMountedCombat, mountedSizePenalty, useMountedCombat } from "./helpers/riding.mjs";
 import { afterIncomingAttack, afterMeleeDamage, afterParry, afterOwnBlock, useDodge } from "./helpers/guard-talents.mjs";
 import { performOptions, spendPerformOptions, afterPerformResolved, finaleBlocked, tenutoNote } from "./helpers/perform-talents.mjs";
 
@@ -306,6 +307,8 @@ async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier = 0, f
     if (fixedDefence === null && ["hit", "critical"].includes(outcome)) await onAttackHit(actor, targetActor);
     // Guardian Beast: attacking the owner from within the pet's reach provokes it.
     if (fixedDefence === null) await guardianBeast(actor, targetActor);
+    // Mounted Combat: the rider (or a Wyrmtamer's owner) may avoid a hit on the mount (helpers/riding.mjs).
+    if (fixedDefence === null) await offerMountedCombat(actor, targetActor, outcome);
     // Opportunist and Shield Ally (helpers/guard-talents.mjs).
     if (fixedDefence === null) await afterIncomingAttack(actor, targetActor, outcome, { isArea });
   }
@@ -1550,6 +1553,10 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   let mountedPenalty = (ranged && actor.system.mounted) ? (actor.system.mountedRangedPenalty ?? 0) : 0;
   mountedPenalty = stepPenalty(mountedPenalty, itemRuleSum(weapon, "mountedRangedStep"));
   if (mountedPenalty) notes.push(i18n("LASTARC.AtkNoteMounted", { penalty: signed(mountedPenalty) }));
+  // Reach Weapons & Mounts (p.170): a size gap between a mount and the
+  // creature on the other end of a melee attack (helpers/riding.mjs).
+  const mountedSize = (!ranged && firstTarget?.actor) ? mountedSizePenalty(actor, firstTarget.actor, weapon).penalty : 0;
+  if (mountedSize) notes.push(i18n("LASTARC.AtkNoteMountedSize", { penalty: signed(mountedSize) }));
 
   // A reach weapon against an adjacent target: -5, -2 with Pole Fighter,
   // a step better again with Brandestoc.
@@ -1587,7 +1594,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const attackArgs = {
     actor,
     // Double Hand: a 1-handed or light weapon used with the 2-handed skill.
-    skillTotal: ((doubleHand ? actor.system.weaponSkills.twoHanded : skill)?.total ?? 0) + categoryPenalty + dualWieldPenalty + mountedPenalty + reachPenalty,
+    skillTotal: ((doubleHand ? actor.system.weaponSkills.twoHanded : skill)?.total ?? 0) + categoryPenalty + dualWieldPenalty + mountedPenalty + mountedSize + reachPenalty,
     modifier: (weapon.system.totalAtkBonus ?? weapon.system.materialAtkBonus ?? 0) + rollOptions.modifier + optionModifier,
     attackerName: actor.name,
     isRanged: ranged,
@@ -3236,6 +3243,8 @@ export async function rollTechnickUse(technick) {
   if (technick.name === "Channel") return useChannel(technick);
   // Dodge is rolled against the incoming attack, with Inquartata (helpers/guard-talents.mjs).
   if (technick.name === "Dodge") return useDodge(technick);
+  // Mounted Combat is rolled against the attack on your mount (helpers/riding.mjs).
+  if (technick.name === "Mounted Combat") return useMountedCombat(technick);
 
   const system = technick.system;
   const cost = system.manaCost ?? 0;

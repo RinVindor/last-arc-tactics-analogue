@@ -15,6 +15,7 @@ import { checkActionLimit, actionLimitReason } from "../helpers/action-limits.mj
 import { evasiveApplies, keepsAgiWhenFlatFooted, resetTalentUses, isRaging } from "../helpers/talents.mjs";
 import { exposedDrIgnore, clemencyFor } from "../helpers/talent-marks.mjs";
 import { redirectLinkedDamage } from "../helpers/summoning.mjs";
+import { ridingMount, mountRider } from "../helpers/riding.mjs";
 
 /** A recovery action in progress: { count } minor actions spent so far. */
 export const RECOVERY_FLAG = "recoveryProgress";
@@ -964,6 +965,14 @@ export default class LastArcActor extends Actor {
         }
       }
     }
+
+    // Riding (helpers/riding.mjs): "If you are mounted..., use the base
+    // speed of the mount" — the mount's own speeds, after its own
+    // Slow or injuries, in place of the rider's.
+    const mount = (typeof game !== "undefined" && game.ready) ? ridingMount(this) : null;
+    if (mount && mount !== this && mount.system?.speed) {
+      for (const key of Object.keys(LAST_ARC.movementTypes)) system.speed[key] = mount.system.speed[key] ?? 0;
+    }
   }
 
   /* -------------------------------------------- */
@@ -1600,6 +1609,11 @@ export default class LastArcActor extends Actor {
 
     if (!checkActionLimit(this, category)) return false;
     if (category === "reaction") return true;
+    // A ridden mount shares its rider's action economy (Riding Mounts,
+    // p.138): "Rider uses secondary action to move mount, thus consuming
+    // the mount's secondary action" — and the other way around.
+    const rider = mountRider(this);
+    if (rider && rider !== this && rider.isOwner && rider.system?.actionEconomy) return rider.spendAction(category, { recovery });
     if (!recovery && this.getFlag(game.system.id, RECOVERY_FLAG)) await this.unsetFlag(game.system.id, RECOVERY_FLAG);
 
     if (category === "primary") {

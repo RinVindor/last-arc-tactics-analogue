@@ -38,8 +38,29 @@
  * Beast (an enemy within the pet's reach attacking the owner provokes a
  * counterattack from it, once per turn), Dragonheart (once per day the
  * pet dragon heals instead of dropping at 0 HP) and Wardscale (once per
- * encounter it may ignore a step down the Break Gauge). Familiar, Steady
- * Wing and Wyrmtamer's Mounted Combat stay as text.
+ * encounter it may ignore a step down the Break Gauge).
+ *
+ * Riding the pet ("You may use the tamed beast as a mount"), and the
+ * Mounted Combat technick with Wyrmtamer and Steady Wing, are in
+ * helpers/riding.mjs; the Tame menu has a Mount / Dismount button.
+ *
+ * Familiar: "Any numerical buffs, bonuses, or penalties granted to you
+ * by performances, spells, etc. are automatically shared with your pet.
+ * Likewise, any such effects provided to your pet are automatically
+ * shared with you. Should both you and your pet be affected by an area
+ * effect, it does not stack. Status effects are not shared." GM side,
+ * an Active Effect on the owner or the pet is copied to the other one
+ * (named "... (Familiar)", flags[sys].familiarCopy {sourceUuid, key})
+ * and follows the original: changed with it, and gone with it. Shared
+ * are effects with a number in their changes that come from outside the
+ * creature: talent marks (Fascinate, Terrorise...) and effects made by
+ * hand or by modules. Not shared: statuses, the creature's own gear and
+ * talent states (Rage...), and the system's turn effects (charging,
+ * fighting defensively). An effect the other one already has (the same
+ * name and origin, or the same talent mark from the same source) isn't
+ * copied again, and a copy gives way when the same effect then lands
+ * on that creature itself. Temporary HP (Prayer...) isn't an effect and
+ * stays by hand.
  */
 
 import { LAST_ARC } from "./config.mjs";
@@ -51,6 +72,7 @@ import { runAsGM } from "./summoning.mjs";
 import { promptForActor, currentTurnKey } from "./counterattacks.mjs";
 import { rollD20Contested, postD20Roll } from "../dice.mjs";
 import { situationalSkillRules } from "./gear-rules.mjs";
+import { ridingMount, toggleRide, RIDING_FLAG } from "./riding.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -147,6 +169,7 @@ export const PET_GM_OPS = {
     await pet.setFlag(SYS(), PET_OF_FLAG, owner.uuid);
     await owner.setFlag(SYS(), PET_FLAG, { actorId: pet.id, name: pet.name });
     const gained = await raisePetLevel(owner, pet);
+    await syncFamiliar(owner);
     return { actorId: pet.id, gained };
   },
 
@@ -154,6 +177,7 @@ export const PET_GM_OPS = {
   async releasePet({ summonerUuid }) {
     const owner = await fromUuid(summonerUuid);
     const pet = getPet(owner);
+    if (owner && pet) await removeFamiliarCopies(owner, pet);
     if (pet) await pet.unsetFlag(SYS(), PET_OF_FLAG);
     if (owner) await owner.unsetFlag(SYS(), PET_FLAG);
     return true;
@@ -197,6 +221,9 @@ export async function useTame(item) {
   if (!pet) return tameTarget(owner);
   const buttons = [{ action: "command", label: i18n("LASTARC.PetCommand"), default: true }];
   if (isDragon(pet) && hasTalent(owner, "Dragon Surge")) buttons.push({ action: "surge", label: "Dragon Surge" });
+  // Tame: "You may use the tamed beast as a mount" (helpers/riding.mjs).
+  const riding = !!owner.getFlag(SYS(), RIDING_FLAG);
+  buttons.push({ action: "ride", label: i18n(riding ? "LASTARC.RideDismount" : "LASTARC.RideMount") });
   buttons.push({ action: "release", label: i18n("LASTARC.PetRelease") });
   let choice;
   try {
@@ -210,6 +237,7 @@ export async function useTame(item) {
   }
   if (choice === "command") return commandPet(owner, pet, { surge: false });
   if (choice === "surge") return commandPet(owner, pet, { surge: true });
+  if (choice === "ride") return toggleRide(owner, { mountToken: getActorToken(pet) });
   if (choice === "release") {
     if (!(await confirmPrompt(i18n("LASTARC.PetRelease"), i18n("LASTARC.PetReleaseConfirm", { name: pet.name })))) return null;
     await runAsGM("releasePet", { summonerUuid: owner.uuid });
@@ -338,7 +366,9 @@ async function tameTarget(owner) {
  */
 async function commandPet(owner, pet, { surge = false } = {}) {
   if (surge) {
-    if (owner.system.mounted) { ui.notifications?.warn(i18n("LASTARC.PetSurgeMounted")); return null; }
+    // "No effect while you're mounted on your pet dragon" (the bare toggle counts when no ride is linked).
+    const mountedOn = ridingMount(owner);
+    if (mountedOn === pet || (!mountedOn && owner.system.mounted)) { ui.notifications?.warn(i18n("LASTARC.PetSurgeMounted")); return null; }
     if (talentUsesSpent(owner, "dragonSurge", "encounter") >= 1) { ui.notifications?.warn(i18n("LASTARC.TalentNoUsesLeft", { talent: "Dragon Surge", name: owner.name })); return null; }
   }
   const category = surge ? "minor" : "primary";
@@ -404,4 +434,161 @@ export async function wardscale(pet, before) {
   await spendTalentUse(owner, "wardscale", "encounter");
   await pet.update({ "system.breakGauge.value": before });
   await chat(owner, "Wardscale", [i18n("LASTARC.PetWardscale", { name: pet.name })]);
+}
+
+/* -------------------------------------------- */
+/*  Familiar                                     */
+/* -------------------------------------------- */
+
+export const FAMILIAR_FLAG = "familiarCopy";
+const MARK_FLAG = "talentMark";
+
+/** {owner, pet} for an actor that is either one, or null. */
+function petPair(actor) {
+  if (!actor) return null;
+  const pet = getPet(actor);
+  if (pet) return { owner: actor, pet };
+  const owner = petOwner(actor);
+  if (owner && getPet(owner)?.id === actor.id) return { owner, pet: actor };
+  return null;
+}
+
+/** The creature Familiar shares this actor's effects with, or null. */
+export function familiarPartner(actor) {
+  const pair = petPair(actor);
+  if (!pair || !hasTalent(pair.owner, "Familiar")) return null;
+  return pair.owner.id === actor.id ? pair.pet : pair.owner;
+}
+
+const isCopy = (effect) => !!effect.getFlag?.(SYS(), FAMILIAR_FLAG);
+
+function numericChanges(effect) {
+  return (effect.changes ?? []).filter(c => String(c.value ?? "").trim() !== "" && Number.isFinite(Number(c.value)) && Number(c.value) !== 0);
+}
+
+/**
+ * Whether Familiar shares this effect: a number in its changes, no
+ * statuses, not from the creature's own items, and either a talent mark
+ * or an effect without this system's own bookkeeping flags (turn
+ * effects, talent states, recurring poison, injuries...).
+ */
+export function familiarShares(effect) {
+  const actor = effect?.parent;
+  if (actor?.documentName !== "Actor" || isCopy(effect)) return false;
+  if (effect.statuses?.size) return false;
+  const keys = Object.keys(effect.flags?.[SYS()] ?? {});
+  if (keys.length && !keys.every(k => k === MARK_FLAG)) return false;
+  if (effect.origin && effect.origin.startsWith(`${actor.uuid}.`)) return false;
+  return numericChanges(effect).length > 0;
+}
+
+/** What makes two effects "the same effect" for stacking: the mark and its source, else name and origin. */
+function sameEffectKey(effect) {
+  const copy = effect.getFlag?.(SYS(), FAMILIAR_FLAG);
+  if (copy) return copy.key;
+  const mark = effect.getFlag?.(SYS(), MARK_FLAG);
+  if (mark?.key) return `mark|${mark.key}|${mark.sourceUuid ?? ""}`;
+  return `effect|${effect.name}|${effect.origin ?? ""}`;
+}
+
+function copyData(effect) {
+  const src = effect.toObject();
+  return {
+    name: i18n("LASTARC.FamiliarCopyName", { name: effect.name }),
+    img: src.img,
+    description: src.description ?? "",
+    origin: src.origin ?? null,
+    disabled: !!src.disabled,
+    duration: src.duration ?? {},
+    changes: numericChanges(effect).map(c => ({ key: c.key, mode: c.mode, value: String(c.value), priority: c.priority ?? null })),
+    flags: { [SYS()]: { [FAMILIAR_FLAG]: { sourceUuid: effect.uuid, key: sameEffectKey(effect) } } }
+  };
+}
+
+function copiesOf(actor, sourceUuid) {
+  return actor?.effects?.filter(e => e.getFlag(SYS(), FAMILIAR_FLAG)?.sourceUuid === sourceUuid) ?? [];
+}
+
+/** GM side: the copies on each of the two that no longer have a live, shared original on the other go. */
+export async function removeFamiliarCopies(a, b, { all = true } = {}) {
+  for (const [from, to] of [[a, b], [b, a]]) {
+    const stale = to.effects.filter(e => {
+      const copy = e.getFlag(SYS(), FAMILIAR_FLAG);
+      if (!copy) return false;
+      if (all) return true;
+      const source = from.effects.find(s => s.uuid === copy.sourceUuid);
+      return !source || !familiarShares(source);
+    }).map(e => e.id);
+    if (stale.length) await to.deleteEmbeddedDocuments("ActiveEffect", stale);
+  }
+}
+
+/** GM side: bring the pet's and owner's shared effects up to date with each other. */
+export async function syncFamiliar(actor) {
+  const pair = petPair(actor);
+  if (!pair) return;
+  const { owner, pet } = pair;
+  if (!hasTalent(owner, "Familiar")) return removeFamiliarCopies(owner, pet);
+  await removeFamiliarCopies(owner, pet, { all: false });
+  for (const [from, to] of [[owner, pet], [pet, owner]]) {
+    const have = new Set(to.effects.map(sameEffectKey));
+    const create = from.effects.filter(e => familiarShares(e) && !have.has(sameEffectKey(e))).map(copyData);
+    if (create.length) await to.createEmbeddedDocuments("ActiveEffect", create);
+  }
+}
+
+/** GM side, an effect was added: share it, or let a copy give way to it. */
+async function familiarOnCreate(effect) {
+  const actor = effect.parent;
+  if (actor?.documentName !== "Actor" || isCopy(effect)) return;
+  const partner = familiarPartner(actor);
+  if (!partner) return;
+  const key = sameEffectKey(effect);
+  // "Should both you and your pet be affected by an area effect, it does not stack."
+  const doubled = actor.effects.filter(e => e.id !== effect.id && isCopy(e) && sameEffectKey(e) === key).map(e => e.id);
+  if (doubled.length) await actor.deleteEmbeddedDocuments("ActiveEffect", doubled);
+  if (!familiarShares(effect) || partner.effects.some(e => sameEffectKey(e) === key)) return;
+  await partner.createEmbeddedDocuments("ActiveEffect", [copyData(effect)]);
+}
+
+/** GM side, an effect changed: its copy changes with it (or goes, if it's no longer shared). */
+async function familiarOnUpdate(effect) {
+  const actor = effect.parent;
+  if (actor?.documentName !== "Actor" || isCopy(effect)) return;
+  const partner = familiarPartner(actor);
+  if (!partner) return;
+  const copies = copiesOf(partner, effect.uuid);
+  if (!familiarShares(effect)) {
+    if (copies.length) await partner.deleteEmbeddedDocuments("ActiveEffect", copies.map(e => e.id));
+    return;
+  }
+  if (!copies.length) return familiarOnCreate(effect);
+  const data = copyData(effect);
+  await partner.updateEmbeddedDocuments("ActiveEffect", copies.map(c => ({ _id: c.id, name: data.name, img: data.img, disabled: data.disabled, duration: data.duration, changes: data.changes })));
+}
+
+/** GM side, an effect went: so do its copies, and one it had stood in for may come back. */
+async function familiarOnDelete(effect) {
+  const actor = effect.parent;
+  if (actor?.documentName !== "Actor" || isCopy(effect)) return;
+  const pair = petPair(actor);
+  if (!pair) return;
+  const partner = pair.owner.id === actor.id ? pair.pet : pair.owner;
+  const copies = copiesOf(partner, effect.uuid);
+  if (copies.length) await partner.deleteEmbeddedDocuments("ActiveEffect", copies.map(e => e.id));
+  if (hasTalent(pair.owner, "Familiar")) await syncFamiliar(actor);
+}
+
+export function registerFamiliarHooks() {
+  Hooks.on("createActiveEffect", (effect) => { if (game.user.isActiveGM) familiarOnCreate(effect); });
+  Hooks.on("updateActiveEffect", (effect) => { if (game.user.isActiveGM) familiarOnUpdate(effect); });
+  Hooks.on("deleteActiveEffect", (effect) => { if (game.user.isActiveGM) familiarOnDelete(effect); });
+  // Gaining or losing the talent.
+  const onTalent = (item) => {
+    if (!game.user.isActiveGM || item.type !== "talent" || item.name !== "Familiar") return;
+    const actor = item.parent;
+    if (actor?.documentName === "Actor") syncFamiliar(actor);
+  };
+  Hooks.on("createItem", onTalent);
+  Hooks.on("deleteItem", onTalent);
 }
