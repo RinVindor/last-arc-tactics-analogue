@@ -235,6 +235,8 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
 
   const i18n = (key, data) => game.i18n.format(key, data);
   const notes = [];
+  // The statuses each target newly took from this spell (Pestilence reads them).
+  notes.applied = new Map();
 
   for (const { token, targetActor } of hits) {
     const name = token?.name ?? targetActor.name;
@@ -314,7 +316,10 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
         continue;
       }
       const had = targetActor.statuses?.has(rule.status);
-      if (!had) await targetActor.toggleStatusEffect(rule.status, { active: true });
+      if (!had) {
+        await targetActor.toggleStatusEffect(rule.status, { active: true });
+        notes.applied.set(targetActor, [...(notes.applied.get(targetActor) ?? []), rule.status]);
+      }
       if (rule.turns && !had) {
         await setTimed(targetActor, rule.status, caster, rule.turns);
         notes.push(appliedNote(name, status, rule.turns, caster));

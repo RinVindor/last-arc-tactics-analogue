@@ -71,7 +71,11 @@ import {
   checkFastHealingStartOfTurn
 } from "./helpers/status-checks.mjs";
 import { expireTalentTempHp, resetTalentUses, tickTalentStates, endTalentStates } from "./helpers/talents.mjs";
-import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, syncSharedPool, getSummoningContext, startOfSummonerTurn, endEncounterMinions } from "./helpers/summoning.mjs";
+import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonDestroyed, syncSharedPool, getSummoningContext, startOfSummonerTurn, endEncounterMinions, registerGMOps, endOfSummonerTurn } from "./helpers/summoning.mjs";
+import { TALENT_GM_OPS, tickSourceMarks, triggerTalentDots, endEncounterMarks, updateTerrorise } from "./helpers/talent-marks.mjs";
+import { PET_GM_OPS, PET_FLAG, PET_OF_FLAG, syncPetLevel, dragonheart, wardscale } from "./helpers/pets.mjs";
+import { registerGuardHooks, expireNextTurnPools, endEncounterPools } from "./helpers/guard-talents.mjs";
+import { expirePrayer, divineIntervention } from "./helpers/perform-talents.mjs";
 import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, shapeOwner } from "./helpers/shapeshift.mjs";
 import LastArcSummonMenu from "./apps/summon-menu.mjs";
 import LastArcShapeMenu from "./apps/shape-menu.mjs";
@@ -737,6 +741,37 @@ Hooks.once("init", async () => {
 // the active GM's client to create the summoned Actor and its Token(s),
 // which players normally can't do themselves.
 Hooks.once("ready", () => registerSummoningSocket());
+// Talent marks and damage over time on creatures the user doesn't own
+// go through the same GM relay (helpers/talent-marks.mjs).
+Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS }));
+// "Block for" buttons on Shield Ally cards (helpers/guard-talents.mjs).
+Hooks.once("init", () => registerGuardHooks());
+// Divine Intervention: an ally under a Bishop's oratory drops to 0 HP (helpers/perform-talents.mjs).
+Hooks.on("updateActor", (actor, changed) => {
+  if (foundry.utils.hasProperty(changed, "system.resources.hp.value")) divineIntervention(actor, changed);
+});
+
+/**
+ * Pets (helpers/pets.mjs): the pet rises with its owner's level (GM
+ * side), Dragonheart catches a pet dragon at 0 HP (GM side), and
+ * Wardscale offers to undo a pet dragon's step down the Break Gauge.
+ */
+Hooks.on("updateItem", (item, changed) => {
+  if (!game.user.isActiveGM || !["class", "advancedClass"].includes(item.type)) return;
+  if (!foundry.utils.hasProperty(changed, "system.level")) return;
+  const owner = item.parent;
+  if (owner?.documentName === "Actor" && owner.getFlag(game.system.id, PET_FLAG)) syncPetLevel(owner);
+});
+Hooks.on("preUpdateActor", (actor, changed, options) => {
+  if (actor.getFlag(game.system.id, PET_OF_FLAG) && foundry.utils.hasProperty(changed, "system.breakGauge.value")) {
+    options.lastArcGaugeBefore = actor.system.breakGauge?.value ?? 0;
+  }
+});
+Hooks.on("updateActor", (actor, changed, options) => {
+  if (!actor.getFlag(game.system.id, PET_OF_FLAG)) return;
+  if (game.user.isActiveGM && foundry.utils.hasProperty(changed, "system.resources.hp.value")) dragonheart(actor);
+  if (options.lastArcGaugeBefore !== undefined) wardscale(actor, options.lastArcGaugeBefore);
+});
 
 // Class items dragged from the system's Classes compendium reference
 // their Class Features there (build-compendiums.js rewrites the links),
@@ -934,6 +969,12 @@ Hooks.on("updateCombat", async (combat, changed) => {
   await expireTalentTempHp(actor);
   // Talent states (Rage, Effusion, Flourishes, Samba...) count down.
   await tickTalentStates(actor);
+  // Marks this actor's talents put on others (Fascinate) count down, and
+  // its own Lacerate / Pestilence damage lands (helpers/talent-marks.mjs).
+  await tickSourceMarks(actor);
+  await triggerTalentDots(actor);
+  // Prayer's temporary HP on this Bishop's allies runs out (helpers/perform-talents.mjs).
+  await expirePrayer(actor);
   // Fear's "no actions on its next turn" takes hold now (helpers/action-limits.mjs).
   await startOfTurnActionLimits(actor);
   await checkConfusionStartOfTurn(actor);
@@ -973,6 +1014,10 @@ Hooks.on("updateCombat", async (combat, changed) => {
 
   // Power Attack's +1 die lasts until the end of your turn.
   if (actor.getFlag(game.system.id, "powerAttack")) await actor.unsetFlag(game.system.id, "powerAttack");
+  // Eternal Servitude: this summoner's fallen undead rise (helpers/summoning.mjs).
+  await endOfSummonerTurn(actor);
+  // Self-Sacrifice's temporary MP and Spelleater's temporary HP (helpers/guard-talents.mjs).
+  await expireNextTurnPools(actor);
   await checkDrenchEndOfTurn(actor);
   await checkOilEndOfTurn(actor);
   await checkSleepEndOfTurn(actor);
@@ -998,6 +1043,20 @@ Hooks.on("combatStart", async (combat) => {
   for (const actor of new Set(combat.combatants.map(c => c.actor).filter(Boolean))) {
     await resetTalentUses(actor, "encounter");
   }
+  // Terrorise: enemies already within 4 squares are tested now.
+  await updateTerrorise();
+});
+
+/**
+ * Terrorise (Fell Knight): moving tokens test enemies coming within 4
+ * squares for the first time, and switch Terrorise's -2 on or off with
+ * the distance (helpers/talent-marks.mjs). GM side.
+ */
+Hooks.on("updateToken", (tokenDoc, changed) => {
+  if (!("x" in changed) && !("y" in changed)) return;
+  if (!game.user.isActiveGM || !game.combat?.started) return;
+  // After the move's animation has updated the token's position.
+  setTimeout(() => updateTerrorise(), 50);
 });
 
 /**
@@ -1010,10 +1069,14 @@ Hooks.on("deleteCombat", async (combat) => {
   for (const actor of new Set(combat.combatants.map(c => c.actor).filter(Boolean))) {
     await endEncounterMinions(await shapeOwner(actor));
   }
+  // Talent marks (Provoke, Terrorise, Expose, Condemn...) last for the encounter.
+  await endEncounterMarks([...new Set(canvas?.tokens?.placeables?.map(t => t.actor).filter(Boolean) ?? []), ...combat.combatants.map(c => c.actor).filter(Boolean)]);
   for (const actor of combat.combatants.map(c => c.actor)) {
     if (actor?.getFlag(game.system.id, "gearPersistentSteps")) await actor.unsetFlag(game.system.id, "gearPersistentSteps");
     if (actor) await resetTalentUses(actor, "encounter");
     if (actor) await endTalentStates(actor);
+    // Magnum Opus's temporary hero points and Self-Sacrifice's temporary MP.
+    if (actor) await endEncounterPools(actor);
   }
 });
 

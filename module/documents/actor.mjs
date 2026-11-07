@@ -13,6 +13,7 @@ import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
 import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty, hasFeature } from "../helpers/gear-rules.mjs";
 import { checkActionLimit, actionLimitReason } from "../helpers/action-limits.mjs";
 import { evasiveApplies, keepsAgiWhenFlatFooted, resetTalentUses, isRaging } from "../helpers/talents.mjs";
+import { exposedDrIgnore, clemencyFor } from "../helpers/talent-marks.mjs";
 import { redirectLinkedDamage } from "../helpers/summoning.mjs";
 
 /** A recovery action in progress: { count } minor actions spent so far. */
@@ -300,7 +301,9 @@ export default class LastArcActor extends Actor {
     system.heroPoints.maxPerDay = (categoryBenefits.noHeroPoints || onlyNonheroic)
       ? Math.max(0, system.heroPoints.misc ?? 0)
       : 1 + heroPointLevelBonus + technickHeroPointBonus + (system.heroPoints.misc ?? 0);
-    system.heroPoints.remaining = Math.max(0, system.heroPoints.maxPerDay - system.heroPoints.usedToday);
+    // Magnum Opus (Troubadour): temporary hero points for the encounter, used first.
+    system.heroPoints.temp = Math.max(0, Number(this.getFlag(game.system.id, "tempHeroPoints")) || 0);
+    system.heroPoints.remaining = Math.max(0, system.heroPoints.maxPerDay - system.heroPoints.usedToday) + system.heroPoints.temp;
 
     // Weapon Category proficiency (Chapter 7) — granted by either the
     // fixed "Weapon Proficiency (<category>)" technick, or by a copy of
@@ -714,7 +717,9 @@ export default class LastArcActor extends Actor {
     if (this.statuses?.has("cursedDim")) {
       system.resources.mp.max = Math.floor(system.resources.mp.max / 2);
     }
-    system.resources.mp.value = Math.clamp(system.resources.mp.value, 0, system.resources.mp.max);
+    // Temporary MP (Self-Sacrifice) may hold MP above the maximum for a while.
+    system.resources.mp.temp = Math.max(0, Number(this.getFlag(game.system.id, "tempMp")?.amount) || 0);
+    system.resources.mp.value = Math.clamp(system.resources.mp.value, 0, system.resources.mp.max + system.resources.mp.temp);
     // Fill percentage for the header's MP bar — same as hp.pct above.
     system.resources.mp.pct = system.resources.mp.max > 0
       ? Math.round((system.resources.mp.value / system.resources.mp.max) * 100)
@@ -727,6 +732,18 @@ export default class LastArcActor extends Actor {
     system.breakThreshold.sizeBonus = sizeBonus;
     system.breakThreshold.techBonus = technickBreakThresholdBonus;
     system.breakThreshold.total = system.defences.fortitude.total + sizeBonus + (system.breakThreshold.misc ?? 0) + technickBreakThresholdBonus;
+
+    // ----- Tame (Ranger): "your pet may use your Will Defence in place of
+    // its own, if higher" (helpers/pets.mjs). -----
+    const petOwnerUuid = this.getFlag(game.system.id, "petOf");
+    if (petOwnerUuid) {
+      const owner = fromUuidSync(petOwnerUuid);
+      const ownerWill = owner?.items?.some(i => i.type === "talent" && i.name === "Tame") ? owner.system?.defences?.will?.total : null;
+      if (typeof ownerWill === "number" && ownerWill > system.defences.will.total) {
+        system.defences.will.total = ownerWill;
+        system.defences.will.fromOwner = true;
+      }
+    }
 
     // ----- Bulk & Encumbrance (Chapter 10): max carried Bulk is 5 + Str
     // score, Overencumbered above 10 + Str score. An item counts toward
@@ -1205,6 +1222,8 @@ export default class LastArcActor extends Actor {
     // Gear rules: extra DR at or below 1/4 HP, or against ranged weapons
     // (helpers/gear-rules.mjs#extraDR).
     // drIgnore: "ignore N DR" (Swordplay's counterattacks), never below 0.
+    // Expose / Shear (Spellbreaker): physical / elemental damage ignores 5 DR per mark.
+    drIgnore += exposedDrIgnore(this, damageType);
     const dr = ignoreDR ? 0 : Math.max(0, (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value - drIgnore);
     const damageDealt = Math.max(0, Math.round(adjustedAmount) - dr);
 
@@ -1246,6 +1265,15 @@ export default class LastArcActor extends Actor {
       }
     }
 
+    // The last damage taken, for talents that change it after the fact
+    // (Mana Wall, Palisade, Intercession, Negate Spell): enough to work
+    // out what a halved or resisted hit would have dealt instead.
+    const combat = game.combat;
+    updateData[`flags.${game.system.id}.lastDamage`] = {
+      adjusted: Math.round(adjustedAmount), dr, dealt: damageDealt, threshold, thresholdBeforeDR,
+      hpBefore, tempBefore, hpLost: hpBefore - hpAfter, tempLost: absorbedByTemp, stepped: gaugeShifted, damageType, area,
+      turnKey: combat?.started ? `${combat.id}.${combat.round}.${combat.turn}` : null, reduced: false
+    };
     await this.update(updateData);
 
     if (damageDealt > 0 && wakesSleeper && this.statuses?.has("asleep")) {
@@ -1368,7 +1396,9 @@ export default class LastArcActor extends Actor {
     const hp = system.resources.hp;
     const sw = system.secondWind;
 
-    if (hp.value > Math.floor(hp.max / 2)) {
+    // Clemency (Paladin): an ally within 4 squares lets you take it above half HP, for extra HP.
+    const clemency = clemencyFor(this);
+    if (hp.value > Math.floor(hp.max / 2) && !clemency) {
       ui.notifications?.warn(game.i18n.format("LASTARC.SecondWindTooHealthy", { name: this.name }));
       return null;
     }
@@ -1400,6 +1430,7 @@ export default class LastArcActor extends Actor {
     // system.gritMaxPerDay, derived from owned copies of the talent).
     const gritAvailable = (sw.gritUsedToday ?? 0) < (system.gritMaxPerDay ?? 0);
     if (gritAvailable) healAmount *= 2;
+    if (clemency) healAmount += clemency.bonus;
 
     const result = await this.applyHealing(healAmount);
     const updateData = {
@@ -1412,7 +1443,7 @@ export default class LastArcActor extends Actor {
     const content = `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.SecondWind")}</strong>`
       + `<div class="attack-note">${game.i18n.format("LASTARC.SecondWindHealed", {
           name: this.name, amount: result.hpHealed, hpAfter: result.hpAfter, hpMax: hp.max
-        })}</div></div>`;
+        })}</div>${clemency ? `<div class="attack-note">${game.i18n.format("LASTARC.TalentClemency", { name: clemency.source, hp: clemency.bonus })}</div>` : ""}</div>`;
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content });
 
     return result;
@@ -1438,8 +1469,14 @@ export default class LastArcActor extends Actor {
       return null;
     }
 
-    await this.update({ "system.heroPoints.usedToday": hp.usedToday + 1 });
-    const remaining = Math.max(0, hp.maxPerDay - (hp.usedToday + 1));
+    let remaining;
+    if (hp.temp > 0) {
+      await this.setFlag(game.system.id, "tempHeroPoints", hp.temp - 1);
+      remaining = hp.remaining - 1;
+    } else {
+      await this.update({ "system.heroPoints.usedToday": hp.usedToday + 1 });
+      remaining = Math.max(0, hp.maxPerDay - (hp.usedToday + 1)) + (hp.temp ?? 0);
+    }
 
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: this }),
