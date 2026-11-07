@@ -31,7 +31,7 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
   status conditions.
 - **Counterattacks** — a chat card offers a Counterattack button to every
   threatening enemy when a creature leaves a threatened square or provokes
-  (casting or performing in melee, Grab, Stand Up...), with the once-per-turn
+  (casting or performing in melee, ranged or unarmed attacks while threatened, Grab, Stand Up...), with the once-per-turn
   limit, Rapid Counter, Shift/Disengage, and counterattack-only gear applied.
 - **Death, Hero Point saves, Injury & Dismemberment.**
 - **Status action limits** — asleep, petrified, a paralysed turn and Fear's lost
@@ -62,6 +62,39 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
   ends (none with Tireless). It also powers Frenzy, Heavy Handed, Brutal Assault,
   Gorefeast and Roused Anger. Effusion starts after red magick, and the
   Flourishes, Samba and Con Anima start after a Perform check.
+- **Talent marks and damage over time** — Provoke, Expose, Shear and Condemn
+  have Use buttons; Addle, Fascinate and Terrorise go on by themselves. Each shows
+  as an effect on the marked creature. Lacerate and Pestilence (with Outbreak)
+  deal their damage at the start of the victim's turn, Searing Flame turns a fire
+  spell's gauge step into an Injury, and Doomfire is offered when casting fire.
+  Channel is automated with Manafont and Divine Preservation, a polearm Lunge
+  with Leaping Lance counts as a mounted charge (Dragon Piercer, Dragon Breaker),
+  and Stab and Grab is an attack option (Mug I/II). Lancet, Clemency and Eternal
+  Servitude heal on their own.
+- **Pets** — the Tame talent's Use button tames the targeted beast: an all-out
+  Persuasion check against its Will, stepping its attitude up to friendly (with
+  the Beastmaster's Ankus and Child of Nature counted, and Wyrmtamer allowing
+  dragons). Only one pet or summon at a time. A pet is kept as its own actor,
+  rises to the companion level as its owner levels, and uses the owner's Will
+  Defence when it is higher. The same button commands or releases it. Guardian
+  Beast, Dragonheart, Wardscale and Dragon Surge are automated.
+- **Spell actions** — Abyssal Drain (with Dark Harvest), Mana Tap, Execration,
+  Mana Wall, Spelleater, Dual Cast and Swift Spell have Use buttons on the
+  Classes tab, and Counterspell is offered on counterattack cards, even
+  against a defensive cast. A spell aimed at a creature can be reacted to like
+  an attack: a shield can block a Ref spell, and Spelleater negates any.
+- **Performance add-ons** — Medley (with Maestro) plays up to three
+  performances on one check, Tenuto and Nightingale add a turn, Finale and
+  Battle Voice are ticked on the roll dialog, Magnum Opus gives a temporary
+  hero point, Prayer gives temporary HP and Divine Intervention offers a free
+  second wind at 0 HP.
+- **Talent counterattacks and guarding** — Riposte, Strikeback, Beat Rush,
+  Counterstrike, Opportunist and Inquartata (after a rolled Dodge) are offered
+  on counterattack cards, with the weapon each one needs, and Trompement has a
+  Use button. Shield Ally lets you block for an adjacent creature (Intercession,
+  Self-Sacrifice and Negate Spell apply), Deflect blocks an area for the
+  creatures you target, and Palisade (with Bulwark and Rampart) cuts the damage
+  allies took this turn.
 - **Aeons & summoning** and **Beast Shape**.
 - **Afflictions** (Lichdom, Lycanthropy, and more) with their talents.
 
@@ -96,7 +129,9 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
 - Spells' conditions apply automatically only for statuses the system models; Whirlwind's prone-on-end stays as chat text, and pushes and Gravity's forced landing are moved by hand.
 - Encumbered is a marker status with no automatic penalty, and who a charmed creature fights for is up to the GM.
 - Counterattack prompts can't tell forced movement from a normal move, so a move only prompts on the mover's own turn, and only the square it started in is checked (not every square along the path).
-- Counterattack triggers from class features and technicks (Counterstrike, Riposte, Strikeback, Opportunist, Guardian Beast...) aren't prompted: tick Counterattack on the attack by hand.
+- Counterattack triggers from class features and technicks that aren't listed above still aren't prompted: tick Counterattack on the attack by hand. Beat Rush's move, Volte's move and Deflect's cone are made by hand, and Counterspell doesn't check line of sight.
+- Damage lands as soon as an attack hits, so reactions that cut it (Block, Mana Wall, Palisade, Shield Ally) give back HP afterwards rather than changing the roll.
+- Performance durations aren't tracked: Tenuto's extra turn and Finale's doubled effects (other than damage and MP drain) are chat notes, and Divine Intervention lasts the encounter.
 - Activate Trap only checks the square a mover started in and the one it ended in, and only on the mover's own turn, the same as counterattack prompts.
 - Rage doesn't stop non-Str skill checks, and Battle Trance, Polka, Toughness and Adrenaline Rush are applied by hand.
 - Status action limits don't stop token movement, and a Flamberge's "can't start and finish a recovery action in the same turn" is applied by hand.

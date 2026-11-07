@@ -151,6 +151,10 @@ function commandCostFor(actor) {
 function summonBlockedReason(actor) {
   if (actor.statuses?.has("silenced")) return t("LASTARC.SummonSilenced", { name: actor.name });
   if (getActiveSummon(actor)) return t("LASTARC.SummonAlreadyActive", { name: actor.name, summon: getActiveSummon(actor).name });
+  // One pet, summon or mount under your control at a time (p.277): a pet
+  // with a token on this scene counts; one left stabled elsewhere doesn't.
+  const pet = game.actors?.get(actor.getFlag(SYS(), "pet")?.actorId ?? "");
+  if (pet?.getActiveTokens?.(false, true).some(d => d.parent?.id === canvas.scene?.id)) return t("LASTARC.SummonHasPet", { name: actor.name, pet: pet.name });
   return null;
 }
 
@@ -1196,6 +1200,9 @@ export async function checkSummonDestroyed(actor) {
   const s = actor.system;
   if (s.resources.hp.value > 0 && !s.breakGauge.broken) return;
   const summoner = info.summonerUuid ? await fromUuid(info.summonerUuid) : null;
+  // Eternal Servitude: already lying unconscious, waiting to rise.
+  if (actor.getFlag(SYS(), SERVITUDE_FLAG)) return;
+  if (summoner && await eternalServitude(actor, summoner, info)) return;
   const baseId = actor.isToken ? actor.token?.actorId : actor.id;
   // An Army of Darkness host or Soul Hunter ghost: just that token goes.
   if (info.minion) {
@@ -1223,6 +1230,62 @@ export async function checkSummonDestroyed(actor) {
     return;
   }
   await GM_OPS.dismiss({ summonerUuid: summoner.uuid, reason: "destroyed" });
+}
+
+/* -------------------------------------------- */
+/*  Eternal Servitude (Necromancer)              */
+/* -------------------------------------------- */
+
+/** Flag on an undead summon lying unconscious under Eternal Servitude: {summonerUuid, skip}. */
+const SERVITUDE_FLAG = "eternalServitude";
+
+/** Summoned undead: Summon Darkness undead, Living Dead, Army of Darkness hosts, Soul Hunter ghosts. */
+function isUndeadSummonInfo(actor, info) {
+  return !!(info?.reanimated || info?.minion || getCreatureCategoryItem(actor)?.system?.category === "undead");
+}
+
+/**
+ * Eternal Servitude: "When one of your undead drops to 0 HP or the bottom
+ * of the Break Gauge, 50% chance it falls unconscious instead; at the end
+ * of your next turn it heals 1/4 max HP and moves +3 Break Gauge steps."
+ * @returns {Promise<boolean>} Whether it fell unconscious instead of being destroyed.
+ */
+async function eternalServitude(actor, summoner, info) {
+  if (!hasTalent(summoner, "Eternal Servitude") || !isUndeadSummonInfo(actor, info)) return false;
+  const roll = await new Roll("1d100").evaluate();
+  const saved = roll.total <= 50;
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: summoner }), flavor: `<div class="last-arc-attack"><strong>Eternal Servitude</strong><div class="attack-note">${
+    t(saved ? "LASTARC.TalentEternalServitudeSaved" : "LASTARC.TalentEternalServitudeLost", { name: actor.name })}</div></div>` });
+  if (!saved) return false;
+  // "At the end of your next turn": not the turn it dropped in, if that was the summoner's own.
+  const skip = game.combat?.combatant?.actor?.uuid === summoner.uuid;
+  await actor.setFlag(SYS(), SERVITUDE_FLAG, { summonerUuid: summoner.uuid, skip });
+  if (!actor.statuses?.has("unconscious")) await actor.toggleStatusEffect("unconscious", { active: true });
+  return true;
+}
+
+/**
+ * End of a summoner's turn: undead lying unconscious under its Eternal
+ * Servitude heal 1/4 max HP and move +3 steps on the Break Gauge.
+ */
+export async function endOfSummonerTurn(summoner) {
+  if (!summoner || !canvas?.ready) return;
+  const seen = new Set();
+  for (const token of canvas.tokens.placeables) {
+    const actor = token.actor;
+    const data = actor?.getFlag(SYS(), SERVITUDE_FLAG);
+    if (!data || data.summonerUuid !== summoner.uuid || seen.has(actor)) continue;
+    seen.add(actor);
+    if (data.skip) { await actor.setFlag(SYS(), SERVITUDE_FLAG, { ...data, skip: false }); continue; }
+    const hp = actor.system.resources.hp;
+    await actor.update({
+      "system.resources.hp.value": Math.min(hp.max, Math.max(0, hp.value) + Math.floor(hp.max / 4)),
+      "system.breakGauge.value": Math.max(0, (actor.system.breakGauge.value ?? 0) - 3)
+    });
+    await actor.unsetFlag(SYS(), SERVITUDE_FLAG);
+    if (actor.statuses?.has("unconscious")) await actor.toggleStatusEffect("unconscious", { active: false });
+    await chat(summoner, `<strong>Eternal Servitude</strong><div class="attack-note">${t("LASTARC.TalentEternalServitudeRises", { name: actor.name, hp: Math.floor(hp.max / 4) })}</div>`);
+  }
 }
 
 /**

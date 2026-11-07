@@ -34,6 +34,8 @@ import { squaresMoved } from "./fight-defensively.mjs";
 import { hasFeature, itemRules, featureRank } from "./gear-rules.mjs";
 import { hasAdditionalTrait } from "./additional-traits.mjs";
 import { rollWeaponAttack, rollNaturalAttack, rollShieldBash } from "../dice.mjs";
+import { counterspellOffer } from "./spell-talents.mjs";
+import { afterRiposte } from "./guard-talents.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 export const COUNTERATTACK_PROMPTS_SETTING = "counterattackPrompts";
@@ -234,26 +236,34 @@ function eligibleThreatener(threatActor, provokerActor) {
  * @param {Array<{token: Token}>} [options.threats]  Threats to offer to (default: every creature threatening the token now).
  * @param {(actor: Actor) => boolean} [options.filter]  An extra condition on the threatening creature.
  */
-export async function promptCounterattacks(token, { reason, threats = null, filter = null } = {}) {
+export async function promptCounterattacks(token, { reason, threats = null, filter = null, talent = null, sourceKind = null, flatFooted = false, talentUse = null, note = null, counterspell = true, counterspellOnly = false } = {}) {
   const tokenObj = token?.object ?? token;
   if (!tokenObj?.document || !promptsEnabled() || !currentTurnKey()) return null;
   const provokerActor = tokenObj.actor;
   if (provokerActor?.type === "vehicle") return null;
-  const list = (threats ?? findThreateningTokens(tokenObj))
+  const list = counterspellOnly ? [] : (threats ?? findThreateningTokens(tokenObj))
     .filter(t => t.token?.actor && eligibleThreatener(t.token.actor, provokerActor) && (!filter || filter(t.token.actor)));
-  if (!list.length) return null;
+  // Counterspell (Archmage): anyone within 12 squares may cast at a
+  // provoker instead (helpers/spell-talents.mjs).
+  const casters = (counterspell && !talent) ? counterspellOffer(tokenObj) : [];
+  if (!list.length && !casters.length) return null;
 
   const names = list.map(t => escape(t.token.name)).join(", ");
-  const content = `<div class="last-arc-attack"><strong>${i18n("LASTARC.CounterattackPromptTitle")}</strong>`
+  const content = `<div class="last-arc-attack"><strong>${i18n(talent ? "LASTARC.CounterattackTalentTitle" : "LASTARC.CounterattackPromptTitle", { talent: escape(talent ?? "") })}</strong>`
     + `<div class="attack-note">${reason}</div>`
-    + `<div class="attack-note">${i18n("LASTARC.CounterattackPromptWho", { names })}</div></div>`;
+    + (note ? `<div class="attack-note">${note}</div>` : "")
+    + (list.length ? `<div class="attack-note">${i18n("LASTARC.CounterattackPromptWho", { names })}</div>` : "")
+    + (casters.length ? `<div class="attack-note">${i18n("LASTARC.CounterspellWho", { names: casters.map(t => escape(t.name)).join(", ") })}</div>` : "")
+    + `</div>`;
   return ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ token: tokenObj.document }),
     content,
     flags: { [SYSTEM_ID]: { [CARD_FLAG]: {
       key: currentTurnKey(),
       provokerUuid: tokenObj.document.uuid,
-      threatenerUuids: list.map(t => t.token.document.uuid)
+      threatenerUuids: list.map(t => t.token.document.uuid),
+      counterspellerUuids: casters.map(t => t.document.uuid),
+      talent, sourceKind, flatFooted, talentUse
     } } }
   });
 }
@@ -283,13 +293,35 @@ export async function grantNonProvokingMovement(actor, actionName) {
   if (squares > 0) await actor.setFlag(SYSTEM_ID, NON_PROVOKING_FLAG, (actor.getFlag(SYSTEM_ID, NON_PROVOKING_FLAG) ?? 0) + squares);
 }
 
+/**
+ * Weapons a talent's counterattack must use: "swordKnife" (a sword or
+ * knife on the 1-handed or Light skill: Riposte, Inquartata, Opportunist,
+ * Trompement) or "specialized" (a weapon group you have Weapon
+ * Specialization in: Counterstrike).
+ */
+function weaponFitsKind(actor, weapon, kind) {
+  if (!kind) return true;
+  if (kind === "swordKnife") return ["swords", "knives"].includes(weapon.system.category) && ["oneHanded", "lightWeapon"].includes(weapon.system.skill);
+  if (kind === "specialized") {
+    // "Weapon Specialization (swords)" names its group; a plain
+    // "Weapon Specialization" leaves the choice to the player.
+    const specs = actor.items.filter(i => i.type === "talent" && /^Weapon Specialization\b/.test(i.name));
+    if (specs.some(i => !/\(/.test(i.name))) return true;
+    return specs.some(i => i.name.toLowerCase().includes(`(${String(weapon.system.category ?? "").toLowerCase()})`));
+  }
+  return true;
+}
+
 /** Every way the actor can make the counterattack: melee weapons, natural attacks, a shield with Shield Bash. */
-function counterattackSources(actor) {
+function counterattackSources(actor, { sourceKind = null, talent = null, flatFooted = false } = {}) {
   const sources = [];
+  const opts = { counterattack: true, counterTalent: talent, flatFootedTarget: flatFooted };
   for (const w of actor.items.filter(i => i.type === "weapon" && i.system.equipped && !i.system.ranged)) {
     if (w.system.skill === "unarmed" && !hasFeature(actor, "Brawler I")) continue;
-    sources.push({ label: w.name, run: () => rollWeaponAttack(w, { counterattack: true }) });
+    if (!weaponFitsKind(actor, w, sourceKind)) continue;
+    sources.push({ label: w.name, run: () => rollWeaponAttack(w, opts) });
   }
+  if (sourceKind) return sources;
   for (const n of actor.items.filter(i => i.type === "naturalAttack" && i.system.attackType && i.system.attackType !== "none")) {
     sources.push({ label: n.name, run: () => rollNaturalAttack(n, { counterattack: true }) });
   }
@@ -301,10 +333,11 @@ function counterattackSources(actor) {
 }
 
 /** Ask which weapon to counterattack with (when there's a choice). */
-async function chooseSource(actor, targetName) {
-  const sources = counterattackSources(actor);
+async function chooseSource(actor, targetName, options = {}) {
+  const sources = counterattackSources(actor, options);
   if (!sources.length) {
-    ui.notifications?.warn(i18n("LASTARC.CounterattackNoWeapon", { name: actor.name }));
+    ui.notifications?.warn(i18n(options.sourceKind === "swordKnife" ? "LASTARC.CounterattackNeedsSwordKnife"
+      : options.sourceKind === "specialized" ? "LASTARC.CounterattackNeedsSpecialized" : "LASTARC.CounterattackNoWeapon", { name: actor.name }));
     return null;
   }
   if (sources.length === 1) return sources[0];
@@ -335,14 +368,46 @@ export async function counterattackCurrentTarget(actor) {
  * The chat button: target the provoker, control the counterattacking
  * token, pick what to attack with, and roll it as a counterattack.
  */
-async function startCounterattack(threatDoc, provokerDoc) {
+async function startCounterattack(threatDoc, provokerDoc, options = {}) {
   const actor = threatDoc.actor;
-  if (!actor || !canCounterattack(actor, { warn: true })) return;
-  const chosen = await chooseSource(actor, provokerDoc.name);
-  if (!chosen) return;
+  if (!actor || !canCounterattack(actor, { warn: true })) return null;
+  // A talent's own limit (Counterstrike once per encounter, Beat Rush once per turn).
+  const use = options.talentUse;
+  if (use && !(await takeTalentUse(actor, use))) return null;
+  const chosen = await chooseSource(actor, provokerDoc.name, options);
+  if (!chosen) return null;
   threatDoc.object?.control({ releaseOthers: true });
   provokerDoc.object?.setTarget(true, { releaseOthers: true, groupSelection: false });
-  await chosen.run();
+  const roll = await chosen.run();
+  if (roll && options.talent === "Riposte") await afterRiposte(actor, roll);
+  return roll;
+}
+
+/**
+ * A talent's limit on its counterattack: {key, per: "encounter"|"day"|"turn", max}.
+ * @returns {Promise<boolean>} whether a use was left (and is now spent)
+ */
+async function takeTalentUse(actor, { key, per, max = 1, talent = "" }) {
+  const { talentUsesSpent, spendTalentUse } = await import("./talents.mjs");
+  if (per === "turn") {
+    const used = actor.getFlag(SYSTEM_ID, "talentTurnUses")?.[key];
+    if (used === currentTurnKey()) { ui.notifications?.warn(i18n("LASTARC.TalentOncePerTurn", { talent, name: actor.name })); return false; }
+    await actor.setFlag(SYSTEM_ID, "talentTurnUses", { ...(actor.getFlag(SYSTEM_ID, "talentTurnUses") ?? {}), [key]: currentTurnKey() });
+    return true;
+  }
+  if (talentUsesSpent(actor, key, per) >= max) { ui.notifications?.warn(i18n("LASTARC.TalentNoUsesLeft", { talent, name: actor.name })); return false; }
+  await spendTalentUse(actor, key, per);
+  return true;
+}
+
+/**
+ * Counterattack the user's current target now, as a talent allows
+ * (Trompement's Use button).
+ */
+export async function talentCounterattack(actor, targetToken, options = {}) {
+  const token = getActorToken(actor);
+  if (!token || !targetToken) { ui.notifications?.warn(i18n("LASTARC.TalentNeedsTarget", { talent: options.talent ?? "" })); return null; }
+  return startCounterattack(token.document, targetToken.document, options);
 }
 
 export function registerCounterattackHooks() {
@@ -400,7 +465,24 @@ export function registerCounterattackHooks() {
         event.preventDefault();
         if (button.disabled) return;
         button.disabled = true;
-        await startCounterattack(threatDoc, provokerDoc);
+        await startCounterattack(threatDoc, provokerDoc, { talent: data.talent, sourceKind: data.sourceKind, flatFooted: data.flatFooted, talentUse: data.talentUse });
+      });
+      content?.appendChild?.(button);
+    }
+    // Counterspell buttons (helpers/spell-talents.mjs).
+    for (const uuid of data.counterspellerUuids ?? []) {
+      const casterDoc = fromUuidSync(uuid);
+      if (!casterDoc?.actor?.isOwner) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "last-arc-reroll-button last-arc-counterattack-button";
+      button.textContent = i18n("LASTARC.CounterspellButton", { name: casterDoc.name });
+      button.addEventListener("click", async (event) => {
+        event.preventDefault();
+        if (button.disabled) return;
+        button.disabled = true;
+        const { castCounterspell } = await import("./spell-talents.mjs");
+        await castCounterspell(casterDoc, provokerDoc);
       });
       content?.appendChild?.(button);
     }

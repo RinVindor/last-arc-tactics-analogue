@@ -15,6 +15,8 @@
  * Galeforce, Geoburst, Focused Spell, Spell Mastery, Mana Shield,
  * Amplification, Verdant Force I/II.
  * Skills and uses: Educated (actor.mjs), Indomitable (talent Use button).
+ * Marks on targets, damage over time, Channel, Leaping Lance, Stab and
+ * Grab, Lancet and Clemency: helpers/talent-marks.mjs.
  * Short-lived states (talent state ActiveEffects): Rage with Tireless,
  * Heavy Handed, Brutal Assault, Frenzy I/II, Gorefeast and Roused
  * Anger; Effusion I/II; Dual Weapon / Polearm Flourish I/II; Samba;
@@ -59,6 +61,15 @@ export async function spendTalentUse(actor, key, per = "day") {
   await actor.setFlag(SYS(), TALENT_USES_FLAG, uses);
 }
 
+/** Give back one spent use of `key` (Reprise). @returns {Promise<boolean>} whether one was spent */
+export async function refundTalentUse(actor, key, per = "day") {
+  const uses = foundry.utils.deepClone(actor.getFlag(SYS(), TALENT_USES_FLAG) ?? {});
+  if (!(Number(uses[per]?.[key]) > 0)) return false;
+  uses[per][key] = Number(uses[per][key]) - 1;
+  await actor.setFlag(SYS(), TALENT_USES_FLAG, uses);
+  return true;
+}
+
 /** Clear every talent use of one kind: "day" after a full rest, "encounter" when a combat starts or ends. */
 export async function resetTalentUses(actor, per) {
   const uses = actor?.getFlag(SYS(), TALENT_USES_FLAG);
@@ -95,7 +106,7 @@ export function isDeniedAgi(actor) {
 }
 
 /** Every equipped body-armour piece (not shields) is light, or there is none. */
-function inLightOrNoArmour(actor) {
+export function inLightOrNoArmour(actor) {
   return !actor?.items?.some(i => i.type === "armor" && i.system.equipped && i.system.category !== "shield" && i.system.category !== "light");
 }
 
@@ -537,7 +548,21 @@ export const USABLE_TALENTS = {
   "Indomitable": { key: "indomitable", per: "day", action: "minor", copies: true },
   "Rage": { key: "rage", per: "encounter", action: "minor" },
   "Infernal Strike I": { key: "infernalStrike", per: null, action: null },
-  "Chivalry": { key: "chivalry", per: null, action: null }
+  "Chivalry": { key: "chivalry", per: null, action: null },
+  // Batch 3a (helpers/talent-marks.mjs): each checks its own target and
+  // spends its own action. Provoke and Expose/Shear can't be used again
+  // on your next turn.
+  "Provoke": { key: "provoke", per: null, action: null, custom: true },
+  "Expose": { key: "expose", per: null, action: null, custom: true },
+  "Shear": { key: "shear", per: null, action: null, custom: true },
+  "Condemn": { key: "condemn", per: null, action: null, custom: true },
+  // Tame (helpers/pets.mjs): tame the targeted beast, or command / release the pet.
+  "Tame": { key: "tame", per: null, action: null, custom: true },
+  // Batch 3b: spell actions (helpers/spell-talents.mjs), performance
+  // add-ons (helpers/perform-talents.mjs), Trompement and blocking for
+  // others (helpers/guard-talents.mjs). Each tracks its own uses.
+  ...Object.fromEntries(["Abyssal Drain I", "Mana Tap", "Execration", "Mana Wall", "Spelleater", "Dual Cast I", "Swift Spell",
+    "Medley", "Tenuto", "Trompement", "Shield Ally", "Deflect", "Palisade"].map(name => [name, { key: name, per: null, action: null, custom: true }]))
 };
 
 const PAID_DIE_STEPS = ["d4", "d6", "d8", "d10", "d12"];
@@ -556,6 +581,15 @@ export async function useTalent(item) {
   const actor = item?.actor;
   const info = usableTalentInfo(actor, item?.name);
   if (!info) return null;
+  if (info.custom) {
+    // Imported here, not at the top: talent-marks.mjs imports this file.
+    const { MARK_TALENT_USES } = await import("./talent-marks.mjs");
+    const { SPELL_TALENT_USES } = await import("./spell-talents.mjs");
+    const { PERFORM_TALENT_USES } = await import("./perform-talents.mjs");
+    const { GUARD_TALENT_USES } = await import("./guard-talents.mjs");
+    const use = MARK_TALENT_USES[item.name] ?? SPELL_TALENT_USES[item.name] ?? PERFORM_TALENT_USES[item.name] ?? GUARD_TALENT_USES[item.name];
+    return use?.(item) ?? null;
+  }
   if (info.per && info.left <= 0) {
     ui.notifications?.warn(game.i18n.format("LASTARC.TalentNoUsesLeft", { talent: item.name, name: actor.name }));
     return null;
