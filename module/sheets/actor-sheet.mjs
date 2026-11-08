@@ -12,6 +12,8 @@ import LastArcSummonMenu from "../apps/summon-menu.mjs";
 import LastArcShapeMenu from "../apps/shape-menu.mjs";
 import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
 import { maxLastResorts, lastResortFormula, LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
+import { heroPointDialog } from "../helpers/hero-points.mjs";
+import { xpProgress, levelUp } from "../helpers/advancement.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -82,6 +84,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       resetSecondWindDay: LastArcCharacterSheet.#onResetSecondWindDay,
       resetSecondWindEncounter: LastArcCharacterSheet.#onResetSecondWindEncounter,
       spendHeroPoint: LastArcCharacterSheet.#onSpendHeroPoint,
+      levelUp: LastArcCharacterSheet.#onLevelUp,
       resetHeroPointsDay: LastArcCharacterSheet.#onResetHeroPointsDay,
       restAndRecover: LastArcCharacterSheet.#onRestAndRecover,
       toggleCondition: LastArcCharacterSheet.#onToggleCondition,
@@ -325,6 +328,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     );
     context.mainTab = this.mainTab;
     context.isGM = game.user.isGM;
+    // XP to the next character level, and whether Level Up is ready (helpers/advancement.mjs).
+    if (this.actor.type === "character") context.xpProgress = xpProgress(this.actor);
 
     // Per-document sheet lock (see LOCKABLE_SELECTOR above) — defaults to
     // locked when the flag has never been set, per the user's chosen
@@ -707,7 +712,9 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // that's filed elsewhere is how it travels there (see LastArcItem#setContainer).
     context.bags = this.actor.items.filter(i => i.type === "bag" && (i.system.dividerId || "") === "").sort(bySort);
     context.containerOptions = this.actor.items.filter(i => i.type === "bag").map(b => ({ id: b.id, name: b.name }));
-    context.bulkCarried = system.bulkCarried;
+    // The label shows the creature's overall encumbrance (Bulk, heavy
+    // armour and the Encumbered status together, helpers/encumbrance.mjs).
+    context.bulkCarried = { ...system.bulkCarried, state: system.encumbrance?.state ?? system.bulkCarried?.state };
 
     // Inventory: the Inventory tab has two fixed top-level locations,
     // Personal (above) and Off Person — items filed under Off Person
@@ -1676,7 +1683,12 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    * Spend a Hero Point (Chapter 10, p.171) — see LastArcActor#spendHeroPoint.
    */
   static #onSpendHeroPoint() {
-    this.actor.spendHeroPoint();
+    heroPointDialog(this.actor);
+  }
+
+  /** Advance a class by one level, once the XP is there (helpers/advancement.mjs). */
+  static #onLevelUp() {
+    levelUp(this.actor);
   }
 
   /**

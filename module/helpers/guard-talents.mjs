@@ -52,6 +52,7 @@ import { promptCounterattacks, promptForActor, currentTurnKey, talentCounteratta
 import { checkActionLimit } from "./action-limits.mjs";
 import { onTarget, placeMark, marksOn, clearMarks, actorsInPlay, sameSide, distance, chat, confirmPrompt, MARK_FLAG } from "./talent-marks.mjs";
 import { rollBlock, blockRefusedReason, onSuccessfulDefence, rollD20Contested, postD20Roll } from "../dice.mjs";
+import { grantTempHp, expireTempHp } from "./temp-hp.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -89,7 +90,8 @@ export async function reduceDamage(source, actor, mode, { dealt = null, record =
   else if (mode === "dealt") { newDealt = Math.max(0, Math.min(rec.dealt, dealt ?? rec.dealt)); thresholdDamage = newDealt; }
   else {
     const adjusted = Math.round(rec.adjusted * 0.5);
-    newDealt = Math.max(0, adjusted - (rec.dr ?? 0));
+    // A hit that still deals damage deals at least 1 (Chapter 10).
+    newDealt = adjusted > 0 ? Math.max(1, adjusted - (rec.dr ?? 0)) : 0;
     thresholdDamage = rec.thresholdBeforeDR ? adjusted : newDealt;
   }
   const newTemp = Math.min(rec.tempBefore ?? rec.tempLost ?? 0, newDealt);
@@ -160,10 +162,8 @@ export async function grantUntilEndOfNextTurn(actor, kind, amount, source) {
     await actor.update({ "system.resources.mp.value": actor.system.resources.mp.value + amount });
     return i18n("LASTARC.GuardTempMp", { name: actor.name, amount, talent: source });
   }
-  const before = actor.system.resources.hp.temp ?? 0;
-  if (amount <= before) return i18n("LASTARC.TalentTempHpNone", { talent: source, name: actor.name, amount, temp: before });
-  await actor.update({ "system.resources.hp.temp": amount });
-  await actor.setFlag(SYS(), "tempHpNextTurn", { amount: amount - before, ownTurn: ownTurn(actor), source });
+  const result = await grantTempHp(actor, amount, "tempHpNextTurn", { ownTurn: ownTurn(actor), source });
+  if (!result.granted) return i18n("LASTARC.TalentTempHpNone", { talent: source, name: actor.name, amount, temp: result.before });
   return i18n("LASTARC.TalentTempHp", { talent: source, name: actor.name, amount });
 }
 
@@ -173,13 +173,12 @@ export async function expireNextTurnPools(actor) {
     const grant = actor?.getFlag(SYS(), key);
     if (!grant) continue;
     if (grant.ownTurn) { await actor.setFlag(SYS(), key, { ...grant, ownTurn: false }); continue; }
-    await actor.unsetFlag(SYS(), key);
     if (key === "tempMp") {
+      await actor.unsetFlag(SYS(), key);
       const mp = actor.system.resources.mp;
       await actor.update({ "system.resources.mp.value": Math.min(mp.value, mp.max) });
     } else {
-      const temp = actor.system.resources.hp.temp ?? 0;
-      await actor.update({ "system.resources.hp.temp": Math.max(0, temp - (Number(grant.amount) || 0)) });
+      await expireTempHp(actor, key);
     }
   }
 }

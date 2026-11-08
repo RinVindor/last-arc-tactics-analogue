@@ -20,6 +20,7 @@
  */
 
 import { hasFeature } from "./gear-rules.mjs";
+import { isFlatFooted } from "./encumbrance.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 
@@ -27,6 +28,8 @@ const SYSTEM_ID = "last-arc-tactics-analogue";
 export const SKIP_TURN_FLAG = "skipNextTurn";
 /** The turn key (combat.round.turn) a Fear-struck creature can't act in. */
 export const ACTIONLESS_FLAG = "actionlessTurn";
+/** A surprised creature's round-1 turn: {key, allowed: "single"|"none"} (helpers/turn-order.mjs). */
+export const SURPRISE_TURN_FLAG = "surpriseTurn";
 /** Set by checkParalysisStartOfTurn when paralysis takes the turn. */
 const PARALYSIS_FLAG = "paralysisFlatFooted";
 
@@ -67,7 +70,18 @@ export function actionLimitReason(actor, category, { counterattack = false } = {
   if (actionless && actionless === turnKey()) {
     return i18n("LASTARC.ActionLimitFear", { name: actor.name });
   }
-  if (category === "reaction" && statuses.has("flatFooted") && !(counterattack && hasFeature(actor, "Rapid Counter"))) {
+  // Surprise round (p.167): "only a single primary, secondary, or minor
+  // action" for a surprised creature acting before all its attackers,
+  // otherwise "no actions on their turn".
+  const surprise = actor.getFlag(SYSTEM_ID, SURPRISE_TURN_FLAG);
+  if (surprise?.key && surprise.key === turnKey() && category !== "reaction") {
+    if (surprise.allowed === "none") return i18n("LASTARC.ActionLimitSurprisedNone", { name: actor.name });
+    const econ = actor.system?.actionEconomy ?? {};
+    if (category === "allOut" || econ.primaryUsed || econ.secondaryUsed || econ.minorUsed) {
+      return i18n("LASTARC.ActionLimitSurprised", { name: actor.name });
+    }
+  }
+  if (category === "reaction" && isFlatFooted(actor) && !(counterattack && hasFeature(actor, "Rapid Counter"))) {
     return i18n("LASTARC.ActionLimitNoReactions", { name: actor.name, status: statusName("flatFooted") });
   }
   return null;

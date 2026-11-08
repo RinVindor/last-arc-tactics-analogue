@@ -23,6 +23,7 @@
 import { LAST_ARC } from "./config.mjs";
 import { performDefensiveOverride } from "./gear-rules.mjs";
 import { noCastDefensivelyPenalty } from "./talents.mjs";
+import { hasItemNamed } from "./item-keys.mjs";
 
 const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
 
@@ -67,7 +68,7 @@ function isActive(token) {
   return true;
 }
 
-const hasTechnick = (actor, name) => actor.items.some(i => i.type === "technick" && i.name === name);
+const hasTechnick = (actor, name) => hasItemNamed(actor, "technick", name);
 
 /** Reads "reach 2" (the book's wording on reach weapons) from a weapon's properties or description. */
 export function weaponReach(weapon) {

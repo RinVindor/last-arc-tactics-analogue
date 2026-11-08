@@ -31,6 +31,7 @@ import { classLevelOf } from "./gear-rules.mjs";
 import { currentTurnKey } from "./counterattacks.mjs";
 import { onTarget, placeMark, marksOn, actorsInPlay, sameSide, chat, confirmPrompt, spendAction, MARK_FLAG } from "./talent-marks.mjs";
 import { rollPerformanceUse } from "../dice.mjs";
+import { tempHpUpdate, expireTempHp } from "./temp-hp.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -113,12 +114,9 @@ export async function afterPerformResolved(actor, performance, { roll, entries =
   if (hasTalent(actor, "Prayer")) {
     const amount = classLevelOf(actor, "Bishop");
     for (const ally of allies) {
-      const before = ally.system.resources?.hp?.temp ?? 0;
-      if (amount <= before) continue;
-      await onTarget(actor, ally, { actorUpdate: {
-        "system.resources.hp.temp": amount,
-        [`flags.${SYS()}.${PRAYER_FLAG}`]: { amount: amount - before, sourceUuid: actor.uuid }
-      } });
+      const grant = tempHpUpdate(ally, amount, PRAYER_FLAG, { sourceUuid: actor.uuid });
+      if (!grant) continue;
+      await onTarget(actor, ally, { actorUpdate: grant.update });
       notes.push(i18n("LASTARC.TalentTempHp", { talent: "Prayer", name: ally.name, amount }));
     }
   }
@@ -134,9 +132,7 @@ export async function expirePrayer(source) {
   for (const actor of actorsInPlay()) {
     const grant = actor.getFlag(SYS(), PRAYER_FLAG);
     if (!grant || grant.sourceUuid !== source.uuid) continue;
-    const temp = actor.system.resources?.hp?.temp ?? 0;
-    await actor.update({ "system.resources.hp.temp": Math.max(0, temp - (Number(grant.amount) || 0)) });
-    await actor.unsetFlag(SYS(), PRAYER_FLAG);
+    await expireTempHp(actor, PRAYER_FLAG);
   }
 }
 

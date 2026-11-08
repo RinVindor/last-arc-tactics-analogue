@@ -36,6 +36,9 @@ import { hasAdditionalTrait } from "./additional-traits.mjs";
 import { rollWeaponAttack, rollNaturalAttack, rollShieldBash } from "../dice.mjs";
 import { counterspellOffer } from "./spell-talents.mjs";
 import { afterRiposte } from "./guard-talents.mjs";
+import { isFlatFooted } from "./encumbrance.mjs";
+import { hasCover } from "./cover-range.mjs";
+import { itemKey, slugKey } from "./item-keys.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 export const COUNTERATTACK_PROMPTS_SETTING = "counterattackPrompts";
@@ -90,9 +93,6 @@ export function counterattacksRemaining(actor) {
   return Math.max(0, counterattackLimit(actor) - counterattacksUsed(actor));
 }
 
-function isFlatFooted(actor) {
-  return ["flatFooted", "petrified", "asleep"].some(s => actor?.statuses?.has(s));
-}
 
 /**
  * Whether the actor can counterattack right now: not flat-footed (Rapid
@@ -241,7 +241,8 @@ export async function promptCounterattacks(token, { reason, threats = null, filt
   if (!tokenObj?.document || !promptsEnabled() || !currentTurnKey()) return null;
   const provokerActor = tokenObj.actor;
   if (provokerActor?.type === "vehicle") return null;
-  const list = counterspellOnly ? [] : (threats ?? findThreateningTokens(tokenObj))
+  // "A creature with cover cannot be counterattacked" (p.168).
+  const list = (counterspellOnly || hasCover(provokerActor)) ? [] : (threats ?? findThreateningTokens(tokenObj))
     .filter(t => t.token?.actor && eligibleThreatener(t.token.actor, provokerActor) && (!filter || filter(t.token.actor)));
   // Counterspell (Archmage): anyone within 12 squares may cast at a
   // provoker instead (helpers/spell-talents.mjs).
@@ -305,9 +306,10 @@ function weaponFitsKind(actor, weapon, kind) {
   if (kind === "specialized") {
     // "Weapon Specialization (swords)" names its group; a plain
     // "Weapon Specialization" leaves the choice to the player.
-    const specs = actor.items.filter(i => i.type === "talent" && /^Weapon Specialization\b/.test(i.name));
-    if (specs.some(i => !/\(/.test(i.name))) return true;
-    return specs.some(i => i.name.toLowerCase().includes(`(${String(weapon.system.category ?? "").toLowerCase()})`));
+    // Keys: "weapon-specialization", or "weapon-specialization-<weapon>" (helpers/item-keys.mjs).
+    const specs = actor.items.filter(i => i.type === "talent" && /^weapon-specialization(?:-|$)/.test(itemKey(i)));
+    if (specs.some(i => itemKey(i) === "weapon-specialization")) return true;
+    return specs.some(i => itemKey(i) === `weapon-specialization-${slugKey(weapon.system.category)}`);
   }
   return true;
 }

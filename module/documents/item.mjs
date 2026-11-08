@@ -16,6 +16,7 @@ import { applyInfusionBonuses, infuseShard } from "../helpers/aetheryte.mjs";
 import { useLastResort, studyRelic } from "../helpers/last-resorts.mjs";
 import { triggerTrap } from "../helpers/traps.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
+import { assignKeyOnCreate, itemKey, slugKey, hasItemNamed, KEY_FLAG } from "../helpers/item-keys.mjs";
 
 // Physical equipment types that track Object Statistics (Chapter 10:
 // size-based Durability/Break DC/Reflex Modifier) and can have a
@@ -35,6 +36,39 @@ export const PHYSICAL_TYPES = [...EQUIPMENT_TYPES, "gear", "material"];
 export const OFF_PERSON_DIVIDER_ID = "off-person";
 
 export default class LastArcItem extends Item {
+
+  /**
+   * A new item gets its stable key from its name (helpers/item-keys.mjs).
+   * @override
+   */
+  async _preCreate(data, options, user) {
+    const allowed = await super._preCreate(data, options, user);
+    if (allowed === false) return false;
+    assignKeyOnCreate(this);
+    return allowed;
+  }
+
+  /**
+   * Renaming keeps the key of an item that came from a compendium (so a
+   * renamed book item keeps its rules), but a home-made item's key still
+   * follows its name until someone sets the key by hand.
+   * @override
+   */
+  async _preUpdate(changed, options, user) {
+    const allowed = await super._preUpdate(changed, options, user);
+    if (allowed === false) return false;
+    const newName = changed.name;
+    const keyPath = `flags.${game.system.id}.${KEY_FLAG}`;
+    // A key typed on the sheet is stored in key form ("Rapid Counter" → "rapid-counter").
+    if (foundry.utils.hasProperty(changed, keyPath)) {
+      foundry.utils.setProperty(changed, keyPath, slugKey(foundry.utils.getProperty(changed, keyPath)) || slugKey(changed.name ?? this.name));
+    }
+    if (typeof newName === "string" && newName !== this.name && !foundry.utils.hasProperty(changed, keyPath)) {
+      const fromPack = !!(this._stats?.compendiumSource || this.flags?.core?.sourceId);
+      if (!fromPack && itemKey(this) === slugKey(this.name)) foundry.utils.setProperty(changed, keyPath, slugKey(newName));
+    }
+    return allowed;
+  }
 
   /** @override */
   prepareDerivedData() {
@@ -601,7 +635,7 @@ export default class LastArcItem extends Item {
       }
       if (!source?.toObject) continue;
 
-      const alreadyHave = this.actor.items.some(i => i.type === source.type && i.name === source.name);
+      const alreadyHave = this.actor.items.some(i => i.type === source.type && itemKey(i) === itemKey(source));
       if (alreadyHave) {
         skipped++;
         continue;
@@ -710,7 +744,7 @@ export default class LastArcItem extends Item {
    * @type {string}
    */
   get reloadActionCategory() {
-    const hasQuickReload = this.actor?.items.some(i => i.type === "technick" && i.name === "Quick Reload");
+    const hasQuickReload = hasItemNamed(this.actor, "technick", "Quick Reload");
     // Severed Arm (Chapter 10, p.164): "increase the reload action by 1 step".
     const steps = ["minor", "secondary", "primary"];
     const base = hasQuickReload ? 0 : 1;

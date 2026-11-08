@@ -10,6 +10,7 @@ import { rollD20Contested, postD20Roll, rollExplodingDamage } from "../dice.mjs"
 import { pickPlacement } from "./placement.mjs";
 import { playEffectAt, footprintCenter } from "./animations.mjs";
 import { hasFeature, featureRank, classLevelOf } from "./gear-rules.mjs";
+import { hasItemNamed } from "./item-keys.mjs";
 
 /**
  * Summoning (Rules Cyclopedia): Summon Elemental (Conjurer talent, p.43),
@@ -75,7 +76,7 @@ export function getSummonerClassLevel(actor) {
 }
 
 function hasTalent(actor, name) {
-  return !!actor?.items.some(i => i.type === "talent" && i.name === name);
+  return hasItemNamed(actor, "talent", name);
 }
 
 /** Idol items on the actor, keyed by the Aeon they unlock. */

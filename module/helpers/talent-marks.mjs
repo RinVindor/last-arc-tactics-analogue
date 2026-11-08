@@ -52,6 +52,7 @@ import { INJURY_FLAG } from "./injuries.mjs";
 import { isImmuneToStatus } from "./status-immunity.mjs";
 import { runAsGM } from "./summoning.mjs";
 import { rollD20Contested, postD20Roll } from "../dice.mjs";
+import { itemsNamed } from "./item-keys.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -678,7 +679,7 @@ export async function useChannel(technick) {
   const actor = technick.actor;
   const mp = actor.system.resources.mp;
   if (mp.value > Math.floor(mp.max / 2)) { ui.notifications?.warn(i18n("LASTARC.ChannelTooFull", { name: actor.name })); return false; }
-  const copies = actor.items.filter(i => i.type === "technick" && i.name === "Channel").reduce((n, i) => n + Math.max(1, Number(i.system.quantity) || 1), 0);
+  const copies = itemsNamed(actor, "technick", "Channel").reduce((n, i) => n + Math.max(1, Number(i.system.quantity) || 1), 0);
   if (talentUsesSpent(actor, "channel", "day") >= copies) { ui.notifications?.warn(i18n("LASTARC.TalentNoUsesLeft", { talent: technick.name, name: actor.name })); return false; }
   if (game.combat?.started && talentUsesSpent(actor, "channel", "encounter") >= 1) { ui.notifications?.warn(i18n("LASTARC.ChannelOncePerEncounter", { name: actor.name })); return false; }
   if (!(await spendAction(actor, technick.name, "minor"))) return false;

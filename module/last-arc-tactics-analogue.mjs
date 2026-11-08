@@ -34,9 +34,15 @@ import LastArcCreatureCategoryData from "./data/item-creature-category.mjs";
 import LastArcVehicleData from "./data/actor-vehicle.mjs";
 import LastArcArtilleryData from "./data/item-artillery.mjs";
 import LastArcTokenDocument from "./documents/token.mjs";
+import LastArcCombat from "./documents/combat.mjs";
+import { addHeroPointButtons } from "./helpers/hero-points.mjs";
+import { countKnockoutTurn, rollWakeCheck } from "./helpers/unconscious.mjs";
+import { awardCombatXp, awardXpDialog, xpForLevel } from "./helpers/advancement.mjs";
+import { registerItemKeySettings, migrateItemKeys, slugKey } from "./helpers/item-keys.mjs";
+import { startCombatAwareness, startOfTurnAwareness, endCombatAwareness, isRepeatTurnStart, holdTurn, actNow, combatantContextOptions } from "./helpers/turn-order.mjs";
 import { registerDetectionModes } from "./helpers/detection-modes.mjs";
 
-import LastArcActor from "./documents/actor.mjs";
+import LastArcActor, { ACTOR_GM_OPS } from "./documents/actor.mjs";
 import LastArcItem from "./documents/item.mjs";
 
 import LastArcCharacterSheet from "./sheets/actor-sheet.mjs";
@@ -195,6 +201,8 @@ Hooks.once("init", async () => {
   // some players would rather always shift-click past it.
   registerRollOptionsSetting();
   registerCounterattackSetting();
+  // Stable item keys (helpers/item-keys.mjs): the one-time migration flag.
+  registerItemKeySettings();
 
   // ----- Optional Rules (Chapter 17) -----
   // Aetheryte Shards, Last Resorts and the Zodiac System, each a world
@@ -226,7 +234,9 @@ Hooks.once("init", async () => {
     config: LAST_ARC, summoning: summoningApi, shapeshift: shapeshiftApi,
     openSummonMenu: (actor) => LastArcSummonMenu.open(actor),
     openShapeMenu: (actor) => LastArcShapeMenu.open(actor),
-    optionalRuleEnabled, calibrateToPrinted, createStatBlockActors, postStatBlockReport
+    optionalRuleEnabled, calibrateToPrinted, createStatBlockActors, postStatBlockReport,
+    rollWakeCheck, holdTurn, actNow,
+    awardXp: awardXpDialog, xpForLevel, slugKey
   };
   CONFIG.LASTARC = LAST_ARC;
 
@@ -234,6 +244,8 @@ Hooks.once("init", async () => {
   CONFIG.Actor.documentClass = LastArcActor;
   CONFIG.Item.documentClass = LastArcItem;
   CONFIG.Token.documentClass = LastArcTokenDocument;
+  // Lowest initiative acts first (documents/combat.mjs).
+  CONFIG.Combat.documentClass = LastArcCombat;
   CONFIG.ActiveEffect.documentClass = LastArcActiveEffect;
 
   // Chapter 16 detection-based Additional Traits (Blindsense/Lifesense/
@@ -453,6 +465,32 @@ Hooks.once("init", async () => {
   // penalty applies to the attacker's roll, not the concealed creature's
   // own data. The non-numeric total-concealment rules ("can't be
   // targeted unless...", "no counterattacks") stay manual reminders.
+  // Cover / Improved Cover (Chapter 10, p.168-169), set by hand on the
+  // creature behind it: +5/+10 Ref Defence against attacks and spells
+  // (helpers/cover-range.mjs), no counterattacks against it, and with
+  // improved cover no damage from an area effect that misses and +5 to
+  // Stealth.
+  registerStatusEffect({
+    id: "cover",
+    name: "LASTARC.ConditionCover",
+    img: "icons/svg/shield.svg"
+  });
+  registerStatusEffect({
+    id: "improvedCover",
+    name: "LASTARC.ConditionImprovedCover",
+    img: "icons/svg/castle.svg",
+    changes: [{ key: "system.skills.stealth.misc", mode: ADD, value: "5" }]
+  });
+
+  // Surprised (Chapter 10, p.167): set by the GM on the unaware side
+  // before starting the combat (helpers/turn-order.mjs); it comes off at
+  // the creature's second turn.
+  registerStatusEffect({
+    id: "surprised",
+    name: "LASTARC.ConditionSurprised",
+    img: "icons/svg/hazard.svg"
+  });
+
   registerStatusEffect({
     id: "concealed",
     name: "LASTARC.ConditionConcealed",
@@ -710,8 +748,9 @@ Hooks.once("init", async () => {
   });
 
   // Encumbered (Chapter 10, applied by the Gravity spell): the same
-  // condition heavy armour and overloaded Bulk give. A marker for now,
-  // like the sheet's own Bulk "Encumbered" label.
+  // condition heavy armour and overloaded Bulk give. It counts as one
+  // more source of encumbrance (helpers/encumbrance.mjs): 3/4 speed and
+  // no flying, or overencumbered (speed 0, flat-footed) on top of another.
   registerStatusEffect({
     id: "encumbered",
     name: "LASTARC.ConditionEncumbered",
@@ -744,7 +783,7 @@ Hooks.once("init", async () => {
 Hooks.once("ready", () => registerSummoningSocket());
 // Talent marks and damage over time on creatures the user doesn't own
 // go through the same GM relay (helpers/talent-marks.mjs).
-Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS, ...RIDING_GM_OPS }));
+Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS, ...RIDING_GM_OPS, ...ACTOR_GM_OPS }));
 // Riding a pet or mount (helpers/riding.mjs), and Familiar's shared buffs (helpers/pets.mjs).
 registerRidingHooks();
 registerFamiliarHooks();
@@ -803,6 +842,9 @@ function loadClassFeaturePack() {
   });
   return classPackLoad;
 }
+// Give every existing world item its stable key, once (helpers/item-keys.mjs).
+Hooks.once("ready", () => migrateItemKeys());
+
 Hooks.once("ready", () => {
   if (game.items.some(usesClassPack) || game.actors.some(a => a.items.some(usesClassPack))) loadClassFeaturePack();
 });
@@ -826,71 +868,75 @@ registerCounterattackHooks();
 registerTrapActivationHooks();
 
 /**
- * Combat Tracker integration (Chapter 10): automatically reset the
- * active combatant's action economy (Primary/Secondary/Minor) whenever
- * the turn or round advances — covering turn-to-turn advances, round
- * rollovers, combat starting, and the GM manually clicking a different
- * combatant in the tracker. Only the GM's client performs the write, to
- * avoid every connected client racing to update the same actor.
+ * Start of a combatant's turn (Chapter 10 and everything that ticks "at
+ * the start of your turn"): one routine, run by the active GM, in a fixed
+ * order, so each step sees the one before it finished. A step that
+ * throws is logged and the rest still run.
  *
- * The manual Reset Actions button on the sheet's Actions tab still works
- * independently of this — it's kept as a fallback for tables without an
- * active GM client, or for resetting mid-turn if something comes up.
+ *  1. Actions reset (Combat Tracker integration, Chapter 10), then
+ *     start-of-turn gear (Pridwen, Bone Shield), after the reset since a
+ *     cursed turn loss spends the actions it just restored.
+ *  2. Round-1 flat-footed and the surprise round (helpers/turn-order.mjs),
+ *     and the knocked-out Vit check every 10 turns (helpers/unconscious.mjs).
+ *  3. Recurring effects: poisons, diseases, spell damage over time
+ *     (helpers/recurring-effects.mjs).
+ *  4. Summons: an Aeon's duration (5 + Mnd turns), Focus/Blood Frenzy,
+ *     Blood Pact, Beast Shape's duration (helpers/summoning.mjs). A
+ *     character in Beast Shape takes their turn as the form, so their own
+ *     summon still counts down.
+ *  5. Status and talent upkeep (Chapter 13, helpers/status-checks.mjs and
+ *     the talent helpers): "until the start of your next turn" effects
+ *     end, talent states and marks count down, Fear's lost turn takes
+ *     hold, then Confusion, Paralysis, Doom and Fast Healing.
+ *
+ * The sheet's Reset Actions button still works without a GM client.
  */
-Hooks.on("updateCombat", async (combat, changed) => {
-  if (!("turn" in changed) && !("round" in changed)) return;
-  if (!game.user.isGM) return;
+async function startOfTurn(combat, actor) {
+  const step = async (label, fn) => {
+    try { await fn(); } catch (err) { console.error(`Last Arc | start of turn (${label}) failed for ${actor.name}`, err); }
+  };
+  await step("actions", async () => {
+    await actor.resetActions();
+    await startOfTurnGear(actor);
+  });
+  await step("awareness", async () => {
+    await startOfTurnAwareness(combat, actor);
+    await countKnockoutTurn(actor);
+  });
+  await step("recurring", async () => {
+    for (const effect of getActiveRecurringEffects(actor)) await triggerRecurringEffect(effect);
+  });
+  await step("summons", async () => {
+    const owner = await shapeOwner(actor);
+    await tickSummonDuration(owner);
+    await startOfSummonerTurn(owner);
+    await tickBeastShape(actor);
+  });
+  await step("statuses", async () => {
+    await expireCasterTimedStatuses(combat, actor);
+    // Talent temporary HP "until the start of your next turn" (Seraph's Pact).
+    await expireTalentTempHp(actor);
+    await tickTalentStates(actor);
+    // Fascinate and the like count down; Lacerate / Pestilence damage lands.
+    await tickSourceMarks(actor);
+    await triggerTalentDots(actor);
+    await expirePrayer(actor);
+    await startOfTurnActionLimits(actor);
+    await checkConfusionStartOfTurn(actor);
+    await checkParalysisStartOfTurn(actor);
+    await checkDoomCountdown(actor);
+    await checkFastHealingStartOfTurn(actor);
+  });
+}
 
-  const actor = combat.combatant?.actor;
-  if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
-
-  await actor.resetActions();
-  // Start-of-turn gear (Pridwen, Bone Shield) — after the reset, since a
-  // cursed turn loss spends the actions it just restored.
-  await startOfTurnGear(actor);
-});
-
-/**
- * Recurring Effects (Chapter 7's poison rule, generalized — see
- * helpers/recurring-effects.mjs — for Diseases/spell-DoTs to reuse
- * later): automatically fire every enabled recurring effect on the
- * combatant whose turn is now starting, mirroring the action-economy
- * reset hook immediately above (same turn/round guard, same GM-only
- * write to avoid every connected client racing to roll the same
- * trigger). A separate hook, rather than folded into the one above, to
- * keep each distinct piece of automation in its own place (same
- * separation as combatStart's Second Wind reset below).
- */
-Hooks.on("updateCombat", async (combat, changed) => {
-  if (!("turn" in changed) && !("round" in changed)) return;
-  if (!game.user.isGM) return;
-
-  const actor = combat.combatant?.actor;
-  if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
-
-  for (const effect of getActiveRecurringEffects(actor)) {
-    await triggerRecurringEffect(effect);
-  }
-});
-
-/**
- * Summoning (Summon Aeon, p.210): an Aeon remains for 5 + the summoner's
- * Mnd modifier turns — counted down at the start of each of the
- * SUMMONER's turns, and unsummoned once it runs out. See
- * helpers/summoning.mjs. GM-only write, same as the hooks above.
- */
 Hooks.on("updateCombat", async (combat, changed) => {
   if (!("turn" in changed) && !("round" in changed)) return;
   if (!game.user.isActiveGM) return;
+  // A held turn that already started this round doesn't start again (helpers/turn-order.mjs).
+  if (isRepeatTurnStart(combat)) return;
   const actor = combat.combatant?.actor;
   if (!actor || !["character", "npc", "beast"].includes(actor.type)) return;
-  // A character in Beast Shape takes their turn as the form: their own
-  // summon still counts down, and so does the form's duration.
-  const owner = await shapeOwner(actor);
-  await tickSummonDuration(owner);
-  // Focus/Blood Frenzy wear off, Blood Pact's 1d6 HP (helpers/summoning.mjs).
-  await startOfSummonerTurn(owner);
-  await tickBeastShape(actor);
+  await startOfTurn(combat, actor);
 });
 
 /**
@@ -952,41 +998,6 @@ Hooks.on("renderTokenHUD", async (hud, html) => {
   if (character && getShapeContext(character)) addButton("fa-paw", game.i18n.localize("LASTARC.BeastShape"), () => LastArcShapeMenu.open(character));
 });
 
-/**
- * Start-of-turn Status Effect checks (Chapter 13): Confusion, Paralysis,
- * and Curse: Doom's countdown all roll/tick at the start of the
- * afflicted combatant's own turn — same trigger point as the recurring-
- * effects hook above, same GM-only-write guard. See
- * helpers/status-checks.mjs for what each one actually does.
- */
-Hooks.on("updateCombat", async (combat, changed) => {
-  if (!("turn" in changed) && !("round" in changed)) return;
-  if (!game.user.isGM) return;
-
-  const actor = combat.combatant?.actor;
-  if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
-
-  // "Until the start of your next turn" statuses this actor's spells
-  // put on others (helpers/spell-conditions.mjs) end now.
-  await expireCasterTimedStatuses(combat, actor);
-  // Talent temporary HP "until the start of your next turn" (Seraph's Pact).
-  await expireTalentTempHp(actor);
-  // Talent states (Rage, Effusion, Flourishes, Samba...) count down.
-  await tickTalentStates(actor);
-  // Marks this actor's talents put on others (Fascinate) count down, and
-  // its own Lacerate / Pestilence damage lands (helpers/talent-marks.mjs).
-  await tickSourceMarks(actor);
-  await triggerTalentDots(actor);
-  // Prayer's temporary HP on this Bishop's allies runs out (helpers/perform-talents.mjs).
-  await expirePrayer(actor);
-  // Fear's "no actions on its next turn" takes hold now (helpers/action-limits.mjs).
-  await startOfTurnActionLimits(actor);
-  await checkConfusionStartOfTurn(actor);
-  await checkParalysisStartOfTurn(actor);
-  await checkDoomCountdown(actor);
-  await checkFastHealingStartOfTurn(actor);
-});
-
 // Captured by the preUpdateCombat hook just below, immediately before
 // each turn/round advance, so the updateCombat hook after it (end-of-
 // turn Status Effect checks) knows which combatant's turn just ended —
@@ -996,9 +1007,10 @@ Hooks.on("updateCombat", async (combat, changed) => {
 // next (both fire synchronously, back to back, for the same update).
 let lastTurnActor = null;
 
-Hooks.on("preUpdateCombat", (combat, changed) => {
+Hooks.on("preUpdateCombat", (combat, changed, options) => {
   if (!("turn" in changed) && !("round" in changed)) return;
-  lastTurnActor = combat.combatant?.actor ?? null;
+  // Hold Turn / Act Now move the turn without ending anyone's turn.
+  lastTurnActor = options?.lastArcHold ? null : (combat.combatant?.actor ?? null);
 });
 
 /**
@@ -1010,7 +1022,7 @@ Hooks.on("preUpdateCombat", (combat, changed) => {
  */
 Hooks.on("updateCombat", async (combat, changed) => {
   if (!("turn" in changed) && !("round" in changed)) return;
-  if (!game.user.isGM) return;
+  if (!game.user.isActiveGM) return;
 
   const actor = lastTurnActor;
   lastTurnActor = null;
@@ -1034,7 +1046,7 @@ Hooks.on("updateCombat", async (combat, changed) => {
  * same way the action economy resets each turn above.
  */
 Hooks.on("combatStart", async (combat) => {
-  if (!game.user.isGM) return;
+  if (!game.user.isActiveGM) return;
 
   const actors = combat.combatants
     .map(c => c.actor)
@@ -1049,7 +1061,14 @@ Hooks.on("combatStart", async (combat) => {
   }
   // Terrorise: enemies already within 4 squares are tested now.
   await updateTerrorise();
+  // Round-1 flat-footed and the surprise round (helpers/turn-order.mjs).
+  await startCombatAwareness(combat);
 });
+
+// Hold Turn and Act Now in the GM's combat tracker menu. Both hook names
+// are listened to, for the AppV2 tracker and the older one.
+Hooks.on("getCombatantContextOptions", (app, options) => combatantContextOptions(options));
+Hooks.on("getCombatTrackerEntryContext", (html, options) => combatantContextOptions(options));
 
 /**
  * Terrorise (Fell Knight): moving tokens test enemies coming within 4
@@ -1069,6 +1088,10 @@ Hooks.on("updateToken", (tokenDoc, changed) => {
  */
 Hooks.on("deleteCombat", async (combat) => {
   if (!game.user.isActiveGM) return;
+  // Round-1 flat-footed and surprise that never got to come off.
+  await endCombatAwareness(combat);
+  // Offer the XP for the defeated enemies (helpers/advancement.mjs). Not awaited: it waits on the GM.
+  if (combat.started) awardCombatXp(combat);
   // Soul Hunter's ghosts last for the encounter.
   for (const actor of new Set(combat.combatants.map(c => c.actor).filter(Boolean))) {
     await endEncounterMinions(await shapeOwner(actor));
@@ -1095,7 +1118,8 @@ Hooks.on("deleteCombat", async (combat) => {
  * skill check dice.mjs posts via postD20Roll carries a `rerollable` flag
  * (the roll's own already-resolved formula — see Roll#formula — needs no
  * separate data object to redo it); this hook reads that flag and offers
- * a keep-the-higher-result reroll button on the card. One reroll per
+ * a reroll that keeps the new result (Hero Points, "keeping the second
+ * result") and one that keeps the higher. One reroll per
  * roll (Chapter 5: "they may use each reroll, but one at a time"),
  * enforced by a `rerollUsed` flag set on click, which also makes the
  * button disappear on the next re-render. Omitted entirely for an actor
@@ -1111,37 +1135,49 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
   const actor = rerollable.actorUuid ? fromUuidSync(rerollable.actorUuid) : null;
   if (actor?.statuses?.has("cursedMisfortune")) return;
 
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "last-arc-reroll-button";
-  button.textContent = game.i18n.localize("LASTARC.RerollButton");
+  // Two buttons: a plain reroll keeps the new result, even if worse (Hero
+  // Points, and every "keeping the second result" trait); the other keeps
+  // the higher (the "keeping the higher result" sources). Either one uses
+  // up this card's reroll.
+  const buttons = [];
+  const makeButton = (labelKey, keepHigher) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "last-arc-reroll-button";
+    button.textContent = game.i18n.localize(labelKey);
+    button.addEventListener("click", async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+      for (const b of buttons) b.disabled = true;
+      button.textContent = game.i18n.localize("LASTARC.RerollUsed");
 
-  button.addEventListener("click", async (event) => {
-    event.preventDefault();
-    if (button.disabled) return;
-    button.disabled = true;
-    button.textContent = game.i18n.localize("LASTARC.RerollUsed");
+      await message.setFlag(game.system.id, "rerollUsed", true);
 
-    await message.setFlag(game.system.id, "rerollUsed", true);
+      const originalTotal = message.rolls?.[0]?.total ?? null;
+      const reroll = await new Roll(rerollable.formula).evaluate();
+      const kept = (keepHigher && originalTotal !== null && originalTotal >= reroll.total) ? originalTotal : reroll.total;
 
-    const originalTotal = message.rolls?.[0]?.total ?? null;
-    const reroll = await new Roll(rerollable.formula).evaluate();
-    const kept = (originalTotal !== null && originalTotal >= reroll.total) ? originalTotal : reroll.total;
-
-    await reroll.toMessage({
-      speaker: message.speaker,
-      flavor: `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.RerollResult")}</strong>`
-        + `<div class="attack-note">${game.i18n.format("LASTARC.RerollComparison", {
-          original: originalTotal ?? "?",
-          reroll: reroll.total,
-          kept
-        })}</div></div>`
+      await reroll.toMessage({
+        speaker: message.speaker,
+        flavor: `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.RerollResult")}</strong>`
+          + `<div class="attack-note">${game.i18n.format("LASTARC.RerollComparison", {
+            original: originalTotal ?? "?",
+            reroll: reroll.total,
+            kept
+          })}</div></div>`
+      });
     });
-  });
+    buttons.push(button);
+  };
+  makeButton("LASTARC.RerollButton", false);
+  makeButton("LASTARC.RerollKeepHigherButton", true);
 
   const content = html.querySelector?.(".message-content") ?? html;
-  content?.appendChild?.(button);
+  for (const button of buttons) content?.appendChild?.(button);
 });
+
+// Hero Point buttons (reroll, +1d6) on every d20 card — helpers/hero-points.mjs.
+Hooks.on("renderChatMessageHTML", (message, html) => addHeroPointButtons(message, html));
 
 /**
  * Damage Affinities (Chapter 11) auto-sync from dropped trait chips:

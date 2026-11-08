@@ -21,19 +21,40 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
 - **Creature size, Break Threshold, Damage Reduction, Max Agility Bonus.**
 
 ### Combat
-- **Initiative** wired into the Combat Tracker using each class's initiative die.
+- **Initiative** wired into the Combat Tracker using each class's initiative die,
+  with the lowest result acting first and ties going to the higher Agi score.
+  Everyone is flat-footed until their first turn. Creatures marked Surprised
+  before the combat starts get one action (or none) on their first turn and
+  stay flat-footed until their second. The GM's tracker menu has **Hold Turn**
+  and **Act Now**, which change the order for the rest of the fight.
 - **Action economy** — actions are items with per-turn tracking and automatic
   reset when turns advance.
 - **Attacks & damage** — attack vs. target Defence, correct damage math, attack
   options, and Technicks applied on the attack via a Roll Options dialog.
-- **Automatic damage application** with the **Break Gauge** auto-triggering.
+- **Automatic damage application** with the **Break Gauge** auto-triggering. A hit
+  always deals at least 1, unaspected damage ignores DR, and dropping to 0 HP
+  moves a creature to the bottom of the Break Gauge, unconscious and prone.
+  A player's attack on a creature they don't own is applied through the GM.
+- **Damaged gear** — a weapon's Break Gauge penalty lowers its damage (minimum
+  1) and armour's lowers its DR (minimum 0).
 - **Block, Parry, Grapple** as real opposed/reactive rolls; Grabbed and Prone
   status conditions.
 - **Counterattacks** — a chat card offers a Counterattack button to every
   threatening enemy when a creature leaves a threatened square or provokes
   (casting or performing in melee, ranged or unarmed attacks while threatened, Grab, Stand Up...), with the once-per-turn
   limit, Rapid Counter, Shift/Disengage, and counterattack-only gear applied.
-- **Death, Hero Point saves, Injury & Dismemberment.**
+- **Death, Hero Point saves, Injury & Dismemberment.** A creature knocked out at 0
+  HP rolls a DC 10 Vit check every 10 of its turns to wake up (or
+  `game.lastArc.rollWakeCheck(actor)` outside combat); a failed check makes the
+  condition persistent until someone else heals it, and a natural 1 or a miss by 5 kills.
+- **Hero Points** — every d20 card has Hero Point buttons to reroll (keeping the
+  new result) or add an exploding 1d6, and the sheet's Hero Point button adds 1d6
+  to a defence until your next turn. Once per turn in combat; Misfortune blocks the reroll.
+- **Cover and range** — Cover and Improved Cover statuses add +5/+10 to Ref
+  against attacks and spells (aiming ignores it) and stop counterattacks. Ranged
+  attacks take -2/-5/-10 past point-blank range by the weapon's size, and thrown
+  weapons use their own row. Area attacks that miss still deal half damage (none
+  behind improved cover or with Evasive).
 - **Status action limits** — asleep, petrified, a paralysed turn and Fear's lost
   turn refuse every action; flat-footed refuses reactions; grabbed creatures
   can't fight defensively; a toad can't cast, perform or use technicks.
@@ -43,6 +64,8 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
 
 ### Magick & Abilities
 - **Spellcasting** with Spellcraft checks, MP costs, tiered effects, and High Arcana.
+  Spells whose Special line gives higher-level targets +5 add it on their own
+  (+2 with Goety for black magick or Overawe for blue).
 - **Spell conditions** — Silence, Sleep, Toad, Paralysis and the rest land on each
   target hit, "beat both Ref and Fort" riders check every named Defence,
   "until the start of your next turn" and "for N turns" statuses count down on
@@ -115,9 +138,20 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
   Statistics**.
 - **Material system** — GM-customizable materials socketed by drag-and-drop.
 - **Ammunition tracking** with Load/Unload actions and ammo damage types.
+- **XP and levelling** — the sheet shows the XP needed for the next level and a
+  Level Up button once it's reached, which advances a class and lists the
+  talent, technick and attribute picks for that level. When a combat ends,
+  the GM is offered the defeated enemies' XP (XP Reward, or 200 x CR), split
+  between the player characters (`game.lastArc.awardXp(actors, total)` by hand).
 - **Bulk & encumbrance**, bags as real containers, inventory dividers, and
-  drag-to-trade between characters.
+  drag-to-trade between characters. More Bulk than 5 + Str, heavy armour (for
+  characters without Armour Training) or the Encumbered status encumber: 3/4
+  speed and no flying. More than 10 + Str Bulk, or the Encumbered status on a
+  creature already encumbered, overencumbers (speed 0, flat-footed).
 - Conditional equipment bonuses applied as **Active Effects** while equipped.
+- **Stable rules keys** — talents, technicks, class features, classes and actions are
+  matched by a key (shown to the GM under the item name), so renaming an item keeps
+  its automation. Type a book name in the key field to make a homebrew item count as it.
 
 ### Game Master Tools
 - **Bestiary & NPC Codex** — creatures and NPCs calibrated to their printed stat
@@ -139,7 +173,8 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
 
 - Area spells, performances, Volley, Barrage and Bombard resolve against every token in their area; a Bombard's +1 die against creatures larger than one square is applied by hand.
 - Spells' conditions apply automatically only for statuses the system models; Whirlwind's prone-on-end stays as chat text, and pushes and Gravity's forced landing are moved by hand.
-- Encumbered is a marker status with no automatic penalty, and who a charmed creature fights for is up to the GM.
+- Who a charmed creature fights for is up to the GM, and losing hover while encumbered is applied by hand.
+- Total cover (no line of effect) is the GM's call, and range doesn't check line of sight. The Hero Point refunds on Caliburn, Carnwhenhan and the Aegis Armour are applied by hand.
 - Counterattack prompts can't tell forced movement from a normal move, so a move only prompts on the mover's own turn, and only the square it started in is checked (not every square along the path).
 - Counterattack triggers from class features and technicks that aren't listed above still aren't prompted: tick Counterattack on the attack by hand. Beat Rush's move, Volte's move and Deflect's cone are made by hand, and Counterspell doesn't check line of sight.
 - Damage lands as soon as an attack hits, so reactions that cut it (Block, Mana Wall, Palisade, Shield Ally) give back HP afterwards rather than changing the roll.
@@ -148,6 +183,7 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
 - Rage doesn't stop non-Str skill checks, and Battle Trance, Polka, Toughness and Adrenaline Rush are applied by hand.
 - Status action limits don't stop token movement, and a Flamberge's "can't start and finish a recovery action in the same turn" is applied by hand.
 - Combat Tracker action resets require a connected GM client.
+- Perception against a surprise attack is the GM's call (untick Flat-Footed by hand), and Hold Turn and Act Now are for the GM; a reload during a combat forgets which turns already started, so a held turn could repeat its start-of-turn effects.
 
 ## Development
 
