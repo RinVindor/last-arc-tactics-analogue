@@ -15,6 +15,9 @@
  * are "situational" rules: the roll asks the player whether they apply.
  */
 
+import { grantTempHp } from "./temp-hp.mjs";
+import { hasItemNamed, isNamed, itemKey, slugKey } from "./item-keys.mjs";
+
 export const ELEMENTAL_TYPES = ["fire", "ice", "lightning", "earth", "wind"];
 export const PHYSICAL_TYPES = ["slashing", "piercing", "bludgeoning"];
 
@@ -111,10 +114,8 @@ export async function startOfTurnGear(actor) {
     await actor.toggleStatusEffect("flatFooted", { active: false });
     await actor.unsetFlag(flag, "gearTurnLoss");
   }
-  const temp = sum(wornRules(actor, "startTempHp"));
-  if (temp > 0 && (actor.system.resources?.hp?.temp ?? 0) < temp) {
-    await actor.update({ "system.resources.hp.temp": temp });
-  }
+  // Gear that gives temporary HP at the start of each turn (no expiry).
+  await grantTempHp(actor, sum(wornRules(actor, "startTempHp")));
   for (const rule of wornRules(actor, "cursedTurnLoss")) {
     const roll = await new Roll("1d100").evaluate();
     const lost = roll.total <= (Number(rule.chance) || 0);
@@ -150,9 +151,9 @@ export function stepPenalty(penalty, steps = 1) {
  */
 export function hasFeature(actor, name) {
   if (!actor?.items) return false;
-  if (actor.items.some(i => ["technick", "talent", "classFeature"].includes(i.type) && i.name === name)) return true;
+  if (hasItemNamed(actor, ["technick", "talent", "classFeature"], name)) return true;
   return actor.items.some(i => ["class", "advancedClass"].includes(i.type)
-    && (i.system.features ?? []).some(f => f?.name === name && (f.system?.level ?? 1) <= (i.system.level ?? 1)));
+    && (i.system.features ?? []).some(f => isNamed(f, name) && (f.system?.level ?? 1) <= (i.system.level ?? 1)));
 }
 
 /**
@@ -161,15 +162,16 @@ export function hasFeature(actor, name) {
  * carrying only "Army of Darkness 5" is rank 5.
  */
 export function featureRank(actor, name) {
-  const pattern = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s+(\\d+))?$`);
+  // Compared on keys: "Advolution 2" is "advolution-2" (helpers/item-keys.mjs).
+  const pattern = new RegExp(`^${slugKey(name)}(?:-(\\d+))?$`);
   let rank = 0;
   let looseCount = 0;
   let looseMax = 0;
   for (const i of actor?.items ?? []) {
     if (["class", "advancedClass"].includes(i.type)) {
-      rank += (i.system.features ?? []).filter(f => pattern.test(f?.name ?? "") && (f.system?.level ?? 1) <= (i.system.level ?? 1)).length;
+      rank += (i.system.features ?? []).filter(f => f && pattern.test(itemKey(f)) && (f.system?.level ?? 1) <= (i.system.level ?? 1)).length;
     } else if (["classFeature", "talent"].includes(i.type)) {
-      const m = i.name.match(pattern);
+      const m = itemKey(i).match(pattern);
       if (!m) continue;
       looseCount++;
       looseMax = Math.max(looseMax, Number(m[1] ?? 1));
@@ -185,7 +187,7 @@ export function featureRank(actor, name) {
  */
 export function classLevelOf(actor, name) {
   const items = actor?.items ?? [];
-  const cls = items.find(i => ["class", "advancedClass"].includes(i.type) && i.name === name);
+  const cls = items.find(i => ["class", "advancedClass"].includes(i.type) && isNamed(i, name));
   if (cls) return cls.system.level ?? 1;
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`(?:^|/)\\s*${escaped}\\s+(\\d+)\\s*(?:/|$)`);

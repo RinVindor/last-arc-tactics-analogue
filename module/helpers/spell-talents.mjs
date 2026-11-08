@@ -37,6 +37,7 @@ import { getActorToken, squaresBetween } from "./threat.mjs";
 import { onTarget, chat, spendAction } from "./talent-marks.mjs";
 import { recentDamage, reduceDamage, grantUntilEndOfNextTurn } from "./guard-talents.mjs";
 import { rollD20Contested, postD20Roll, rollSpellCast, undoIncomingDamage } from "../dice.mjs";
+import { isFlatFooted } from "./encumbrance.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -294,7 +295,7 @@ export function counterspellOffer(provokerToken) {
     const d = t.document.disposition;
     if (!((d === FRIENDLY && dp === HOSTILE) || (d === HOSTILE && dp === FRIENDLY))) return false;
     if (talentUsesSpent(a, "counterspell", "day") >= 1) return false;
-    if (["flatFooted", "asleep", "petrified", "silenced"].some(s => a.statuses?.has(s))) return false;
+    if (isFlatFooted(a) || a.statuses?.has("silenced")) return false;
     return squaresBetween(t, provokerToken) <= 12;
   });
 }

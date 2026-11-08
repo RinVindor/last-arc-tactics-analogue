@@ -7,6 +7,11 @@
     </button>
     <img class="item-portrait" src="{{item.img}}" data-action="editImage" data-edit="img" title="{{item.name}}">
     <input class="item-name" type="text" name="name" value="{{item.name}}" placeholder="Item Name">
+    {{#if isGM}}
+    <label class="item-key" title="{{localize 'LASTARC.ItemKeyHint'}}">{{localize "LASTARC.ItemKey"}}
+      <input type="text" name="flags.last-arc-tactics-analogue.key" value="{{itemKey}}">
+    </label>
+    {{/if}}
   </header>
 
   <section class="sheet-body">

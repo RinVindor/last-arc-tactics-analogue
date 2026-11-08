@@ -136,7 +136,6 @@
             <span class="gauge-penalty">{{signed system.breakGauge.penalty}}</span>
             {{#if recovery.available}}<a class="gauge-recover" data-action="recoveryAction" title="{{recovery.hint}}"><i class="fas fa-heart-pulse"></i> {{localize "LASTARC.RecoveryAction"}}{{#if recovery.label}} ({{recovery.label}}){{/if}}</a>{{/if}}
             {{#if (eq system.breakGauge.penaltySource "vehicle")}}<span class="gauge-vehicle" title="{{localize 'LASTARC.VehicleOccupantPenaltyHint'}}"><i class="fas fa-ship"></i> {{system.breakGauge.vehicleName}}</span>{{/if}}
-            {{#if (eq system.breakGauge.penaltySource "gear")}}<span class="gauge-vehicle" title="{{localize 'LASTARC.GearPenaltyHint'}}"><i class="fas fa-hammer"></i> {{system.breakGauge.gearName}}</span>{{/if}}
           </div>
         </div>
       </div>

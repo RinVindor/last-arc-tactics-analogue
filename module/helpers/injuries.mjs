@@ -128,7 +128,7 @@ async function claimLethalBlow(actor, messageId) {
  * @param {Actor} actor
  */
 export async function preventDeathWithHeroPoint(actor) {
-  const spent = await actor.spendHeroPoint();
+  const spent = await actor.spendHeroPoint({ freeAction: true });
   if (!spent) return null;
 
   await actor.update({

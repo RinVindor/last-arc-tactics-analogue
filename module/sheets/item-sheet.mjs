@@ -8,6 +8,7 @@ import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
 import { SHARD_KINDS } from "../helpers/aetheryte.mjs";
 import { ZODIAC_SIGNS, OPHIUCHUS, isOphiuchus } from "../helpers/zodiac.mjs";
 import { AEONS, aeonKeyForIdol } from "../helpers/aeons.mjs";
+import { itemKey } from "../helpers/item-keys.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -444,6 +445,9 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     context.item = this.item;
     context.system = this.item.system;
     context.itemTab = this.itemTab;
+    // The stable key the rules look this item up by (helpers/item-keys.mjs), GM only.
+    context.isGM = game.user.isGM;
+    context.itemKey = itemKey(this.item);
     context.enrichedDescription = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
       this.item.system.description ?? "", { relativeTo: this.item, secrets: this.item.isOwner }
     );

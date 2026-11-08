@@ -491,6 +491,19 @@
   width: 55px;
 }
 
+/* XP to the next level, and the Level Up button once it's reached. */
+.last-arc-character .header-row .xp-next {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  padding-bottom: 4px;
+}
+
+.last-arc-character .header-row .level-up-button {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 8px;
+}
+
 /* NPC sheet header fields (Ethos, Class Levels, Languages, Senses,
    Immunities/Resistances/Weaknesses) that need more room than the
    fixed-width Race/Class/Size selects above. */
@@ -1720,6 +1733,21 @@ a.gauge-step {
   font-size: 1.2rem;
   font-weight: bold;
   flex: 1;
+}
+
+/* The stable rules key (GM only), under the name. */
+.last-arc-item .item-key {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.last-arc-item .item-key input {
+  width: 160px;
+  font-size: 0.8rem;
+  text-transform: none;
 }
 
 .last-arc-item .field-row {

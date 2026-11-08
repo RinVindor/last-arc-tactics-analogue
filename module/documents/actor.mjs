@@ -10,12 +10,16 @@ import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkill
 import { starSignSkillBonus } from "../helpers/zodiac.mjs";
 import { occupantVehiclePenalty } from "../helpers/vehicle-occupants.mjs";
 import { LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
-import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty, hasFeature } from "../helpers/gear-rules.mjs";
+import { skillFieldBonus, askSituationalBonus, extraDR, persistentBreakOnNatural1, snipePenalty, hasFeature, confirmGearRule } from "../helpers/gear-rules.mjs";
 import { checkActionLimit, actionLimitReason } from "../helpers/action-limits.mjs";
 import { evasiveApplies, keepsAgiWhenFlatFooted, resetTalentUses, isRaging } from "../helpers/talents.mjs";
 import { exposedDrIgnore, clemencyFor } from "../helpers/talent-marks.mjs";
-import { redirectLinkedDamage } from "../helpers/summoning.mjs";
+import { redirectLinkedDamage, runAsGM } from "../helpers/summoning.mjs";
 import { ridingMount, mountRider } from "../helpers/riding.mjs";
+import { encumbranceOf, isFlatFooted as isFlatFootedActor, applySpeedPenalties } from "../helpers/encumbrance.mjs";
+import { currentTurnKey } from "../helpers/counterattacks.mjs";
+import { clearPersistentKnockout, isPersistentKnockout, resetKnockout } from "../helpers/unconscious.mjs";
+import { isNamed, hasItemNamed, itemKey } from "../helpers/item-keys.mjs";
 
 /** A recovery action in progress: { count } minor actions spent so far. */
 export const RECOVERY_FLAG = "recoveryProgress";
@@ -39,7 +43,81 @@ const DEFAULT_CLASS = {
  * Extend the base Actor document to implement Last Arc: Tactics Analogue
  * derived-data calculations and dice-rolling behaviour.
  */
+/**
+ * GM relay for changes a player makes to a creature they don't own: a
+ * player's attack on a GM's monster, Grab on an enemy, and so on.
+ * Foundry only lets an owner update an actor, so these calls go to the
+ * active GM's client (helpers/summoning.mjs#runAsGM), which runs the same
+ * method there and sends back its result. Only the methods listed here
+ * can be relayed.
+ */
+const RELAYED_ACTOR_METHODS = ["applyDamage", "applyHealing", "applyMpLoss", "applyMpRecovery", "toggleStatusEffect", "setFlag", "unsetFlag"];
+
+export const ACTOR_GM_OPS = {
+  async actorCall({ targetUuid, method, args = [] }) {
+    if (!RELAYED_ACTOR_METHODS.includes(method)) return null;
+    const target = await fromUuid(targetUuid);
+    if (!(target instanceof Actor)) return null;
+    const result = await target[method](...args);
+    // Only plain results travel back over the socket.
+    return method.startsWith("apply") ? result : !!result;
+  }
+};
+
+/** An actor the requesting user owns, which the relay checks permission against. */
+function relaySource() {
+  return canvas?.tokens?.controlled?.find(t => t.actor?.isOwner)?.actor
+    ?? game.user.character
+    ?? game.actors?.find(a => a.isOwner)
+    ?? null;
+}
+
+/** Run `method` on `actor` through the GM, for a user who doesn't own it. */
+async function relayActorCall(actor, method, args) {
+  const source = relaySource();
+  if (!source) {
+    ui.notifications?.warn(game.i18n.format("LASTARC.RelayNoPermission", { name: actor.name }));
+    return null;
+  }
+  const result = await runAsGM("actorCall", { summonerUuid: source.uuid, targetUuid: actor.uuid, method, args });
+  if (result !== null && result !== undefined) return result;
+  // No GM answered: report nothing changed, in the shape callers read.
+  if (method === "applyDamage") {
+    const hp = actor.system.resources?.hp ?? {};
+    return {
+      rawAmount: args[0], damageReduction: 0, damageDealt: 0, hpBefore: hp.value, hpAfter: hp.value,
+      tempBefore: hp.temp ?? 0, tempAfter: hp.temp ?? 0, absorbedByTemp: 0, beatsThreshold: false,
+      gaugeShifted: false, lethalRisk: false, affinity: "normal", immune: false, relayFailed: true
+    };
+  }
+  if (method === "applyHealing") {
+    const hp = actor.system.resources?.hp?.value;
+    return { rawAmount: args[0], hpBefore: hp, hpAfter: hp, hpHealed: 0, relayFailed: true };
+  }
+  if (method === "applyMpLoss" || method === "applyMpRecovery") {
+    const mp = actor.system.resources?.mp?.value;
+    return { rawAmount: args[0], mpBefore: mp, mpAfter: mp, mpLost: 0, mpRecovered: 0, relayFailed: true };
+  }
+  return result;
+}
+
 export default class LastArcActor extends Actor {
+
+  /**
+   * Flags on a creature you don't own (the incoming-attack record a hit
+   * leaves on its target, talent marks...) go through the GM relay.
+   * @override
+   */
+  async setFlag(scope, key, value) {
+    if (!this.isOwner) return relayActorCall(this, "setFlag", [scope, key, value]);
+    return super.setFlag(scope, key, value);
+  }
+
+  /** @override */
+  async unsetFlag(scope, key) {
+    if (!this.isOwner) return relayActorCall(this, "unsetFlag", [scope, key]);
+    return super.unsetFlag(scope, key);
+  }
 
   /** @override */
   prepareDerivedData() {
@@ -70,6 +148,24 @@ export default class LastArcActor extends Actor {
   async _preUpdate(changed, options, user) {
     const allowed = await super._preUpdate(changed, options, user);
     if (allowed === false) return false;
+    // A hit that dropped this actor to 0 HP (applyDamage's `downed`) being
+    // given back by a reaction (every refund path marks lastDamage.reduced):
+    // if HP is above 0 again, put the Break Gauge back where the hit alone
+    // would have left it (less any step the refund also took back) and
+    // lift the unconscious/prone it added.
+    const sys = game.system.id;
+    const downed = this.getFlag(sys, "lastDamage")?.downed;
+    const refunding = foundry.utils.getProperty(changed, `flags.${sys}.lastDamage.reduced`) === true
+      || foundry.utils.getProperty(changed, `flags.${sys}.lastDamage`)?.reduced === true;
+    const newHp = foundry.utils.getProperty(changed, "system.resources.hp.value");
+    if (downed && refunding && Number(newHp) > 0) {
+      const current = this.system.breakGauge?.value ?? 0;
+      const requested = foundry.utils.getProperty(changed, "system.breakGauge.value");
+      const stepsBack = requested === undefined ? 0 : Math.max(0, current - Number(requested));
+      foundry.utils.setProperty(changed, "system.breakGauge.value", Math.max(0, (downed.gaugeBefore ?? 0) - stepsBack));
+      foundry.utils.setProperty(changed, `flags.${sys}.lastDamage.downed`, null);
+      options.lastArcRevive = downed.statuses ?? [];
+    }
     const next = foundry.utils.getProperty(changed, "system.breakGauge.value");
     if (next !== undefined && this.statuses?.has("charmed") && Number(next) > (this.system.breakGauge?.value ?? 0)) {
       options.lastArcEndCharm = true;
@@ -80,6 +176,11 @@ export default class LastArcActor extends Actor {
   /** @override */
   _onUpdate(changed, options, userId) {
     super._onUpdate(changed, options, userId);
+    if (options.lastArcRevive?.length && userId === game.user.id) {
+      for (const statusId of options.lastArcRevive) {
+        if (this.statuses?.has(statusId)) this.toggleStatusEffect(statusId, { active: false });
+      }
+    }
     if (options.lastArcEndCharm && userId === game.user.id && this.statuses?.has("charmed")) {
       this.toggleStatusEffect("charmed", { active: false });
     }
@@ -94,6 +195,7 @@ export default class LastArcActor extends Actor {
    * @override
    */
   async toggleStatusEffect(statusId, options = {}) {
+    if (!this.isOwner) return relayActorCall(this, "toggleStatusEffect", [statusId, options]);
     if (options.active !== false && isImmuneToStatus(this, statusId)) {
       const label = game.i18n.localize(CONFIG.statusEffects.find(e => e.id === statusId)?.name ?? statusId);
       ChatMessage.create({
@@ -203,7 +305,7 @@ export default class LastArcActor extends Actor {
     // their own repeatability in the rulebook, so those count every
     // owned copy; the rest only ever matter as owned-or-not.
     const technickItems = this.items.filter(i => i.type === "technick");
-    const countTechnick = (name) => technickItems.filter(t => t.name === name).length;
+    const countTechnick = (name) => technickItems.filter(t => isNamed(t, name)).length;
     const hasTechnick = (name) => countTechnick(name) > 0;
 
     // ----- Talents Tier 2 automation: same exact-name-match approach as
@@ -213,7 +315,7 @@ export default class LastArcActor extends Actor {
     // Training (maxAgiBonusCap/Ref/DR, below), and Grit
     // (LastArcActor#takeSecondWind's heal amount).
     const talentItems = this.items.filter(i => i.type === "talent");
-    const countTalent = (name) => talentItems.filter(t => t.name === name).length;
+    const countTalent = (name) => talentItems.filter(t => isNamed(t, name)).length;
     const hasTalent = (name) => countTalent(name) > 0;
 
     // Talent Tree pick tracking (Chapter 3/12): each class-type item's
@@ -316,8 +418,8 @@ export default class LastArcActor extends Actor {
     const technickWeaponCategories = new Set(
       technickItems
         .map(t => {
-          const generic = t.name === "Weapon Proficiency" ? t.system.weaponCategory : "";
-          const named = Object.keys(LAST_ARC.weaponCategories).find(key => t.name === `Weapon Proficiency (${key})`);
+          const generic = isNamed(t, "Weapon Proficiency") ? t.system.weaponCategory : "";
+          const named = Object.keys(LAST_ARC.weaponCategories).find(key => isNamed(t, `Weapon Proficiency (${key})`));
           return generic || named || null;
         })
         .filter(Boolean)
@@ -460,26 +562,16 @@ export default class LastArcActor extends Actor {
     system.breakGauge.ownPenalty = gaugeTier.penalty;
     system.breakGauge.vehiclePenalty = aboard.penalty;
     system.breakGauge.vehicleName = aboard.vehicle?.name ?? "";
-    // Damaged gear: an equipped weapon or armour's own Break Gauge
-    // penalty applies to all of the wielder's/wearer's actions, same as
-    // their own. A Broken item stays at -10; whether it still works is
-    // the GM's call. The worst equipped item counts, then the worst of
-    // own / vehicle / item applies (no stacking).
-    let gear = { penalty: 0, name: "" };
-    for (const item of this.items) {
-      if (!["weapon", "armor"].includes(item.type) || !item.system.equipped) continue;
-      const p = (LAST_ARC.breakGauge[item.system.breakGauge?.value] ?? LAST_ARC.breakGauge[0]).penalty;
-      if (p < gear.penalty) gear = { penalty: p, name: item.name };
-    }
-    system.breakGauge.gearPenalty = gear.penalty;
-    system.breakGauge.gearName = gear.name;
+    // Damaged gear doesn't add to this: "armour condition penalties apply
+    // to the armour's DR (minimum 0), while weapon penalties only apply to
+    // the weapon's damage" (p.166) — see the armour DR loop below and
+    // dice.mjs#rollWeaponDamage.
     // Roused Anger (Viking talent): "While raging, ignore Break Gauge
     // effects" — the actor's own gauge penalty doesn't apply.
     const rousedAnger = isRaging(this) && hasTalent("Roused Anger");
-    system.breakGauge.penalty = Math.min(rousedAnger ? 0 : gaugeTier.penalty, aboard.penalty, gear.penalty);
+    system.breakGauge.penalty = Math.min(rousedAnger ? 0 : gaugeTier.penalty, aboard.penalty);
     // Which source set the final penalty, for the sheet's indicator.
-    system.breakGauge.penaltySource = system.breakGauge.penalty >= gaugeTier.penalty ? "own"
-      : (aboard.penalty <= gear.penalty ? "vehicle" : "gear");
+    system.breakGauge.penaltySource = system.breakGauge.penalty >= gaugeTier.penalty ? "own" : "vehicle";
 
     // ----- Injury & Dismemberment (Chapter 10, p.164) — tallied from the
     // injury ActiveEffects helpers/injuries.mjs creates. Read below by
@@ -541,6 +633,78 @@ export default class LastArcActor extends Actor {
       return proficient ? sum : sum + LAST_ARC.armorCheckPenalty[category];
     }, 0);
 
+    // ----- Bulk & Encumbrance (Chapter 10): max carried Bulk is 5 + Str
+    // score, Overencumbered above 10 + Str score. An item counts toward
+    // carried Bulk (its own effective Bulk — own Bulk stat, adjusted by
+    // any socketed Material's Bulk Change — times its quantity) only
+    // when its EFFECTIVE Divider is Personal (id "") and it isn't
+    // sitting in a Magic Bag:
+    //  - An uncontained item's effective Divider is just its own
+    //    dividerId. Anything outside Personal ("Off Person" or a custom
+    //    Divider) doesn't count — it isn't on the character's body.
+    //  - A contained item's effective Divider is its Bag's dividerId
+    //    (its own dividerId is ignored the whole time it's contained —
+    //    a Bag's contents are wherever the Bag itself is), and it's
+    //    additionally exempt whenever that Bag's "ignoresContentsBulk"
+    //    toggle is on (the default — this build's "magic bag/pouch"
+    //    reinterpretation of the book's flat "+N max Bulk" wording). A
+    //    GM can flip that toggle off per-bag so an ordinary sack's
+    //    contents still weigh the carrier down while it's Personal. -----
+    const bagsById = new Map();
+    for (const item of this.items) {
+      if (item.type === "bag") bagsById.set(item.id, item);
+    }
+    let totalBulk = 0;
+    for (const item of this.items) {
+      if (!PHYSICAL_TYPES.includes(item.type)) continue;
+
+      const bag = item.system.containerId ? bagsById.get(item.system.containerId) : null;
+      if (item.system.containerId && !bag) continue; // stale container reference — don't count a limbo item
+      const effectiveDivider = bag ? (bag.system.dividerId ?? "") : (item.system.dividerId ?? "");
+      if (effectiveDivider !== "") continue; // not Personal
+      if (bag && bag.system.ignoresContentsBulk) continue; // Magic bag
+
+      const bulkPerUnit = item.system.effectiveBulk ?? item.system.bulk ?? 0;
+      totalBulk += bulkPerUnit * (item.system.quantity ?? 1);
+    }
+    // Coins contribute to Personal Bulk too, on the same exemption rule
+    // as items — only what's actually on the character's person (the
+    // "personal" location) counts; Off Person's general bucket and its
+    // own sub-dividers are exempt, same as an Off Person item. All
+    // denominations are weighed equally (a copper counts the same as a
+    // platinum), matching the usual d20 "N coins per unit of Bulk/weight"
+    // convention — the GM sets N and the resulting Bulk via the "Coin
+    // Bulk" world settings (see helpers/currencies.mjs#getCoinBulkRate).
+    let coinCount = 0;
+    for (const amount of Object.values(system.currency?.[CURRENCY_PERSONAL_KEY] ?? {})) {
+      coinCount += Number(amount) || 0;
+    }
+    const { coinsPerBulk, bulkPerCoins } = getCoinBulkRate();
+    totalBulk += (coinCount / coinsPerBulk) * bulkPerCoins;
+
+    const strScore = system.attributes.str.total;
+    system.bulkCarried = {
+      total: Math.round(totalBulk * 100) / 100,
+      max: 5 + strScore,
+      overencumberedAt: 10 + strScore
+    };
+    // Severed Leg: "max bulk reduced by 1/2" (once per severed leg).
+    for (let i = 0; i < injuries.severedLeg; i++) {
+      system.bulkCarried.max = Math.floor(system.bulkCarried.max / 2);
+    }
+    system.bulkCarried.state = (system.bulkCarried.total > system.bulkCarried.overencumberedAt)
+      ? "overencumbered"
+      : (system.bulkCarried.total > system.bulkCarried.max ? "encumbered" : "normal");
+
+    // ----- Encumbrance (Chapter 10, p.168-169): over-full Bulk, heavy
+    // armour and the "encumbered" status (Gravity, Galeforce) each count
+    // once; "a character that would become encumbered, while already
+    // encumbered, instead becomes overencumbered". Encumbered: 3/4 speed,
+    // no flying or hover. Overencumbered: speed 0 and flat-footed (see
+    // helpers/talents.mjs#isFlatFooted). Heavy armour only counts for
+    // characters: NPC and beast stat blocks already print the lower speed.
+    system.encumbrance = encumbranceOf(this, { bulkState: system.bulkCarried.state, equippedArmor });
+
     // ----- Defences: 10 + level + attribute mod + class bonus + misc + Break Gauge -----
     // Reflex Defence's Agi contribution is capped by equipped armour's
     // Max Agility Bonus, if any (Chapter 10), and separately suppressed
@@ -552,7 +716,7 @@ export default class LastArcActor extends Actor {
     // leave a negative one alone) an ActiveEffect change can't express,
     // so it's handled here directly — same reasoning as Prone's
     // incoming-attack modifier in dice.mjs.
-    const isFlatFooted = this.statuses?.has("flatFooted") || this.statuses?.has("petrified") || this.statuses?.has("asleep");
+    const isFlatFooted = isFlatFootedActor(this);
     for (const [key, def] of Object.entries(LAST_ARC.defences)) {
       const target = system.defences[key];
       let attrMod = system.attributes[def.attribute].mod;
@@ -597,7 +761,9 @@ export default class LastArcActor extends Actor {
       system.defences.reflex.total += (piece.system.defenceBonus.reflex ?? 0) + (piece.system.materialArmorRefBonus ?? 0)
         + (grantsAdvancedTraining ? 1 : 0);
       system.defences.fortitude.total += piece.system.defenceBonus.fortitude ?? 0;
-      armorDR += (piece.system.damageReduction ?? 0) + (piece.system.materialDrBonus ?? 0) + (piece.system.shardDrBonus ?? 0) + (grantsAdvancedTraining ? 2 : 0);
+      // "Armour condition penalties apply to the armour's DR (minimum 0)" (p.166).
+      const condition = (LAST_ARC.breakGauge[piece.system.breakGauge?.value] ?? LAST_ARC.breakGauge[0]).penalty ?? 0;
+      armorDR += Math.max(0, (piece.system.damageReduction ?? 0) + (piece.system.materialDrBonus ?? 0) + (piece.system.shardDrBonus ?? 0) + (grantsAdvancedTraining ? 2 : 0) + condition);
     }
     // Natural Armour (Chapter 16): "Beasts gain DR 5 at 4th level...
     // does not stack with DR granted by armour" — the higher of the
@@ -739,75 +905,12 @@ export default class LastArcActor extends Actor {
     const petOwnerUuid = this.getFlag(game.system.id, "petOf");
     if (petOwnerUuid) {
       const owner = fromUuidSync(petOwnerUuid);
-      const ownerWill = owner?.items?.some(i => i.type === "talent" && i.name === "Tame") ? owner.system?.defences?.will?.total : null;
+      const ownerWill = hasItemNamed(owner, "talent", "Tame") ? owner.system?.defences?.will?.total : null;
       if (typeof ownerWill === "number" && ownerWill > system.defences.will.total) {
         system.defences.will.total = ownerWill;
         system.defences.will.fromOwner = true;
       }
     }
-
-    // ----- Bulk & Encumbrance (Chapter 10): max carried Bulk is 5 + Str
-    // score, Overencumbered above 10 + Str score. An item counts toward
-    // carried Bulk (its own effective Bulk — own Bulk stat, adjusted by
-    // any socketed Material's Bulk Change — times its quantity) only
-    // when its EFFECTIVE Divider is Personal (id "") and it isn't
-    // sitting in a Magic Bag:
-    //  - An uncontained item's effective Divider is just its own
-    //    dividerId. Anything outside Personal ("Off Person" or a custom
-    //    Divider) doesn't count — it isn't on the character's body.
-    //  - A contained item's effective Divider is its Bag's dividerId
-    //    (its own dividerId is ignored the whole time it's contained —
-    //    a Bag's contents are wherever the Bag itself is), and it's
-    //    additionally exempt whenever that Bag's "ignoresContentsBulk"
-    //    toggle is on (the default — this build's "magic bag/pouch"
-    //    reinterpretation of the book's flat "+N max Bulk" wording). A
-    //    GM can flip that toggle off per-bag so an ordinary sack's
-    //    contents still weigh the carrier down while it's Personal. -----
-    const bagsById = new Map();
-    for (const item of this.items) {
-      if (item.type === "bag") bagsById.set(item.id, item);
-    }
-    let totalBulk = 0;
-    for (const item of this.items) {
-      if (!PHYSICAL_TYPES.includes(item.type)) continue;
-
-      const bag = item.system.containerId ? bagsById.get(item.system.containerId) : null;
-      if (item.system.containerId && !bag) continue; // stale container reference — don't count a limbo item
-      const effectiveDivider = bag ? (bag.system.dividerId ?? "") : (item.system.dividerId ?? "");
-      if (effectiveDivider !== "") continue; // not Personal
-      if (bag && bag.system.ignoresContentsBulk) continue; // Magic bag
-
-      const bulkPerUnit = item.system.effectiveBulk ?? item.system.bulk ?? 0;
-      totalBulk += bulkPerUnit * (item.system.quantity ?? 1);
-    }
-    // Coins contribute to Personal Bulk too, on the same exemption rule
-    // as items — only what's actually on the character's person (the
-    // "personal" location) counts; Off Person's general bucket and its
-    // own sub-dividers are exempt, same as an Off Person item. All
-    // denominations are weighed equally (a copper counts the same as a
-    // platinum), matching the usual d20 "N coins per unit of Bulk/weight"
-    // convention — the GM sets N and the resulting Bulk via the "Coin
-    // Bulk" world settings (see helpers/currencies.mjs#getCoinBulkRate).
-    let coinCount = 0;
-    for (const amount of Object.values(system.currency?.[CURRENCY_PERSONAL_KEY] ?? {})) {
-      coinCount += Number(amount) || 0;
-    }
-    const { coinsPerBulk, bulkPerCoins } = getCoinBulkRate();
-    totalBulk += (coinCount / coinsPerBulk) * bulkPerCoins;
-
-    const strScore = system.attributes.str.total;
-    system.bulkCarried = {
-      total: Math.round(totalBulk * 100) / 100,
-      max: 5 + strScore,
-      overencumberedAt: 10 + strScore
-    };
-    // Severed Leg: "max bulk reduced by 1/2" (once per severed leg).
-    for (let i = 0; i < injuries.severedLeg; i++) {
-      system.bulkCarried.max = Math.floor(system.bulkCarried.max / 2);
-    }
-    system.bulkCarried.state = (system.bulkCarried.total > system.bulkCarried.overencumberedAt)
-      ? "overencumbered"
-      : (system.bulkCarried.total > system.bulkCarried.max ? "encumbered" : "normal");
 
     // Class-Skill restriction (Chapter 16 Beast baseline, p.277, plus
     // each category's own classSkills/classSkillsAdd override — see
@@ -860,7 +963,7 @@ export default class LastArcActor extends Actor {
     // Educated (Academic talent): "+5 bonus to all untrained Lore skills,
     // or a +2 if trained but not focused."
     const educated = hasTalent("Educated");
-    const loreFocused = technickItems.some(t => /^Skill Focus \(lore/i.test(t.name));
+    const loreFocused = technickItems.some(t => itemKey(t).startsWith("skill-focus-lore"));
     system.skillFieldTotals = (system.skillFields ?? []).map((f, index) => {
       const base = system.skills[f.skill];
       if (!base) return { ...f, index, total: 0 };
@@ -958,13 +1061,12 @@ export default class LastArcActor extends Actor {
       }
     }
 
-    if (this.statuses?.has("slowed")) {
-      for (const key of Object.keys(LAST_ARC.movementTypes)) {
-        if (system.speed[key] > 0) {
-          system.speed[key] = Math.max(1, Math.floor(system.speed[key] / 2));
-        }
-      }
-    }
+    // Encumbrance and Slow together (helpers/encumbrance.mjs): the
+    // penalties add up rather than multiply.
+    applySpeedPenalties(system.speed, Object.keys(LAST_ARC.movementTypes), {
+      encumbranceLevel: system.encumbrance?.level ?? 0,
+      slowed: !!this.statuses?.has("slowed")
+    });
 
     // Riding (helpers/riding.mjs): "If you are mounted..., use the base
     // speed of the mount" — the mount's own speeds, after its own
@@ -1188,6 +1290,7 @@ export default class LastArcActor extends Actor {
    * @returns {Promise<{rawAmount:number, damageReduction:number, damageDealt:number, hpBefore:number, hpAfter:number, tempBefore:number, tempAfter:number, absorbedByTemp:number, beatsThreshold:boolean, gaugeShifted:boolean, lethalRisk:boolean, affinity:string, immune:boolean}>}
    */
   async applyDamage(rawAmount, { ignoreDR = false, drIgnore = 0, thresholdShift = 0, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false, thresholdBeforeDR = false, noLink = false, area = false } = {}) {
+    if (!this.isOwner) return relayActorCall(this, "applyDamage", [rawAmount, { ignoreDR, drIgnore, thresholdShift, wakesSleeper, damageType, ranged, forceWeak, thresholdBeforeDR, noLink, area }]);
     let affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
     // A slayer weapon "treats" its quarry as weak (gear-rules.mjs#slayerApplies).
     if (forceWeak && affinity !== "immune") affinity = "weak";
@@ -1233,8 +1336,14 @@ export default class LastArcActor extends Actor {
     // drIgnore: "ignore N DR" (Swordplay's counterattacks), never below 0.
     // Expose / Shear (Spellbreaker): physical / elemental damage ignores 5 DR per mark.
     drIgnore += exposedDrIgnore(this, damageType);
-    const dr = ignoreDR ? 0 : Math.max(0, (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value - drIgnore);
-    const damageDealt = Math.max(0, Math.round(adjustedAmount) - dr);
+    // "Unaspected damage ignores DR" (Chapter 10, p.169).
+    const skipDR = ignoreDR || damageType === "unaspected";
+    const dr = skipDR ? 0 : Math.max(0, (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value - drIgnore);
+    // "Regardless of DR, successful attacks will always deal a minimum of
+    // 1 point of damage" / "damage reduction can never reduce damage
+    // below 1" (p.163, 169): anything that still deals damage deals 1+.
+    const roundedAmount = Math.round(adjustedAmount);
+    const damageDealt = roundedAmount > 0 ? Math.max(1, roundedAmount - dr) : 0;
 
     const hp = this.system.resources.hp;
     const hpMax = hp.max ?? hp.value;
@@ -1283,7 +1392,27 @@ export default class LastArcActor extends Actor {
       hpBefore, tempBefore, hpLost: hpBefore - hpAfter, tempLost: absorbedByTemp, stepped: gaugeShifted, damageType, area,
       turnKey: combat?.started ? `${combat.id}.${combat.round}.${combat.turn}` : null, reduced: false
     };
-    await this.update(updateData);
+    // Falling to 0 HP (Chapter 10, p.164): "you are immediately moved to
+    // the bottom of the Break Gauge and fall unconscious", and falling
+    // unconscious leaves you prone. Only on the hit that takes the last
+    // HP; vehicles keep their own disabled rules.
+    // A reaction that later gives the HP back (Block, Palisade...) undoes
+    // this too: see `downed` and #_preUpdate.
+    const droppedToZero = hpBefore > 0 && hpAfter <= 0 && ["character", "npc", "beast"].includes(this.type);
+    if (droppedToZero) {
+      const added = ["unconscious", "prone"].filter(id => !this.statuses?.has(id));
+      updateData[`flags.${game.system.id}.lastDamage`].downed = {
+        gaugeBefore: updateData["system.breakGauge.value"] ?? this.system.breakGauge.value,
+        statuses: added
+      };
+      updateData["system.breakGauge.value"] = 5;
+      await this.update(updateData);
+      for (const statusId of added) await this.toggleStatusEffect(statusId, { active: true });
+      // A new knockout counts its 10 turns to the wake check from 0.
+      await resetKnockout(this);
+    } else {
+      await this.update(updateData);
+    }
 
     if (damageDealt > 0 && wakesSleeper && this.statuses?.has("asleep")) {
       await this.toggleStatusEffect("asleep", { active: false });
@@ -1327,6 +1456,7 @@ export default class LastArcActor extends Actor {
    * @returns {Promise<{rawAmount:number, mpBefore:number, mpAfter:number, mpLost:number}>}
    */
   async applyMpLoss(rawAmount) {
+    if (!this.isOwner) return relayActorCall(this, "applyMpLoss", [rawAmount]);
     const mp = this.system.resources.mp;
     const mpBefore = mp.value;
     const mpAfter = Math.max(0, mpBefore - Math.max(0, Math.round(rawAmount)));
@@ -1352,7 +1482,8 @@ export default class LastArcActor extends Actor {
    * @param {number} rawAmount  The amount of HP to restore.
    * @returns {Promise<{rawAmount:number, hpBefore:number, hpAfter:number, hpHealed:number}>}
    */
-  async applyHealing(rawAmount) {
+  async applyHealing(rawAmount, { natural = false } = {}) {
+    if (!this.isOwner) return relayActorCall(this, "applyHealing", [rawAmount, { natural }]);
     const hp = this.system.resources.hp;
     const hpBefore = hp.value;
     const amount = Math.max(0, Math.round(rawAmount));
@@ -1368,6 +1499,9 @@ export default class LastArcActor extends Actor {
 
     const hpAfter = Math.min(hp.max, hpBefore + amount);
     await this.update({ "system.resources.hp.value": hpAfter });
+    // Healing from an outside source ends a failed wake check's
+    // persistent condition (helpers/unconscious.mjs); resting doesn't.
+    if (!natural && amount > 0) await clearPersistentKnockout(this);
     return { rawAmount, hpBefore, hpAfter, hpHealed: hpAfter - hpBefore };
   }
 
@@ -1378,6 +1512,7 @@ export default class LastArcActor extends Actor {
    * @returns {Promise<{rawAmount:number, mpBefore:number, mpAfter:number, mpRecovered:number}>}
    */
   async applyMpRecovery(rawAmount) {
+    if (!this.isOwner) return relayActorCall(this, "applyMpRecovery", [rawAmount]);
     const mp = this.system.resources.mp;
     const mpBefore = mp.value;
     const mpAfter = Math.min(mp.max, mpBefore + Math.max(0, Math.round(rawAmount)));
@@ -1405,6 +1540,11 @@ export default class LastArcActor extends Actor {
     const hp = system.resources.hp;
     const sw = system.secondWind;
 
+    // A failed wake check: "unable to take recovery actions" (p.164).
+    if (isPersistentKnockout(this)) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.WakePersistentNoRecovery", { name: this.name }));
+      return null;
+    }
     // Clemency (Paladin): an ally within 4 squares lets you take it above half HP, for extra HP.
     const clemency = clemencyFor(this);
     if (hp.value > Math.floor(hp.max / 2) && !clemency) {
@@ -1434,14 +1574,18 @@ export default class LastArcActor extends Actor {
     let healAmount = Math.max(vitScore, quarterMax) + (sw.bonusHp ?? 0);
 
     // Grit ("you may choose to heal twice the amount of HP... may be
-    // taken multiple times, granting an additional use per day") —
-    // consumed automatically whenever a daily use remains (see
-    // system.gritMaxPerDay, derived from owned copies of the talent).
-    const gritAvailable = (sw.gritUsedToday ?? 0) < (system.gritMaxPerDay ?? 0);
+    // taken multiple times, granting an additional use per day"): asked
+    // each time a daily use remains (system.gritMaxPerDay, from owned
+    // copies of the talent).
+    const gritLeft = (system.gritMaxPerDay ?? 0) - (sw.gritUsedToday ?? 0);
+    const gritAvailable = gritLeft > 0 && await confirmGearRule({
+      source: "Grit",
+      label: game.i18n.format("LASTARC.GritPrompt", { amount: healAmount * 2, normal: healAmount, left: gritLeft })
+    });
     if (gritAvailable) healAmount *= 2;
     if (clemency) healAmount += clemency.bonus;
 
-    const result = await this.applyHealing(healAmount);
+    const result = await this.applyHealing(healAmount, { natural: true });
     const updateData = {
       "system.secondWind.usedToday": sw.usedToday + 1,
       "system.secondWind.usedThisEncounter": sw.usedThisEncounter + 1
@@ -1471,12 +1615,21 @@ export default class LastArcActor extends Actor {
    * today.
    * @returns {Promise<{remaining:number}|null>}
    */
-  async spendHeroPoint() {
+  async spendHeroPoint({ freeAction = false } = {}) {
     const hp = this.system.heroPoints;
     if (hp.remaining <= 0) {
       ui.notifications?.warn(game.i18n.format("LASTARC.HeroPointsNoneLeft", { name: this.name }));
       return null;
     }
+    // The Hero Point free action (reroll, +1d6, +1d6 defence, prevent
+    // death) is "once per turn, even if it is not your turn" (p.171).
+    // Only tracked during a running combat.
+    const turnKey = freeAction ? currentTurnKey() : null;
+    if (turnKey && this.getFlag(game.system.id, "heroPointTurn") === turnKey) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.HeroPointOncePerTurn", { name: this.name }));
+      return null;
+    }
+    if (turnKey) await this.setFlag(game.system.id, "heroPointTurn", turnKey);
 
     let remaining;
     if (hp.temp > 0) {
@@ -1540,12 +1693,14 @@ export default class LastArcActor extends Actor {
     const hpBlockers = [
       ...["diseased", "zombified"].filter(id => this.statuses?.has(id)).map(id =>
         game.i18n.localize(CONFIG.statusEffects.find?.(e => e.id === id)?.name ?? id)),
-      ...getActiveRecurringEffects(this).map(e => e.name)
+      ...getActiveRecurringEffects(this).map(e => e.name),
+      // A failed wake check: "unable to recover HP naturally" (p.164).
+      ...(isPersistentKnockout(this) ? [game.i18n.localize("LASTARC.WakePersistentName")] : [])
     ];
     const hasPersistentHpCondition = hpBlockers.length > 0;
 
     const hpResult = (hpAmount > 0 && !hasPersistentHpCondition)
-      ? await this.applyHealing(hpAmount)
+      ? await this.applyHealing(hpAmount, { natural: true })
       : { hpHealed: 0, hpAfter: system.resources.hp.value };
     const mpResult = mpAmount > 0
       ? await this.applyMpRecovery(mpAmount)

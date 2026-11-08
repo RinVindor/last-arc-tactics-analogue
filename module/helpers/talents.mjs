@@ -26,6 +26,9 @@
 
 import { LAST_ARC } from "./config.mjs";
 import { classLevelOf } from "./gear-rules.mjs";
+import { isFlatFooted } from "./encumbrance.mjs";
+import { grantTempHp, expireTempHp } from "./temp-hp.mjs";
+import { hasItemNamed, itemsNamed, isNamed } from "./item-keys.mjs";
 
 const SYS = () => game.system.id;
 
@@ -36,12 +39,12 @@ export const TALENT_TEMP_HP_FLAG = "talentTempHp";
 
 /** Whether the actor owns a talent item with exactly this name. */
 export function hasTalent(actor, name) {
-  return !!actor?.items?.some(i => i.type === "talent" && i.name === name);
+  return hasItemNamed(actor, "talent", name);
 }
 
 /** How many copies of a talent the actor owns (talents that "may be taken more than once"). */
 export function countTalent(actor, name) {
-  return actor?.items?.filter(i => i.type === "talent" && i.name === name).length ?? 0;
+  return itemsNamed(actor, "talent", name).length;
 }
 
 /* -------------------------------------------- */
@@ -101,8 +104,7 @@ export function keepsAgiWhenFlatFooted(actor) {
 
 /** Whether the actor is flat-footed (or asleep/petrified) and loses its Agi to Ref. */
 export function isDeniedAgi(actor) {
-  const flatFooted = ["flatFooted", "petrified", "asleep"].some(id => actor?.statuses?.has(id));
-  return flatFooted && !keepsAgiWhenFlatFooted(actor);
+  return isFlatFooted(actor) && !keepsAgiWhenFlatFooted(actor);
 }
 
 /** Every equipped body-armour piece (not shields) is light, or there is none. */
@@ -302,21 +304,14 @@ export async function castNaturalMp(actor, natural) {
 export async function grantTurnTempHp(actor, amount, source) {
   amount = Math.max(0, Math.floor(Number(amount) || 0));
   if (!amount) return null;
-  const hp = actor.system.resources.hp;
-  const before = hp.temp ?? 0;
-  if (amount <= before) return game.i18n.format("LASTARC.TalentTempHpNone", { talent: source, name: actor.name, amount, temp: before });
-  await actor.update({ "system.resources.hp.temp": amount });
-  await actor.setFlag(SYS(), TALENT_TEMP_HP_FLAG, { amount: amount - before, source });
+  const result = await grantTempHp(actor, amount, TALENT_TEMP_HP_FLAG, { source });
+  if (!result.granted) return game.i18n.format("LASTARC.TalentTempHpNone", { talent: source, name: actor.name, amount, temp: result.before });
   return game.i18n.format("LASTARC.TalentTempHp", { talent: source, name: actor.name, amount });
 }
 
 /** Start of the actor's turn: talent temporary HP from its last turn runs out. */
 export async function expireTalentTempHp(actor) {
-  const granted = actor?.getFlag(SYS(), TALENT_TEMP_HP_FLAG);
-  if (!granted) return;
-  const temp = actor.system.resources?.hp?.temp ?? 0;
-  await actor.update({ "system.resources.hp.temp": Math.max(0, temp - (Number(granted.amount) || 0)) });
-  await actor.unsetFlag(SYS(), TALENT_TEMP_HP_FLAG);
+  await expireTempHp(actor, TALENT_TEMP_HP_FLAG);
 }
 
 /* -------------------------------------------- */
@@ -594,7 +589,7 @@ export async function useTalent(item) {
     ui.notifications?.warn(game.i18n.format("LASTARC.TalentNoUsesLeft", { talent: item.name, name: actor.name }));
     return null;
   }
-  if (item.name === "Rage" && isRaging(actor)) {
+  if (isNamed(item, "Rage") && isRaging(actor)) {
     ui.notifications?.warn(game.i18n.format("LASTARC.TalentAlreadyRaging", { name: actor.name }));
     return null;
   }
@@ -615,11 +610,11 @@ export async function useTalent(item) {
   if (info.per) await spendTalentUse(actor, info.key, info.per);
 
   const notes = [];
-  if (item.name === "Indomitable") {
+  if (isNamed(item, "Indomitable")) {
     const before = actor.system.breakGauge.value;
     for (let i = 0; i < 4; i++) await actor.shiftBreakGauge(-1);
     notes.push(game.i18n.format("LASTARC.TalentIndomitable", { name: actor.name, steps: before - actor.system.breakGauge.value }));
-  } else if (item.name === "Rage") {
+  } else if (isNamed(item, "Rage")) {
     const turns = Math.max(1, 5 + (actor.system.attributes?.vit?.mod ?? 0));
     await setTalentState(actor, "rage", { name: "Rage", turns });
     notes.push(game.i18n.format("LASTARC.TalentRageStart", { name: actor.name, turns }));
