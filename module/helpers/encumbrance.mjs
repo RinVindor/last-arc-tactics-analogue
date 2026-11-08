@@ -5,10 +5,9 @@
  * creature. Only carrying more than 10 + Str Bulk overencumbers it
  * (heavy armour's own 3 Bulk counts toward that, so heavy armour and a
  * full pack don't add up to overencumbered on their own). The
- * "encumbered" status (Gravity, Galeforce) is what "a character that
- * would become encumbered, while already encumbered, instead becomes
- * overencumbered" is about: on a creature already encumbered by Bulk
- * or armour, it overencumbers.
+ * "encumbered" status (Gravity, Galeforce) also only encumbers: Gravity
+ * is meant to ground fliers and never mentions overencumbering (user
+ * ruling, 2026-11-08).
  *
  *  - Encumbered: speed 3/4 (rounded down), can't fly, loses hover.
  *  - Overencumbered: speed 0 and flat-footed.
@@ -49,7 +48,7 @@ export function encumbranceOf(actor, { bulkState = "normal", equippedArmor = [] 
   if (bulkState === "overencumbered") { level = 2; sources.push("bulk"); }
   else if (bulkState === "encumbered") { level = 1; sources.push("bulk"); }
   if (heavyArmourEncumbers(actor, equippedArmor)) { level = Math.max(level, 1); sources.push("heavyArmour"); }
-  if (actor?.statuses?.has("encumbered")) { level += 1; sources.push("status"); }
+  if (actor?.statuses?.has("encumbered")) { level = Math.max(level, 1); sources.push("status"); }
   level = Math.min(2, level);
   return { level, state: ["normal", "encumbered", "overencumbered"][level], sources };
 }

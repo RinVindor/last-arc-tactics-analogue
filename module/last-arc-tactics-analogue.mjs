@@ -748,9 +748,8 @@ Hooks.once("init", async () => {
   });
 
   // Encumbered (Chapter 10, applied by the Gravity spell): the same
-  // condition heavy armour and overloaded Bulk give. It counts as one
-  // more source of encumbrance (helpers/encumbrance.mjs): 3/4 speed and
-  // no flying, or overencumbered (speed 0, flat-footed) on top of another.
+  // condition heavy armour and overloaded Bulk give (helpers/encumbrance.mjs):
+  // 3/4 speed and no flying. It never overencumbers on its own.
   registerStatusEffect({
     id: "encumbered",
     name: "LASTARC.ConditionEncumbered",

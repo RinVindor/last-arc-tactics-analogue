@@ -146,8 +146,8 @@ Analogue* by Old World Studios. Built for Foundry **v14**.
 - **Bulk & encumbrance**, bags as real containers, inventory dividers, and
   drag-to-trade between characters. More Bulk than 5 + Str, heavy armour (for
   characters without Armour Training) or the Encumbered status encumber: 3/4
-  speed and no flying. More than 10 + Str Bulk, or the Encumbered status on a
-  creature already encumbered, overencumbers (speed 0, flat-footed).
+  speed and no flying. Only more than 10 + Str Bulk overencumbers (speed 0,
+  flat-footed).
 - Conditional equipment bonuses applied as **Active Effects** while equipped.
 - **Stable rules keys** — talents, technicks, class features, classes and actions are
   matched by a key (shown to the GM under the item name), so renaming an item keeps
