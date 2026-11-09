@@ -10,7 +10,7 @@
  * Hero Point button offers the +1d6 to a defence. The once-per-turn
  * limit is tracked by LastArcActor#spendHeroPoint({freeAction: true}),
  * only while a combat is running. Curse: Misfortune blocks the reroll
- * but not the d6. Light-footed (Grassrunners, Halflings) rerolls 1s on
+ * but not the d6. Fae Luck (Grassrunners, Halflings) rerolls 1s on
  * the d6.
  */
 
@@ -24,9 +24,9 @@ export function hasRaceTrait(actor, name) {
   return !!actor?.items?.some(i => i.type === "race" && (i.system.description ?? "").includes(name));
 }
 
-/** The Hero Point d6 for this actor: explodes, Light-footed rerolls 1s. */
+/** The Hero Point d6 for this actor: explodes; Fae Luck (Grassrunners, Halflings) rerolls 1s. */
 export function heroDieFormula(actor) {
-  return hasRaceTrait(actor, "Light-footed") ? "1d6rr1x" : "1d6x";
+  return hasRaceTrait(actor, "Fae Luck") ? "1d6rr1x" : "1d6x";
 }
 
 function canUseHeroPoints(actor) {

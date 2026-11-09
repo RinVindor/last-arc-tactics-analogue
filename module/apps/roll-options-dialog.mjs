@@ -61,7 +61,7 @@ function threatsForCount(detected, count) {
  *   defensivePenalty: number, threatCount: number, intoMelee: boolean, intoMeleePenalty: number,
  *   provokes: boolean, extra: Object<string, boolean|number>, notes: string[]}>}  null if the player cancelled.
  */
-export async function getRollOptions({ actor, kind, title = "", isRanged = false, method = "instrument", skipDialog = false, extraOptions = [] } = {}) {
+export async function getRollOptions({ actor, kind, title = "", isRanged = false, encircle = false, method = "instrument", skipDialog = false, extraOptions = [] } = {}) {
   const token = getActorToken(actor);
   const casting = kind === "spell" || kind === "perform";
 
@@ -80,7 +80,8 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
 
   // Flanking (Chapter 10): melee only, +2 to the attack roll.
   const FLANK_BONUS = 2;
-  const meleeAttack = kind === "attack" && !isRanged;
+  // Encircle (Shikari): a bow or crossbow within point-blank range flanks too.
+  const meleeAttack = kind === "attack" && (!isRanged || encircle);
   const flankingAllies = meleeAttack ? findFlankingAllies(token, target) : [];
   const defaultFlanking = flankingAllies.length > 0;
 
@@ -229,23 +230,27 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
 
   let appliedDefensive = 0;
   let provokes = false;
+  // The note about casting defensively or provoking, so Surecast can swap it.
+  let castNote = null;
   if (casting && choice.threatCount > 0) {
     const threats = threatsForCount(detected, choice.threatCount);
     const names = threats.map(t => t.name).filter(Boolean).map(escape).join(", ");
     if (choice.defensively) {
       appliedDefensive = defensivePenalty({ actor, kind, method, threats });
       modifier += appliedDefensive;
-      notes.push(game.i18n.format(kind === "spell" ? "LASTARC.RollNoteCastDefensively" : "LASTARC.RollNotePerformDefensively", {
+      castNote = game.i18n.format(kind === "spell" ? "LASTARC.RollNoteCastDefensively" : "LASTARC.RollNotePerformDefensively", {
         penalty: signed(appliedDefensive),
         count: choice.threatCount,
         names: names ? ` (${names})` : ""
-      }));
+      });
+      notes.push(castNote);
     } else {
       provokes = true;
-      notes.push(game.i18n.format("LASTARC.RollNoteProvokes", {
+      castNote = game.i18n.format("LASTARC.RollNoteProvokes", {
         count: choice.threatCount,
         names: names ? ` (${names})` : ""
-      }));
+      });
+      notes.push(castNote);
     }
   }
 
@@ -289,7 +294,8 @@ export async function getRollOptions({ actor, kind, title = "", isRanged = false
     flankingBonus: appliedFlanking,
     provokes,
     extra: choice.extra ?? {},
-    notes
+    notes,
+    castNote
   };
 }
 

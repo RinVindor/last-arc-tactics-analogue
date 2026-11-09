@@ -1,9 +1,14 @@
+import { untrainedRefusal, untrainedNote, askTakeOption, takeCheck } from "../helpers/skill-rules.mjs";
+import { brawlerRefBonus } from "../helpers/technicks.mjs";
+import { hasRaceTrait } from "../helpers/hero-points.mjs";
+import { revenantHit } from "../helpers/affliction-talents.mjs";
+import { adrenalineRushActive, hasExtraPrimary, EXTRA_PRIMARY_FLAG, useJackOfAllTrades, skillSwap } from "../helpers/combat-talents.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 import { rollLastArcCheck } from "../dice.mjs";
 import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "./item.mjs";
 import { CURRENCY_PERSONAL_KEY, getCoinBulkRate } from "../helpers/currencies.mjs";
 import { getActiveRecurringEffects, RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
-import { isImmuneToStatus } from "../helpers/status-immunity.mjs";
+import { damageAffinityFor, isImmuneToStatus } from "../helpers/status-immunity.mjs";
 import { isIncorporeal } from "../helpers/additional-traits.mjs";
 import { getInjurySummary, promptLethalBlow } from "../helpers/injuries.mjs";
 import { getCreatureCategoryItem, getCreatureCategoryBenefits, resolveClassSkills } from "../helpers/creature-category.mjs";
@@ -18,6 +23,12 @@ import { redirectLinkedDamage, runAsGM } from "../helpers/summoning.mjs";
 import { ridingMount, mountRider } from "../helpers/riding.mjs";
 import { encumbranceOf, isFlatFooted as isFlatFootedActor, applySpeedPenalties } from "../helpers/encumbrance.mjs";
 import { currentTurnKey } from "../helpers/counterattacks.mjs";
+import { grabberCount, GRAB_STACK_SKILLS } from "../helpers/grab.mjs";
+import { createSpellEffect, persistentSpellSteps, spellDR, erodeSpellDR } from "../helpers/spell-effects.mjs";
+import { defenceFloor } from "../helpers/performance-effects.mjs";
+import { refUsesMind, initiativeDieFormula, ignoresItemCondition } from "../helpers/class-features.mjs";
+import { tryBerserkergang } from "../helpers/class-feature-actions.mjs";
+import { killOutright, aidCheckRules, useAidCheck, disruptAim, loseWeapon } from "../helpers/combat-assist.mjs";
 import { clearPersistentKnockout, isPersistentKnockout, resetKnockout } from "../helpers/unconscious.mjs";
 import { isNamed, hasItemNamed, itemKey } from "../helpers/item-keys.mjs";
 
@@ -51,7 +62,7 @@ const DEFAULT_CLASS = {
  * method there and sends back its result. Only the methods listed here
  * can be relayed.
  */
-const RELAYED_ACTOR_METHODS = ["applyDamage", "applyHealing", "applyMpLoss", "applyMpRecovery", "toggleStatusEffect", "setFlag", "unsetFlag"];
+const RELAYED_ACTOR_METHODS = ["applyDamage", "applyHealing", "applyMpLoss", "applyMpRecovery", "applySpellEffect", "applyBerserkergang", "applyCoupDeGrace", "applyDisarm", "toggleStatusEffect", "setFlag", "unsetFlag"];
 
 export const ACTOR_GM_OPS = {
   async actorCall({ targetUuid, method, args = [] }) {
@@ -102,6 +113,19 @@ async function relayActorCall(actor, method, args) {
 }
 
 export default class LastArcActor extends Actor {
+
+  /**
+   * En Garde (Sabreur): the Combat Tracker's initiative formula reads
+   * @initiative.die, so a Sabreur's die is rolled twice, keeping the better.
+   * @override
+   */
+  getRollData() {
+    const data = super.getRollData();
+    const die = data?.initiative?.die;
+    const formula = die ? initiativeDieFormula(this, die) : die;
+    if (formula === die) return data;
+    return { ...data, initiative: { ...data.initiative, die: formula } };
+  }
 
   /**
    * Flags on a creature you don't own (the incoming-attack record a hit
@@ -184,6 +208,45 @@ export default class LastArcActor extends Actor {
     if (options.lastArcEndCharm && userId === game.user.id && this.statuses?.has("charmed")) {
       this.toggleStatusEffect("charmed", { active: false });
     }
+  }
+
+  /**
+   * A spell's buff or debuff as a timed Active Effect (helpers/spell-effects.mjs),
+   * relayed through the GM for a creature the caster doesn't own.
+   */
+  async applySpellEffect(data) {
+    if (!this.isOwner) return relayActorCall(this, "applySpellEffect", [data]);
+    await createSpellEffect(this, data);
+    return true;
+  }
+
+  /**
+   * Berserkergang (Berserker): roll for a berserk rage. Runs on the
+   * berserker's owner, through the GM when need be.
+   * @returns {Promise<string|null>} the chat note
+   */
+  async applyBerserkergang() {
+    if (!this.isOwner) return relayActorCall(this, "applyBerserkergang", []);
+    return tryBerserkergang(this);
+  }
+
+  /**
+   * Coup de Grace: this creature dies outright, regardless of hero points
+   * (helpers/combat-assist.mjs). Through the GM when need be.
+   */
+  async applyCoupDeGrace() {
+    if (!this.isOwner) return relayActorCall(this, "applyCoupDeGrace", []);
+    return killOutright(this);
+  }
+
+  /**
+   * Disarmed: this creature's weapon drops (is unequipped), or is handed
+   * over to an unarmed disarmer (helpers/combat-assist.mjs).
+   * @returns {Promise<{name: string, data: object|null}|null>}
+   */
+  async applyDisarm(itemId, { take = false } = {}) {
+    if (!this.isOwner) return relayActorCall(this, "applyDisarm", [itemId, { take }]);
+    return loseWeapon(this, itemId, { take });
   }
 
   /**
@@ -570,6 +633,12 @@ export default class LastArcActor extends Actor {
     // effects" — the actor's own gauge penalty doesn't apply.
     const rousedAnger = isRaging(this) && hasTalent("Roused Anger");
     system.breakGauge.penalty = Math.min(rousedAnger ? 0 : gaugeTier.penalty, aboard.penalty);
+    // Adrenaline Rush (Gladiator): "treat your Break Gauge penalty as a
+    // bonus" until the start of the gladiator's next turn.
+    if (adrenalineRushActive(this) && system.breakGauge.penalty < 0) {
+      system.breakGauge.penalty = -system.breakGauge.penalty;
+      system.breakGauge.adrenalineRush = true;
+    }
     // Which source set the final penalty, for the sheet's indicator.
     system.breakGauge.penaltySource = system.breakGauge.penalty >= gaugeTier.penalty ? "own" : "vehicle";
 
@@ -579,6 +648,8 @@ export default class LastArcActor extends Actor {
     const injuries = getInjurySummary(this);
     // Persistent steps from cursed gear (Bloodstring Lyre), for the encounter.
     injuries.persistentSteps += this.getFlag(game.system.id, "gearPersistentSteps") ?? 0;
+    // Maim: persistent steps from a spell (helpers/spell-effects.mjs).
+    injuries.persistentSteps += persistentSpellSteps(this);
     // Persistent steps from poisons still in the actor's system — they lift
     // when the recurring effect is removed or fades (dice.mjs#rollPoisonEffect).
     for (const effect of getActiveRecurringEffects(this)) {
@@ -721,8 +792,16 @@ export default class LastArcActor extends Actor {
       const target = system.defences[key];
       let attrMod = system.attributes[def.attribute].mod;
       if (key === "reflex" && maxAgiBonusCap !== null) attrMod = Math.min(attrMod, maxAgiBonusCap);
+      // Divine Benison (Bishop) / Dark Pact (Warlock): Mnd in place of Agi, if higher.
+      if (key === "reflex" && refUsesMind(this)) attrMod = Math.max(attrMod, system.attributes.mnd?.mod ?? attrMod);
       // Anticipation I (Footpad talent) keeps the Agi bonus while flat-footed.
       if (key === "reflex" && isFlatFooted && !keepsAgiWhenFlatFooted(this)) attrMod = Math.min(attrMod, 0);
+      // "If a character or creature is unconscious, their Agi modifier is
+      // treated as a -5 for Ref Defence" / "their Mnd modifier is treated
+      // as a -5 for Will Defence" (p.165).
+      if ((key === "reflex" || key === "will") && this.statuses?.has("unconscious")) attrMod = -5;
+      // Helpless (p.163): "a helpless target treats its Agi modifier as -5".
+      if (key === "reflex" && this.statuses?.has("helpless")) attrMod = -5;
       // Class Defence bonuses don't stack when multiclassing (p.54): use
       // the highest bonus any one class (base or Advanced) grants to this
       // Defence. Unlocked Class Features' own defenceBonus (see above)
@@ -743,7 +822,10 @@ export default class LastArcActor extends Actor {
       // Beast Size Modifiers (Chapter 16): "All beasts apply a size
       // modifier to their Ref Defence."
       const beastRefMod = (key === "reflex") ? (beastSizeMods.ref ?? 0) : 0;
-      target.total = 10 + (level - nonheroicLevels) + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty + technickDefenceUpBonus + beastRefMod;
+      // Brawler I/II/III: +1/+2/+3 Ref while holding no items and not flat-footed.
+      const brawlerRef = (key === "reflex") ? brawlerRefBonus(this, isFlatFooted) : 0;
+      target.brawlerBonus = brawlerRef;
+      target.total = 10 + (level - nonheroicLevels) + attrMod + classBonus + (target.misc ?? 0) + system.breakGauge.penalty + technickDefenceUpBonus + beastRefMod + brawlerRef;
     }
 
     // ----- Apply equipped armour bonuses to Defences (including each
@@ -762,7 +844,8 @@ export default class LastArcActor extends Actor {
         + (grantsAdvancedTraining ? 1 : 0);
       system.defences.fortitude.total += piece.system.defenceBonus.fortitude ?? 0;
       // "Armour condition penalties apply to the armour's DR (minimum 0)" (p.166).
-      const condition = (LAST_ARC.breakGauge[piece.system.breakGauge?.value] ?? LAST_ARC.breakGauge[0]).penalty ?? 0;
+      // Poor Equipment (Gladiator) ignores the penalty of the pieces chosen.
+      const condition = ignoresItemCondition(this, piece) ? 0 : (LAST_ARC.breakGauge[piece.system.breakGauge?.value] ?? LAST_ARC.breakGauge[0]).penalty ?? 0;
       armorDR += Math.max(0, (piece.system.damageReduction ?? 0) + (piece.system.materialDrBonus ?? 0) + (piece.system.shardDrBonus ?? 0) + (grantsAdvancedTraining ? 2 : 0) + condition);
     }
     // Natural Armour (Chapter 16): "Beasts gain DR 5 at 4th level...
@@ -895,6 +978,12 @@ export default class LastArcActor extends Actor {
     // ----- Break Threshold: Fortitude Defence + size bonus + misc
     // (Chapter 10) — read straight off the dropped Size item now (see
     // item-size.mjs) rather than a config table keyed by sizeKey. -----
+    // Beau Capriccio / Vigil's Overture: "allies may choose to use your
+    // Perform check in place of their Will (Fort) Defence" (p.156-157).
+    for (const key of ["will", "fortitude"]) {
+      const floor = defenceFloor(this, key);
+      if (Number.isFinite(floor) && floor > system.defences[key].total) system.defences[key].total = floor;
+    }
     const sizeBonus = sizeItem?.system.breakThresholdBonus ?? 0;
     system.breakThreshold.sizeBonus = sizeBonus;
     system.breakThreshold.techBonus = technickBreakThresholdBonus;
@@ -975,6 +1064,10 @@ export default class LastArcActor extends Actor {
       return { ...f, index, label, total };
     });
 
+    // Grabbed: "These penalties stack for each creature grabbing the
+    // target" (p.161). The Grabbed status gives the first -2; each other
+    // grabber on record (helpers/grab.mjs) adds another.
+    const grabStack = -2 * Math.max(0, grabberCount(this) - 1);
     // ----- Weapon Skills (Chapter 5): non-proficient use applies a flat
     // penalty rather than a Trained bonus; also affected by Break Gauge
     // and Armour Check Penalty (every Weapon Skill is on that list). -----
@@ -989,7 +1082,8 @@ export default class LastArcActor extends Actor {
       target.isClassSkill = isClassSkill;
       // Weapon Skills "follow the same rules as any other skill" (p.77),
       // half character level included.
-      target.total = system.levelBonus + attrMod + proficiencyPenalty + (target.misc ?? 0) + system.breakGauge.penalty + armorCheckPenalty;
+      target.total = system.levelBonus + attrMod + proficiencyPenalty + (target.misc ?? 0) + system.breakGauge.penalty + armorCheckPenalty
+        + (GRAB_STACK_SKILLS.includes(key) ? grabStack : 0);
     }
 
     // ----- Initiative & damage bonus -----
@@ -1088,11 +1182,14 @@ export default class LastArcActor extends Actor {
   async rollAttribute(attributeKey) {
     const attr = this.system.attributes[attributeKey];
     const label = game.i18n.localize(LAST_ARC.attributes[attributeKey]);
+    // Aid Another's +2 (helpers/combat-assist.mjs), used up by this check.
+    const aid = aidCheckRules(this, attributeKey);
+    if (aid.length) await useAidCheck(this, aid);
     return rollLastArcCheck({
       actor: this,
       parts: ["@mod"],
-      data: { mod: attr.mod + (attr.misc ?? 0) + this.system.breakGauge.penalty + (this.system.injuries?.checkPenalty?.[attributeKey] ?? 0) },
-      flavor: game.i18n.format("LASTARC.RollAttributeCheck", { attribute: label })
+      data: { mod: attr.mod + (attr.misc ?? 0) + this.system.breakGauge.penalty + (this.system.injuries?.checkPenalty?.[attributeKey] ?? 0) + (aid.length ? 2 : 0) },
+      flavor: game.i18n.format("LASTARC.RollAttributeCheck", { attribute: label }) + (aid.length ? ` (Aid Another +2)` : "")
     });
   }
 
@@ -1103,18 +1200,41 @@ export default class LastArcActor extends Actor {
   async rollSkill(skillKey) {
     const skill = this.system.skills[skillKey];
     const label = game.i18n.localize(LAST_ARC.skills[skillKey].label);
+    // Trained only (Chapter 5, p.60), then Take 10/20 out of combat (p.59).
+    const trained = !!skill.trained && skill.isClassSkill !== false;
+    // Legerdemain, Honeyed Words, Lay on Hands: another, higher skill in
+    // its place (helpers/combat-talents.mjs). That skill's training counts.
+    const swap = skillSwap(this, skillKey);
+    const swapTrained = !!swap && !!this.system.skills?.[swap.skill]?.trained;
+    const refused = untrainedRefusal(this, skillKey, trained || swapTrained);
+    // Jack of All Trades: once per day, a check that needs training anyway.
+    if (refused && !(await useJackOfAllTrades(this, label))) {
+      ui.notifications?.warn(refused);
+      return null;
+    }
+    const take = await askTakeOption(this, skillKey, label);
+    if (take === null) return null;
+    const untrained = untrainedNote(this, skillKey, trained);
     // Snipe (Chapter 5): right after a ranged attack this turn, offer the
     // -10 (Scout's Bow: -5) to stay hidden, pre-ticked.
     const extra = (skillKey === "stealth" && this.getFlag(game.system.id, "rangedAttackThisTurn"))
       ? [{ source: game.i18n.localize("LASTARC.Snipe"), value: snipePenalty(this), label: game.i18n.localize("LASTARC.SnipeLabel"), checked: true }]
       : [];
+    // Aid Another's +2, offered pre-ticked (helpers/combat-assist.mjs).
+    extra.push(...aidCheckRules(this, skillKey));
     const situational = await askSituationalBonus(this, skillKey, label, extra);
     if (situational === null) return null;
+    await useAidCheck(this, situational.picked);
+    const swapNote = swap ? `<div class="attack-note">${game.i18n.format("LASTARC.TalentSkillSwap", {
+      talent: swap.talent, skill: game.i18n.localize(LAST_ARC.skills[swap.skill]?.label ?? swap.skill) })}</div>` : "";
+    const flavor = game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note + (untrained ? `<div class="attack-note">${untrained}</div>` : "") + swapNote;
+    const skillTotal = swap?.total ?? skill.total;
+    if (take) return takeCheck({ actor: this, take, total: skillTotal + situational.value, flavor });
     return rollLastArcCheck({
       actor: this,
       parts: ["@total"],
-      data: { total: skill.total + situational.value },
-      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note,
+      data: { total: skillTotal + situational.value },
+      flavor,
       // Curse: Misfortune (Chapter 13) automatically forces a reroll-
       // keep-lower on "attack rolls and skill checks" — this is a real
       // named Skill check, so it's in scope (rollAttribute/
@@ -1131,13 +1251,25 @@ export default class LastArcActor extends Actor {
     const field = this.system.skillFieldTotals?.[index];
     if (!field) return null;
     const label = `${game.i18n.localize(LAST_ARC.skills[field.skill]?.label ?? field.skill)} (${field.label})`;
-    const situational = await askSituationalBonus(this, field.skill, label);
+    // Trained only (Chapter 5, p.60), then Take 10/20 out of combat (p.59).
+    const refused = untrainedRefusal(this, field.skill, !!field.trained);
+    if (refused && !(await useJackOfAllTrades(this, label))) {
+      ui.notifications?.warn(refused);
+      return null;
+    }
+    const take = await askTakeOption(this, field.skill, label);
+    if (take === null) return null;
+    const untrained = untrainedNote(this, field.skill, !!field.trained);
+    const situational = await askSituationalBonus(this, field.skill, label, aidCheckRules(this, field.skill));
     if (situational === null) return null;
+    await useAidCheck(this, situational.picked);
+    const flavor = game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note + (untrained ? `<div class="attack-note">${untrained}</div>` : "");
+    if (take) return takeCheck({ actor: this, take, total: field.total + situational.value, flavor });
     const roll = await rollLastArcCheck({
       actor: this,
       parts: ["@total"],
       data: { total: field.total + situational.value },
-      flavor: game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note,
+      flavor,
       misfortuneApplies: true
     });
     // Bloodstring Lyre: a natural 1 on a Perform (Instrument) check.
@@ -1198,7 +1330,8 @@ export default class LastArcActor extends Actor {
    */
   async rollLastArcInitiative() {
     const { die, misc } = this.system.initiative;
-    const roll = await new Roll(`${die} + @misc`, { misc }).evaluate();
+    // En Garde (Sabreur): roll the die twice, keep the better.
+    const roll = await new Roll(`${initiativeDieFormula(this, die)} + @misc`, { misc }).evaluate();
     await roll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor: this }),
       flavor: game.i18n.localize("LASTARC.RollInitiative")
@@ -1291,7 +1424,8 @@ export default class LastArcActor extends Actor {
    */
   async applyDamage(rawAmount, { ignoreDR = false, drIgnore = 0, thresholdShift = 0, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false, thresholdBeforeDR = false, noLink = false, area = false } = {}) {
     if (!this.isOwner) return relayActorCall(this, "applyDamage", [rawAmount, { ignoreDR, drIgnore, thresholdShift, wakesSleeper, damageType, ranged, forceWeak, thresholdBeforeDR, noLink, area }]);
-    let affinity = damageType ? (this.system.damageAffinities?.[damageType] ?? "normal") : "normal";
+    // Curse: Agony makes every hit "weak" (helpers/status-immunity.mjs).
+    let affinity = damageAffinityFor(this, damageType);
     // A slayer weapon "treats" its quarry as weak (gear-rules.mjs#slayerApplies).
     if (forceWeak && affinity !== "immune") affinity = "weak";
 
@@ -1338,12 +1472,19 @@ export default class LastArcActor extends Actor {
     drIgnore += exposedDrIgnore(this, damageType);
     // "Unaspected damage ignores DR" (Chapter 10, p.169).
     const skipDR = ignoreDR || damageType === "unaspected";
-    const dr = skipDR ? 0 : Math.max(0, (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value - drIgnore);
+    // Protect, Shell, Ward, Barrier: DR against physical or elemental damage (helpers/spell-effects.mjs).
+    const fromSpells = skipDR ? { value: 0, effects: [] } : spellDR(this, damageType);
+    const dr = skipDR ? 0 : Math.max(0, (this.system.damageReduction?.total ?? 0) + extraDR(this, { ranged }).value + fromSpells.value - drIgnore);
     // "Regardless of DR, successful attacks will always deal a minimum of
     // 1 point of damage" / "damage reduction can never reduce damage
     // below 1" (p.163, 169): anything that still deals damage deals 1+.
     const roundedAmount = Math.round(adjustedAmount);
     const damageDealt = roundedAmount > 0 ? Math.max(1, roundedAmount - dr) : 0;
+    // "Physical damage reduces this effect's DR by 5 if the damage exceeds your DR."
+    if (fromSpells.effects.length) {
+      const drNotes = await erodeSpellDR(this, fromSpells.effects, roundedAmount, dr);
+      if (drNotes.length) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content: `<div class="last-arc-attack">${drNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
+    }
 
     const hp = this.system.resources.hp;
     const hpMax = hp.max ?? hp.value;
@@ -1367,6 +1508,8 @@ export default class LastArcActor extends Actor {
     // Mighty Charge checks the Threshold against the damage before DR.
     const thresholdDamage = thresholdBeforeDR ? Math.round(adjustedAmount) : damageDealt;
     const beatsThreshold = thresholdDamage > 0 && thresholdDamage >= threshold;
+    // Undying Revenant (Vampyrism): holy or fire damage that beats the Threshold stops the next fast healing.
+    await revenantHit(this, damageType, beatsThreshold);
 
     const updateData = {
       "system.resources.hp.value": hpAfter,
@@ -1398,7 +1541,11 @@ export default class LastArcActor extends Actor {
     // HP; vehicles keep their own disabled rules.
     // A reaction that later gives the HP back (Block, Palisade...) undoes
     // this too: see `downed` and #_preUpdate.
-    const droppedToZero = hpBefore > 0 && hpAfter <= 0 && ["character", "npc", "beast"].includes(this.type);
+    // Unstoppable (Berserker): "While raging, you do not fall unconscious
+    // at 0 HP and are not immediately moved to the bottom of the Break
+    // Gauge." resetActions limits the turn to a primary action.
+    const unstoppable = isRaging(this) && this.items.some(i => i.type === "talent" && isNamed(i, "Unstoppable"));
+    const droppedToZero = hpBefore > 0 && hpAfter <= 0 && ["character", "npc", "beast"].includes(this.type) && !unstoppable;
     if (droppedToZero) {
       const added = ["unconscious", "prone"].filter(id => !this.statuses?.has(id));
       updateData[`flags.${game.system.id}.lastDamage`].downed = {
@@ -1545,6 +1692,14 @@ export default class LastArcActor extends Actor {
       ui.notifications?.warn(game.i18n.format("LASTARC.WakePersistentNoRecovery", { name: this.name }));
       return null;
     }
+    // Ethercaste (Gnome, Tinker Gnome): "Gnomes may use a second wind even
+    // when unconscious... they move +3 steps on the Break Gauge."
+    const unconscious = !!this.statuses?.has("unconscious");
+    const ethercaste = unconscious && hasRaceTrait(this, "Ethercaste");
+    if (unconscious && !ethercaste) {
+      ui.notifications?.warn(game.i18n.format("LASTARC.SecondWindUnconscious", { name: this.name }));
+      return null;
+    }
     // Clemency (Paladin): an ally within 4 squares lets you take it above half HP, for extra HP.
     const clemency = clemencyFor(this);
     if (hp.value > Math.floor(hp.max / 2) && !clemency) {
@@ -1569,9 +1724,12 @@ export default class LastArcActor extends Actor {
       return null;
     }
 
-    const vitScore = system.attributes.vit.value;
+    // "Vitality score" is the racially adjusted score, not the raw points.
+    const vitScore = system.attributes.vit.total ?? system.attributes.vit.value;
     const quarterMax = Math.floor(hp.max / 4);
     let healAmount = Math.max(vitScore, quarterMax) + (sw.bonusHp ?? 0);
+    // Resilient (Orc): "an additional amount of HP equal to 5 + 1/2 their level."
+    const resilient = hasRaceTrait(this, "Resilient") ? 5 + Math.floor((Number(system.details.level) || 0) / 2) : 0;
 
     // Grit ("you may choose to heal twice the amount of HP... may be
     // taken multiple times, granting an additional use per day"): asked
@@ -1584,6 +1742,7 @@ export default class LastArcActor extends Actor {
     });
     if (gritAvailable) healAmount *= 2;
     if (clemency) healAmount += clemency.bonus;
+    healAmount += resilient;
 
     const result = await this.applyHealing(healAmount, { natural: true });
     const updateData = {
@@ -1592,11 +1751,18 @@ export default class LastArcActor extends Actor {
     };
     if (gritAvailable) updateData["system.secondWind.gritUsedToday"] = sw.gritUsedToday + 1;
     await this.update(updateData);
+    const raceNotes = [];
+    if (resilient) raceNotes.push(game.i18n.format("LASTARC.RaceResilientNote", { hp: resilient }));
+    if (ethercaste) {
+      await this.shiftBreakGauge(-3);
+      raceNotes.push(game.i18n.format("LASTARC.RaceEthercasteNote", { name: this.name }));
+    }
 
     const content = `<div class="last-arc-attack"><strong>${game.i18n.localize("LASTARC.SecondWind")}</strong>`
       + `<div class="attack-note">${game.i18n.format("LASTARC.SecondWindHealed", {
           name: this.name, amount: result.hpHealed, hpAfter: result.hpAfter, hpMax: hp.max
-        })}</div>${clemency ? `<div class="attack-note">${game.i18n.format("LASTARC.TalentClemency", { name: clemency.source, hp: clemency.bonus })}</div>` : ""}</div>`;
+        })}</div>${clemency ? `<div class="attack-note">${game.i18n.format("LASTARC.TalentClemency", { name: clemency.source, hp: clemency.bonus })}</div>` : ""}${
+        raceNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>`;
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content });
 
     return result;
@@ -1672,14 +1838,27 @@ export default class LastArcActor extends Actor {
    * @returns {Promise<{hpHealed:number, mpRecovered:number, hoursApplied:number, fullDay:boolean}>}
    */
   async restAndRecover(hours) {
-    const cappedHours = Math.max(0, Math.min(8, Math.round(hours) || 0));
+    // "Resting for more than 8 hours within a 24-hour period yields no
+    // additional benefit" (p.164): earlier rests in the last 24 hours of
+    // world time count toward the 8. The rest that reaches 8 hours in
+    // that window restores the per-day abilities.
+    const now = Number(game.time?.worldTime) || 0;
+    const restLog = (this.getFlag(game.system.id, "restLog") ?? []).filter(r => now - (Number(r.time) || 0) < 86400);
+    const restedAlready = Math.min(8, restLog.reduce((sum, r) => sum + (Number(r.hours) || 0), 0));
+    const requested = Math.max(0, Math.round(hours) || 0);
+    const cappedHours = Math.max(0, Math.min(8 - restedAlready, requested));
+    if (cappedHours > 0) await this.setFlag(game.system.id, "restLog", [...restLog, { time: now, hours: cappedHours }]);
+    const dayCapped = cappedHours < Math.min(8, requested);
     const system = this.system;
     const level = system.details.level;
     const vitMod = system.attributes.vit.mod;
     const mndMod = system.attributes.mnd.mod;
 
-    const hpAmount = Math.max(0, (vitMod + level) * cappedHours);
-    const mpAmount = Math.max(0, (mndMod + level) * cappedHours);
+    // Regeneration (Gawro): 1.5x HP from resting. Manaflow (High Elf): 1.5x MP.
+    const hpRate = hasRaceTrait(this, "Regeneration") ? 1.5 : 1;
+    const mpRate = hasRaceTrait(this, "Manaflow") ? 1.5 : 1;
+    const hpAmount = Math.max(0, Math.floor((vitMod + level) * cappedHours * hpRate));
+    const mpAmount = Math.max(0, Math.floor((mndMod + level) * cappedHours * mpRate));
 
     // "Characters suffering from persistent conditions or status effects
     // that directly impact their HP or MP, such as disease, zombify,
@@ -1706,7 +1885,7 @@ export default class LastArcActor extends Actor {
       ? await this.applyMpRecovery(mpAmount)
       : { mpRecovered: 0, mpAfter: system.resources.mp.value };
 
-    const fullDay = cappedHours >= 8;
+    const fullDay = cappedHours > 0 && restedAlready + cappedHours >= 8;
     if (fullDay && (system.secondWind.usedToday > 0 || system.secondWind.gritUsedToday > 0)) {
       await this.update({ "system.secondWind.usedToday": 0, "system.secondWind.gritUsedToday": 0 });
     }
@@ -1732,6 +1911,7 @@ export default class LastArcActor extends Actor {
       + ((hpAmount > 0 && hasPersistentHpCondition) ? `<div class="attack-note">${game.i18n.format("LASTARC.RestHpBlocked", {
           name: this.name, conditions: hpBlockers.join(", ")
         })}</div>` : "")
+      + (dayCapped ? `<div class="attack-note">${game.i18n.format("LASTARC.RestDayCapped", { name: this.name, rested: restedAlready })}</div>` : "")
       + (fullDay ? `<div class="attack-note">${game.i18n.format("LASTARC.RestFullDay", { name: this.name })}</div>` : "")
       + `</div>`;
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content });
@@ -1759,10 +1939,12 @@ export default class LastArcActor extends Actor {
    * @param {boolean} [options.recovery]  This minor action is a recovery step.
    * @returns {Promise<boolean>}  Whether an action was actually available and spent.
    */
-  async spendAction(category, { recovery = false } = {}) {
+  async spendAction(category, { recovery = false, aim = false } = {}) {
     const econ = this.system.actionEconomy;
 
     if (!checkActionLimit(this, category)) return false;
+    // Aim (helpers/combat-assist.mjs): "taking any other action (including reactions)" disrupts it.
+    if (!aim) await disruptAim(this);
     if (category === "reaction") return true;
     // A ridden mount shares its rider's action economy (Riding Mounts,
     // p.138): "Rider uses secondary action to move mount, thus consuming
@@ -1772,6 +1954,11 @@ export default class LastArcActor extends Actor {
     if (!recovery && this.getFlag(game.system.id, RECOVERY_FLAG)) await this.unsetFlag(game.system.id, RECOVERY_FLAG);
 
     if (category === "primary") {
+      // Death Knell (helpers/combat-talents.mjs): an extra primary action this turn.
+      if (econ.primaryUsed && hasExtraPrimary(this)) {
+        await this.unsetFlag(game.system.id, EXTRA_PRIMARY_FLAG);
+        return true;
+      }
       if (econ.primaryUsed) return false;
       await this.update({ "system.actionEconomy.primaryUsed": true });
       return true;
@@ -1898,13 +2085,18 @@ export default class LastArcActor extends Actor {
     // Mighty Strikes lasts until the start of your next turn; Power
     // Attack only to the end of your turn (also cleared then).
     await this.unsetFlag(game.system.id, "mightyStrikes");
+    await this.unsetFlag(game.system.id, "tacticalGuard");
     await this.unsetFlag(game.system.id, "powerAttack");
     const turnEffects = this.effects.filter(e => e.getFlag(game.system.id, "turnEffect")).map(e => e.id);
     if (turnEffects.length) await this.deleteEmbeddedDocuments("ActiveEffect", turnEffects);
+    // Unstoppable (Berserker): raging at 0 HP or the bottom of the Break
+    // Gauge, "you may only take a primary action each turn".
+    const unstoppable = isRaging(this) && this.items.some(i => i.type === "talent" && isNamed(i, "Unstoppable"))
+      && ((this.system.resources?.hp?.value ?? 1) <= 0 || (this.system.breakGauge?.value ?? 0) >= 5);
     return this.update({
       "system.actionEconomy.primaryUsed": false,
-      "system.actionEconomy.secondaryUsed": false,
-      "system.actionEconomy.minorUsed": false
+      "system.actionEconomy.secondaryUsed": unstoppable,
+      "system.actionEconomy.minorUsed": unstoppable
     });
   }
 

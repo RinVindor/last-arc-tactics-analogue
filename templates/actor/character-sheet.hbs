@@ -295,6 +295,28 @@
         </ol>
       </div>
 
+      {{#if classFeatureActions.length}}
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.ClassFeatureActions"}}</h3>
+        </div>
+        <ol class="item-list">
+          {{#each classFeatureActions as |f|}}
+          <li class="item" data-feature="{{f.name}}">
+            <span class="item-name">{{f.name}}</span>
+            {{#if f.action}}<span class="item-detail">{{f.action}}</span>{{/if}}
+            {{#if f.max}}<span class="item-detail" title="{{localize 'LASTARC.FeatureUsesHint'}}">{{f.left}} / {{f.max}}</span>{{/if}}
+            {{#if f.passive}}
+            <span class="item-detail" title="{{localize 'LASTARC.FeaturePanacheHint'}}"><i class="fa-solid fa-circle-info"></i></span>
+            {{else}}
+            <a data-action="useClassFeature" title="{{localize 'LASTARC.Use'}}"><i class="fa-solid fa-bolt"></i></a>
+            {{/if}}
+          </li>
+          {{/each}}
+        </ol>
+      </div>
+      {{/if}}
+
       <div class="item-section">
         <div class="item-section-header">
           <h3>{{localize "LASTARC.Talents"}}</h3>

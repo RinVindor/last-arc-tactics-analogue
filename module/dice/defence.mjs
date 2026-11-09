@@ -3,6 +3,7 @@
  * after a successful defence.
  */
 
+import { offerPanache } from "../helpers/class-feature-actions.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 import { rollOptionNotesHtml } from "../apps/roll-options-dialog.mjs";
 import {
@@ -11,6 +12,7 @@ import {
 import { canCounterattack, spendCounterattack, counterattackNote, counterattackTargetRules, disruptionNote } from "../helpers/counterattacks.mjs";
 import { checkActionLimit } from "../helpers/action-limits.mjs";
 import { afterParry } from "../helpers/guard-talents.mjs";
+import { effectiveGrip } from "../helpers/weapon-size.mjs";
 import { playItemAnimation, hasMisfortune, postD20Roll, resolveAttackRoll, undoIncomingDamage } from "./core.mjs";
 import { rollExplodingDamage } from "./damage.mjs";
 
@@ -45,7 +47,7 @@ export async function rollParry(weapon) {
     return null;
   }
 
-  const skill = actor.system.weaponSkills[weapon.system.skill];
+  const skill = actor.system.weaponSkills[effectiveGrip(weapon, actor).skill];
   const parryBonus = itemRuleSum(weapon, "parryBonus");
   const result = await resolveAttackRoll({
     actor,
@@ -60,6 +62,12 @@ export async function rollParry(weapon) {
   lines.push(`<div class="attack-target">${i18n("LASTARC.BlockingAttackFrom", { name: incoming.attackerName ?? "?" })}</div>`);
   if (parryBonus) lines.push(`<div class="attack-note">${i18n("LASTARC.GearNote", { item: weapon.name, effect: `${parryBonus >= 0 ? "+" : ""}${parryBonus}` })}</div>`);
   if (incoming.blockPenalty) lines.push(`<div class="attack-note">${i18n("LASTARC.ParryPenaltyNote", { penalty: incoming.blockPenalty })}</div>`);
+  // Panache (Sabreur): +Chr to turn a failed parry into a success.
+  const panache = result.outcome === "miss" ? await offerPanache(actor, { total: result.roll.total, needed: incoming.total, natural: result.natural }) : 0;
+  if (panache) {
+    result.outcome = "hit";
+    lines.push(`<div class="attack-note">${i18n("LASTARC.FeaturePanacheNote", { bonus: panache })}</div>`);
+  }
   const success = ["hit", "critical"].includes(result.outcome);
   lines.push(`<div class="attack-outcome outcome-${success ? "hit" : "miss"}">${i18n(success ? "LASTARC.ParrySuccess" : "LASTARC.ParryFail")}</div>`);
   if (success) for (const note of await onSuccessfulDefence(actor, incoming)) lines.push(`<div class="attack-note">${note}</div>`);
@@ -272,6 +280,15 @@ export async function rollBlock(actor, incoming, { protecting = null, checkModif
       if (rule.when === "oncePerEncounter") await shield.setFlag(game.system.id, "blockRerollUsed", game.combat?.id ?? "none");
       notes.push(game.i18n.format("LASTARC.BlockRerolled", { item: rule.source, first: result.roll.total, second: second.roll.total }));
       if (rule.keep !== "higher" || second.roll.total > result.roll.total) result = second;
+    }
+  }
+
+  // Panache (Sabreur): +Chr to turn a failed block into a success.
+  if (result.outcome === "miss") {
+    const panache = await offerPanache(actor, { total: result.roll.total, needed: incoming.total, natural: result.natural });
+    if (panache) {
+      result = { ...result, outcome: "hit" };
+      notes.push(game.i18n.format("LASTARC.FeaturePanacheNote", { bonus: panache }));
     }
   }
 

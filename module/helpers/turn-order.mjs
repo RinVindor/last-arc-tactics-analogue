@@ -27,6 +27,7 @@
  * (isRepeatTurnStart).
  */
 
+import { neverFlatFootedBeforeActing } from "./class-features.mjs";
 import { SURPRISE_TURN_FLAG } from "./action-limits.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
@@ -80,6 +81,8 @@ export async function startCombatAwareness(combat) {
       if (first) await surpriseTurn(actor, allowed, `${combat.id}.1.0`);
     }
     if (first && !surprised) continue;
+    // Alertness (Shikari): "never considered flat-footed before acting in combat, including surprise attacks".
+    if (neverFlatFootedBeforeActing(actor)) continue;
     if (!actor.statuses?.has("flatFooted")) {
       await actor.toggleStatusEffect("flatFooted", { active: true });
       await actor.setFlag(SYSTEM_ID, ROUND_ONE_FLAG, { combatId: combat.id, untilRound: surprised ? 2 : 1 });

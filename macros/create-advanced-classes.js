@@ -234,9 +234,9 @@
           ["Frenzy I", "", "While raging, you combo on a natural 19-20."],
           ["Frenzy II", "Frenzy I", "While raging, you combo on a natural 18-20."],
           ["Gorefeast", "", "While raging, hits grant temporary HP equal to the target's level (with Cleave: half the combined levels of everything hit), lasting to the start of your next turn."],
-          ["Ironside", "", "Ignore debilitating penalties, though you still fall unconscious 5 steps down the Break Gauge."],
+          ["Ironside", "Toughness", "Once per encounter, as a reaction, ignore all instances of damage and any negative effects, resolving them at the end of your next turn."],
           ["No Escape", "", "Once per turn, as a reaction, move up to your speed toward a creature that left your threatened squares. While berserk, only toward your random target, and you must."],
-          ["Roused Anger", "Toughness", "While raging, ignore Break Gauge effects. Once per encounter, as a reaction, delay all damage and negative effects until the end of your next turn."],
+          ["Roused Anger", "", "While raging, ignore Break Gauge penalties, though you still fall unconscious 5 steps down the Break Gauge."],
           ["Tireless", "Roused Anger", "You no longer move down the Break Gauge when your rage ends."],
           ["Unstoppable", "Roused Anger", "While raging, you don't fall unconscious from 0 HP or the Break Gauge, but at 0 HP or the bottom of the Gauge you only get a primary action each turn."]
         ]

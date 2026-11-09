@@ -4,6 +4,7 @@ import { getCurrencyDefinitions, CURRENCY_PERSONAL_KEY } from "../helpers/curren
 import { RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
 import { tryRemoveRecurringEffect, triggerRecurringEffect, rollParry, rollShieldBash } from "../dice.mjs";
 import { hasFeature } from "../helpers/gear-rules.mjs";
+import { classFeatureActions, useClassFeature } from "../helpers/class-feature-actions.mjs";
 import { usableTalentInfo } from "../helpers/talents.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { getSummoningContext, summonAeon, summonElemental, commandSummon, unsummon, resetSummonDaily } from "../helpers/summoning.mjs";
@@ -54,6 +55,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemRollCast: LastArcCharacterSheet.#onItemRollCast,
       itemRollPerform: LastArcCharacterSheet.#onItemRollPerform,
       itemRollUse: LastArcCharacterSheet.#onItemRollUse,
+      useClassFeature: LastArcCharacterSheet.#onUseClassFeature,
       itemPlaceTemplate: LastArcCharacterSheet.#onItemPlaceTemplate,
       itemApplyToWeapon: LastArcCharacterSheet.#onItemApplyToWeapon,
       itemApplyPoison: LastArcCharacterSheet.#onItemApplyPoison,
@@ -612,6 +614,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // its own system.level — see item-class.mjs and LastArcActor#
     // _prepareCharacterData, which sums these into total character level).
     context.classItems = this.actor.items.filter(i => i.type === "class" || i.type === "advancedClass");
+    // Class features with a Use button (helpers/class-feature-actions.mjs).
+    context.classFeatureActions = classFeatureActions(this.actor);
     context.itemTypeLabels = {
       class: game.i18n.localize("TYPES.Item.class"),
       advancedClass: game.i18n.localize("TYPES.Item.advancedClass")
@@ -1471,6 +1475,12 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   static #onItemRollUse(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     this.actor.items.get(itemId)?.rollUse();
+  }
+
+  /** Use a class feature (Hunter's Mark, Faith's Armour...). */
+  static #onUseClassFeature(event, target) {
+    const name = target.closest("[data-feature]")?.dataset.feature;
+    if (name) useClassFeature(this.actor, name);
   }
 
   /** Infuse an Aetheryte Shard into one of this actor's items (Chapter 17). */

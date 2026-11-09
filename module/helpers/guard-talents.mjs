@@ -45,6 +45,7 @@
  * record (dice.mjs) or the last-damage record (LastArcActor#applyDamage).
  */
 
+import { dodgeRollNote } from "./technicks.mjs";
 import { hasTalent, talentUsesSpent, inLightOrNoArmour } from "./talents.mjs";
 import { classLevelOf, PHYSICAL_TYPES, ELEMENTAL_TYPES } from "./gear-rules.mjs";
 import { getActorToken, squaresBetween } from "./threat.mjs";
@@ -53,6 +54,7 @@ import { checkActionLimit } from "./action-limits.mjs";
 import { onTarget, placeMark, marksOn, clearMarks, actorsInPlay, sameSide, distance, chat, confirmPrompt, MARK_FLAG } from "./talent-marks.mjs";
 import { rollBlock, blockRefusedReason, onSuccessfulDefence, rollD20Contested, postD20Roll } from "../dice.mjs";
 import { grantTempHp, expireTempHp } from "./temp-hp.mjs";
+import { offerPanache } from "./class-feature-actions.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -171,7 +173,8 @@ export async function grantUntilEndOfNextTurn(actor, kind, amount, source) {
 export async function expireNextTurnPools(actor) {
   for (const key of ["tempMp", "tempHpNextTurn"]) {
     const grant = actor?.getFlag(SYS(), key);
-    if (!grant) continue;
+    // Equivalent Exchange's temporary MP lasts until the encounter ends.
+    if (!grant || grant.encounter) continue;
     if (grant.ownTurn) { await actor.setFlag(SYS(), key, { ...grant, ownTurn: false }); continue; }
     if (key === "tempMp") {
       await actor.unsetFlag(SYS(), key);
@@ -291,8 +294,15 @@ export async function useDodge(technick) {
   if (key && actor.getFlag(SYS(), "dodgeTurn") === key) { ui.notifications?.warn(i18n("LASTARC.TalentOncePerTurn", { talent: technick.name, name: actor.name })); return false; }
   if (key) await actor.setFlag(SYS(), "dodgeTurn", key);
   const roll = await rollD20Contested("1d20 + @total", { total: actor.system.skills?.acrobatics?.total ?? 0 }, actor, { zodiac: true });
-  const success = roll.total >= incoming.total;
+  // Panache (Sabreur): +Chr to turn a failed dodge into a success.
+  const natural = roll.dice[0]?.total ?? null;
+  const panache = roll.total < incoming.total ? await offerPanache(actor, { total: roll.total, needed: incoming.total, natural }) : 0;
+  const success = roll.total + panache >= incoming.total;
   const notes = success ? await onSuccessfulDefence(actor, incoming) : [];
+  if (panache) notes.unshift(i18n("LASTARC.FeaturePanacheNote", { bonus: panache }));
+  // Dodge Roll: step into an adjacent space without provoking.
+  const dodgeRoll = success ? dodgeRollNote(actor) : null;
+  if (dodgeRoll) notes.push(escape(dodgeRoll));
   await postD20Roll(roll, { actor, flavor: `<div class="last-arc-attack"><strong>${escape(technick.name)}</strong> — Acrobatics<div class="attack-target">${
     i18n("LASTARC.BlockingAttackFrom", { name: incoming.attackerName ?? "?" })} (${incoming.total})</div><div class="attack-outcome outcome-${success ? "hit" : "miss"}">${
     i18n(success ? "LASTARC.DodgeSuccess" : "LASTARC.DodgeFail")}</div>${notes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });

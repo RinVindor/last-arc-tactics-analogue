@@ -9,14 +9,29 @@
  * shows the same order (the coin flip is left to the GM, who can drag
  * the tracker).
  */
+/** Whether this combatant joined the encounter during the current round. */
+function joinedThisRound(combatant) {
+  const combat = combatant?.parent ?? combatant?.combat;
+  const joined = combatant?.getFlag?.(game.system.id, "joinedRound");
+  return Number.isFinite(joined) && joined === combat?.round;
+}
+
 export default class LastArcCombat extends Combat {
 
   /** @override */
   _sortCombatants(a, b) {
+    // Joining Combat (p.167): a newcomer acts "on their initiative result
+    // after the combatant with the highest initiative result has ended
+    // their turn". In the round it joined it sorts after everyone already
+    // fighting, and its turn there is skipped (helpers/joining-combat.mjs);
+    // from the next round it takes its place by its initiative.
+    const ja = joinedThisRound(a);
+    const jb = joinedThisRound(b);
+    if (ja !== jb) return ja ? 1 : -1;
     const ia = Number.isFinite(a.initiative) ? a.initiative : Infinity;
     const ib = Number.isFinite(b.initiative) ? b.initiative : Infinity;
     if (ia !== ib) return ia - ib;
-    const agi = (c) => Number(c.actor?.system?.attributes?.agi?.value) || 0;
+    const agi = (c) => Number(c.actor?.system?.attributes?.agi?.total ?? c.actor?.system?.attributes?.agi?.value) || 0;
     return (agi(b) - agi(a))
       || (a.name ?? "").localeCompare(b.name ?? "")
       || a.id.localeCompare(b.id);

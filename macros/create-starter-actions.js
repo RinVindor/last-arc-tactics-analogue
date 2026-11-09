@@ -43,6 +43,8 @@ const ACTION_ICONS = {
   "Fight Defensively": "defensive",
   "Grab": "grab",
   "Grapple": "grapple",
+  "Drag": "grab",
+  "Disable a Trap": "skill-check",
   "Break an Object": "break",
   "Attack an Object": "attack-object",
   "Draw a Hidden Weapon": "hidden-weapon",
@@ -119,6 +121,16 @@ const ACTIONS = [
     rollType: "opposedGrapple",
     appliesStatus: "grabbed",
     description: "Requires the Pin or Trip technick. After a successful Grab, both you and the target make opposed grapple checks (unarmed skill + size modifiers). If you win, you may immediately resolve a technick/ability requiring the target to be grappled (mechanically the same as Grabbed in this system — the book gives it no additional baseline penalty). If you lose, the target isn't grappled but remains grabbed. You may attempt a grapple on an already-grabbed target without another Grab."
+  },
+  {
+    name: "Drag",
+    category: "secondary",
+    description: "Make an opposed Str check against a creature you have grabbed. If successful, move yourself and it: 1 square if it's 1 size larger than you, 1/2 your base speed if the same size, 3/4 your base speed if 1 size smaller, your full base speed if 2 or more sizes smaller."
+  },
+  {
+    name: "Disable a Trap",
+    category: "allOut",
+    description: "Target the token holding a trap and make a Disable check (trained only) against its DC. Meeting the DC disarms it, or resets a disarmed trap. Failing a disarm by 5 or more springs the trap on you; failing a reset by 5 or more breaks it. Failing by 4 or less, you believe you succeeded: the GM sees the real result."
   },
   {
     name: "Break an Object",

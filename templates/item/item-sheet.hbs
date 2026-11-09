@@ -110,6 +110,12 @@
 
     <div class="field-row description" style="margin-top: 4px;">
       <label>Crafting Recipe</label>
+      {{#if (and system.crafting.skill system.crafting.dc)}}
+      <a data-action="craftItem" title="{{localize 'LASTARC.CraftButton'}}"><i class="fa-solid fa-hammer"></i> {{localize "LASTARC.CraftButton"}}</a>
+      {{#if (and item.actor system.breakGauge.value)}}
+      <a data-action="repairItem" title="{{localize 'LASTARC.RepairButton'}}"><i class="fa-solid fa-screwdriver-wrench"></i> {{localize "LASTARC.RepairButton"}}</a>
+      {{/if}}
+      {{/if}}
     </div>
     <div class="field-row">
       <label>Skill</label>

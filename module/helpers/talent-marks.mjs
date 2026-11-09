@@ -53,6 +53,7 @@ import { isImmuneToStatus } from "./status-immunity.mjs";
 import { runAsGM } from "./summoning.mjs";
 import { rollD20Contested, postD20Roll } from "../dice.mjs";
 import { itemsNamed } from "./item-keys.mjs";
+import { effectiveGrip } from "./weapon-size.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -526,7 +527,7 @@ async function useProvoke(item) {
 }
 
 /** The equipped melee weapon to use, asking when there's more than one. */
-async function pickMeleeWeapon(actor) {
+export async function pickMeleeWeapon(actor) {
   const weapons = actor.items.filter(i => i.type === "weapon" && i.system.equipped && !i.system.ranged);
   if (weapons.length <= 1) return weapons[0] ?? null;
   try {
@@ -561,7 +562,7 @@ async function useExpose(item, kind) {
 
   const atk = weapon.system.totalAtkBonus ?? weapon.system.materialAtkBonus ?? 0;
   const ref = target.system.defences?.reflex?.total ?? null;
-  const first = await checkVs(actor, (actor.system.weaponSkills?.[weapon.system.skill]?.total ?? 0) + atk, ref,
+  const first = await checkVs(actor, (actor.system.weaponSkills?.[effectiveGrip(weapon, actor).skill]?.total ?? 0) + atk, ref,
     `<div class="last-arc-attack"><strong>${item.name}</strong> — ${weapon.name}<div class="attack-target">${i18n("LASTARC.AttackVsTarget", { target: target.name, defence: ref ?? "?" })}</div>`);
   if (!first.success) return first.roll;
   const fort = target.system.defences?.fortitude?.total ?? null;

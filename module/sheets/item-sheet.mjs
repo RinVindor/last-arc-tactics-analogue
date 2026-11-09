@@ -1,3 +1,4 @@
+import { craftItem, repairItem } from "../helpers/crafting.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 import { EQUIPMENT_TYPES } from "../documents/item.mjs";
 import { getCategoryBenefitsForKey } from "../helpers/creature-category.mjs";
@@ -66,6 +67,8 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
       toggleSheetLock: LastArcItemSheet.#onToggleSheetLock,
       testAnimation: LastArcItemSheet.#onTestAnimation,
       addIdolCreature: LastArcItemSheet.#onAddIdolCreature,
+      craftItem: LastArcItemSheet.#onCraftItem,
+      repairItem: LastArcItemSheet.#onRepairItem,
       removeIdolCreature: LastArcItemSheet.#onRemoveIdolCreature
     }
   };
@@ -738,5 +741,15 @@ export default class LastArcItemSheet extends HandlebarsApplicationMixin(ItemShe
     }
     data["system.compatible"] = compat.join(", ");
     data["system.incompatible"] = incompat.join(", ");
+  }
+
+  /** Craft a copy of this item from its recipe (helpers/crafting.mjs). */
+  static async #onCraftItem() {
+    await craftItem(this.item);
+  }
+
+  /** Repair this damaged item against its recipe's DC (helpers/crafting.mjs). */
+  static async #onRepairItem() {
+    await repairItem(this.item);
   }
 }

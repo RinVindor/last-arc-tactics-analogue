@@ -3,6 +3,8 @@
  * per-target damage notes shared by spells and performances.
  */
 
+import { avengerDice, wrothDrIgnore, afterDamageDealt, ignoresItemCondition } from "../helpers/class-features.mjs";
+import { markOfDeathSteps } from "../helpers/class-feature-actions.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 import {
   itemRules, itemRuleSum, hpDamageDice, addDice, hasFeature, explodedDiceCount, damageTakenRules, effectiveDamageType, setDieSize, slayerApplies
@@ -11,6 +13,9 @@ import { counterattackDamageRules, disruptionNote } from "../helpers/counteratta
 import { hasTalent, deadShotMod, meleeStateDamage, talentState } from "../helpers/talents.mjs";
 import { condemnedFor, applyLacerate, leapingLanceDamage, offerLancet } from "../helpers/talent-marks.mjs";
 import { recordIncomingDamage } from "./core.mjs";
+import { effectiveHandedness } from "../helpers/weapon-size.mjs";
+import { performanceDamageDice } from "../helpers/performance-effects.mjs";
+import { brawlerDamageSteps, stepDieUp, rangedCritMultiplier, multiplyDiceFormula } from "../helpers/technicks.mjs";
 
 /**
  * Append Foundry's own native exploding-dice modifier ("x", Foundry's
@@ -162,7 +167,7 @@ export function primaryDieFaces(formula) {
  * @param {boolean} [options.area]       An area attack (Volley) — Evasive halves it.
  * @returns {Promise<Roll>}
  */
-export async function rollWeaponDamage(weapon, { critical = false, ammo = null, target = null, extraDice = 0, charging = false, cleave = false, aiming = false, flatBonus = 0, counterattack = false, backstab = false, doubleHand = false, manaBurn = false, ignoreDR = false, area = false, leapingLance = false, refMargin = 0, lacerate = false, areaMiss = false } = {}) {
+export async function rollWeaponDamage(weapon, { critical = false, ammo = null, target = null, extraDice = 0, charging = false, cleave = false, aiming = false, flatBonus = 0, counterattack = false, backstab = false, doubleHand = false, manaBurn = false, ignoreDR = false, area = false, leapingLance = false, refMargin = 0, lacerate = false, areaMiss = false, forceWeak = false, regainKey = null } = {}) {
   const actor = weapon.actor;
   const system = weapon.system;
   const targetActor = target?.actor ?? null;
@@ -177,14 +182,14 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   if (actor && !system.ranged) {
     const attrKey = system.attackAttribute;
     attrMod = actor.system.attributes[attrKey]?.mod ?? 0;
-    if (system.handedness === "two" || doubleHand) attrMod *= 2;
+    if (effectiveHandedness(weapon, actor) === "two" || doubleHand) attrMod *= 2;
     if (doubleHand) gearNotes.push("Double Hand");
   }
   // Talent states on melee damage (helpers/talents.mjs): Rage ignores 5
   // DR, Heavy Handed doubles Str on a 1-handed weapon while raging, Samba
   // adds Chr, Infernal Strike / Chivalry add their paid die.
   const stateDamage = meleeStateDamage(actor, weapon);
-  if (stateDamage.doubleStr && system.handedness !== "two" && !doubleHand) attrMod *= 2;
+  if (stateDamage.doubleStr && effectiveHandedness(weapon, actor) !== "two" && !doubleHand) attrMod *= 2;
   gearNotes.push(...stateDamage.sources);
   // Dead Shot (Archer): a bow or crossbow adds Agi (minimum +1) to damage.
   const deadShot = deadShotMod(actor, weapon, attrMod);
@@ -200,7 +205,8 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   const powerfulCharge = charging && hasFeature(actor, "Powerful Charge") ? (actor.system.levelBonus ?? 0) : 0;
   // A damaged weapon's Break Gauge penalty "only appl[ies] to the weapon's
   // damage, though a weapon may never deal less than 1 point" (p.166).
-  const weaponCondition = (LAST_ARC.breakGauge[system.breakGauge?.value] ?? LAST_ARC.breakGauge[0]).penalty ?? 0;
+  // Poor Equipment (Gladiator) ignores it on the weapons chosen.
+  const weaponCondition = ignoresItemCondition(actor, weapon) ? 0 : (LAST_ARC.breakGauge[system.breakGauge?.value] ?? LAST_ARC.breakGauge[0]).penalty ?? 0;
   if (weaponCondition) gearNotes.push(game.i18n.format("LASTARC.WeaponConditionNote", { penalty: weaponCondition }));
   const damageBonus = (actor ? (actor.system.damageBonus ?? 0) : 0)
     + (system.totalDamageBonus ?? system.materialDamageBonus ?? 0)
@@ -211,12 +217,31 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     + weaponCondition;
 
   let formula = system.damage.formula;
+  // Brawler I/II/III: unarmed damage +1 die step per rank while holding no items.
+  const brawlerSteps = brawlerDamageSteps(actor, weapon);
+  if (brawlerSteps) { formula = stepDieUp(formula, brawlerSteps); gearNotes.push(`Brawler +${brawlerSteps} die step${brawlerSteps > 1 ? "s" : ""}`); }
   // Knight's Lance: "when making a mounted charge, this weapon's damage dice become d10's".
   const dieSize = itemRules(weapon, "chargeDieSize").find(r => charging && (!r.mounted || mountedCharge));
   if (dieSize) { formula = setDieSize(formula, Number(dieSize.faces)); gearNotes.push(dieSize.source); }
   if (system.materialDamageDice) formula += ` + ${system.materialDamageDice.replace(/^\+/, "")}`;
   for (const die of stateDamage.dice) formula += ` + ${die}`;
-  if (critical) formula = doubleDiceFormula(formula);
+  // Triple Crit: x3 weapon damage dice on a ranged critical hit.
+  if (critical) {
+    const times = rangedCritMultiplier(actor);
+    formula = times === 2 ? doubleDiceFormula(formula) : multiplyDiceFormula(formula, times);
+    if (times === 3) gearNotes.push("Triple Crit");
+  }
+  // Valor Minne / Arrow Aubade: +1dN on successful melee / ranged attacks.
+  const performanceDice = performanceDamageDice(actor, !!system.ranged);
+  for (const die of performanceDice) formula += ` + ${die}`;
+  // Avenger (Paladin): +1 die on melee attacks per fallen ally (max 5).
+  const avenger = system.ranged ? 0 : avengerDice(actor);
+  if (avenger > 0) {
+    formula = addDice(formula, avenger);
+    gearNotes.push(game.i18n.format("LASTARC.FeatureAvengerNote", { dice: avenger }));
+  }
+  if (forceWeak) gearNotes.push("Cloak and Dagger");
+  if (performanceDice.length) gearNotes.push(game.i18n.format("LASTARC.PerfDamageNote", { dice: performanceDice.join(" + ") }));
 
   // Ammo Damage Type override (Chapter 10) — resolved here (rather than
   // after the roll, where the rest of this function used to compute it)
@@ -315,8 +340,8 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     // Break Gauge if it beats the Threshold before DR.
     const mightyCharge = mountedCharge && hasFeature(actor, "Mighty Charge");
     const result = await targetActor.applyDamage(total, {
-      damageType: effectiveType, ranged: !!system.ranged, forceWeak: !!slayer, thresholdBeforeDR: mightyCharge,
-      drIgnore: (counter?.drIgnore ?? 0) + stateDamage.drIgnore + lance.drIgnore, thresholdShift: counter?.thresholdShift ?? 0, ignoreDR,
+      damageType: effectiveType, ranged: !!system.ranged, forceWeak: !!slayer || forceWeak, thresholdBeforeDR: mightyCharge,
+      drIgnore: (counter?.drIgnore ?? 0) + stateDamage.drIgnore + lance.drIgnore + (system.ranged ? 0 : wrothDrIgnore(actor)), thresholdShift: counter?.thresholdShift ?? 0, ignoreDR,
       area
     });
     // Longinus (charging) and Ragnarok (Cleave): each exploding die moves
@@ -352,7 +377,16 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
       breakSteps += moved;
       if (moved) flavorParts.push(game.i18n.format("LASTARC.TalentExtraBreakStep", { talent: "Hellblade", name: targetActor.name }));
     }
+    // Mark of Death (Assassin): a Backstab on the marked target moves it
+    // a step further for every 10 (5) points the damage beat its Threshold.
+    if (backstab && !areaMiss) {
+      const death = await markOfDeathSteps(actor, targetActor, result);
+      breakSteps += death.steps;
+      if (death.note) flavorParts.push(death.note);
+    }
     await recordIncomingDamage(actor, targetActor, result, breakSteps);
+    // Warmage, Life Cycle, Arcane Acumen, Martyr (helpers/class-features.mjs): once per attack.
+    flavorParts.push(...await afterDamageDealt(actor, targetActor, result, { damageType: effectiveType, key: regainKey ?? roll }));
     if (result.evasive) flavorParts.push(game.i18n.format("LASTARC.TalentEvasiveHalved", { name: targetActor.name }));
     // Mana Burn (Spellbreaker): "on a hit the target also loses MP equal to half the damage dealt".
     if (manaBurn && !areaMiss && !result.immune && result.damageDealt > 0) {

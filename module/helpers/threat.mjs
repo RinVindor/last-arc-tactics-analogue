@@ -20,10 +20,12 @@
  * default rather than a hard rule.
  */
 
+import { defensivePenaltyRelief } from "./class-features.mjs";
 import { LAST_ARC } from "./config.mjs";
 import { performDefensiveOverride } from "./gear-rules.mjs";
 import { noCastDefensivelyPenalty } from "./talents.mjs";
 import { hasItemNamed } from "./item-keys.mjs";
+import { encircleFlanker } from "./combat-talents.mjs";
 
 const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
 
@@ -214,7 +216,9 @@ export function findFlankingAllies(attackerToken, targetToken) {
     // at least its own reach/footprint, minimum 1 square, for this check.
     const footprint = Math.max(1, Math.round(Math.max(ally.document.width ?? 1, ally.document.height ?? 1)));
     const reach = Math.max(1, footprint, threatReach(ally));
-    if (squaresBetween(ally, targetToken) > reach) return false;
+    // Encircle (Shikari): a bow or crossbow within point-blank range counts
+    // as standing in the nearest square next to the target.
+    if (squaresBetween(ally, targetToken) > reach && !encircleFlanker(ally, targetToken)) return false;
     return segmentHitsBox(attackerToken.center, ally.center, box);
   });
 }
@@ -249,6 +253,8 @@ export function defensivePenalty({ actor, kind, method = "instrument", threats =
   }
   const disrupted = base === -2 ? -5 : base * 2;
   const each = threats.map(t => (t.disruptive ? disrupted : base));
-  if (kind === "spell" && actor && hasTechnick(actor, "Combat Casting")) return Math.min(...each);
-  return each.reduce((sum, p) => sum + p, 0);
+  const total = (kind === "spell" && actor && hasTechnick(actor, "Combat Casting"))
+    ? Math.min(...each) : each.reduce((sum, p) => sum + p, 0);
+  // Arcane Armour, War Dance, Virtuoso (helpers/class-features.mjs).
+  return actor ? defensivePenaltyRelief(actor, kind, { method, penalty: total, threats: threats.length }).penalty : total;
 }

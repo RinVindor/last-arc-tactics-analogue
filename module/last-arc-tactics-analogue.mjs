@@ -63,6 +63,7 @@ import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets }
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
 import { startOfTurnGear } from "./helpers/gear-rules.mjs";
 import { expireCasterTimedStatuses } from "./helpers/spell-conditions.mjs";
+import { tickCasterSpellEffects, endEncounterSpellEffects, expireTimedSpellEffects } from "./helpers/spell-effects.mjs";
 import { startOfTurnActionLimits } from "./helpers/action-limits.mjs";
 import { triggerRecurringEffect } from "./dice.mjs";
 import { registerItemPilesIntegration } from "./helpers/item-piles-integration.mjs";
@@ -82,6 +83,8 @@ import { TALENT_GM_OPS, tickSourceMarks, triggerTalentDots, endEncounterMarks, u
 import { PET_GM_OPS, PET_FLAG, PET_OF_FLAG, syncPetLevel, dragonheart, wardscale, registerFamiliarHooks } from "./helpers/pets.mjs";
 import { RIDING_GM_OPS, registerRidingHooks } from "./helpers/riding.mjs";
 import { registerGuardHooks, expireNextTurnPools, endEncounterPools } from "./helpers/guard-talents.mjs";
+import { berserkEndOfTurn, expireMarkOfDeath, endEncounterClassFeatures } from "./helpers/class-feature-actions.mjs";
+import { startOfTurnAssist, endEncounterAssist } from "./helpers/combat-assist.mjs";
 import { expirePrayer, divineIntervention } from "./helpers/perform-talents.mjs";
 import { shapeshiftApi, tickBeastShape, checkBeastShapeDown, getShapeContext, shapeOwner } from "./helpers/shapeshift.mjs";
 import LastArcSummonMenu from "./apps/summon-menu.mjs";
@@ -89,7 +92,12 @@ import LastArcShapeMenu from "./apps/shape-menu.mjs";
 import { registerFightDefensivelyHooks } from "./helpers/fight-defensively.mjs";
 import { registerCounterattackSetting, registerCounterattackHooks } from "./helpers/counterattacks.mjs";
 import { registerTrapActivationHooks } from "./helpers/trap-activation.mjs";
+import { registerGrabHooks } from "./helpers/grab.mjs";
+import { registerJoiningCombatHooks, skipNewcomerTurn } from "./helpers/joining-combat.mjs";
+import { registerPetrifyHooks, checkPetrifyDeaths } from "./helpers/petrify.mjs";
+import { startOfTurnNaval } from "./helpers/naval.mjs";
 import { refreshOccupants } from "./helpers/vehicle-occupants.mjs";
+import { clearBloodRiteSteps } from "./helpers/combat-talents.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -482,6 +490,16 @@ Hooks.once("init", async () => {
     changes: [{ key: "system.skills.stealth.misc", mode: ADD, value: "5" }]
   });
 
+  // Helpless (Chapter 10, p.163): set by the GM on a creature that's
+  // "thoroughly restrained" or otherwise at someone's mercy (unconscious
+  // creatures count anyway): attacked at +5, Agi -5 for Ref, and open to
+  // a Coup de Grace (helpers/combat-assist.mjs).
+  registerStatusEffect({
+    id: "helpless",
+    name: "LASTARC.ConditionHelpless",
+    img: "icons/svg/net.svg"
+  });
+
   // Surprised (Chapter 10, p.167): set by the GM on the unaware side
   // before starting the combat (helpers/turn-order.mjs); it comes off at
   // the creature's second turn.
@@ -504,12 +522,10 @@ Hooks.once("init", async () => {
   });
 
   // Confusion: 60% chance each turn to attack the nearest ally instead
-  // of acting normally — automated as a reminder roll (see
-  // helpers/status-checks.mjs's checkConfusionStartOfTurn) since this
-  // system has no ally-targeting/movement AI to actually carry it out.
-  // Removed only when an ally's attack beats both Ref and Will Defence
-  // — not auto-detectable, so the GM removes it by hand when that
-  // happens.
+  // of acting normally. The roll names the nearest ally in sight (see
+  // helpers/status-checks.mjs's checkConfusionStartOfTurn); the attack
+  // itself is made by hand. An ally's attack roll that beats both its
+  // Ref and Will Defence removes it (confusionShakenOff, dice/core.mjs).
   registerStatusEffect({
     id: "confused",
     name: "LASTARC.ConditionConfused",
@@ -524,9 +540,9 @@ Hooks.once("init", async () => {
   // idempotent per id). -----
 
   // Curse: Agony — loses all damage-based immunities/resistances, weak
-  // to all damage. This system doesn't model immunities/resistances/
-  // weaknesses anywhere (no such data exists on an actor), so this is
-  // a toggle-only marker.
+  // to all damage: LastArcActor#applyDamage treats every hit on an
+  // agonised creature as "weak" (helpers/status-immunity.mjs's
+  // damageAffinityFor), so its resistances and immunities stop working.
   registerStatusEffect({
     id: "cursedAgony",
     name: "LASTARC.ConditionCurseAgony",
@@ -648,9 +664,8 @@ Hooks.once("init", async () => {
   // for a full hour dies. The flat-footed half is automated the same
   // way as the Flat-Footed status itself (actor.mjs's Reflex Defence
   // calc checks for "petrified" directly). The action-block is enforced by
-  // helpers/action-limits.mjs; the 1-hour death timer isn't automated — the latter runs on real
-  // elapsed world time rather than combat turns, which this system has
-  // no existing hook for — so both are GM-tracked reminders.
+  // helpers/action-limits.mjs; the 1-hour death timer (world time) and
+  // "can't be moved" are in helpers/petrify.mjs.
   registerStatusEffect({
     id: "petrified",
     name: "LASTARC.ConditionPetrified",
@@ -865,6 +880,11 @@ registerFightDefensivelyHooks();
 registerCounterattackHooks();
 // Activate Trap prompts when an enemy moves into or out of a trapped square.
 registerTrapActivationHooks();
+// Grabs stack per grabber; grab cards offer the target Break Free.
+registerGrabHooks();
+// A combatant added mid-fight acts last that round (Joining Combat, p.167).
+registerJoiningCombatHooks();
+registerPetrifyHooks();
 
 /**
  * Start of a combatant's turn (Chapter 10 and everything that ticks "at
@@ -901,6 +921,8 @@ async function startOfTurn(combat, actor) {
   await step("awareness", async () => {
     await startOfTurnAwareness(combat, actor);
     await countKnockoutTurn(actor);
+    // Aid runs out, Sprint's flat-footed ends (helpers/combat-assist.mjs).
+    await startOfTurnAssist(actor);
   });
   await step("recurring", async () => {
     for (const effect of getActiveRecurringEffects(actor)) await triggerRecurringEffect(effect);
@@ -913,6 +935,8 @@ async function startOfTurn(combat, actor) {
   });
   await step("statuses", async () => {
     await expireCasterTimedStatuses(combat, actor);
+    // Spell buffs and debuffs "until the start of your next turn" / "for N turns".
+    await tickCasterSpellEffects(combat, actor, "start");
     // Talent temporary HP "until the start of your next turn" (Seraph's Pact).
     await expireTalentTempHp(actor);
     await tickTalentStates(actor);
@@ -931,9 +955,13 @@ async function startOfTurn(combat, actor) {
 Hooks.on("updateCombat", async (combat, changed) => {
   if (!("turn" in changed) && !("round" in changed)) return;
   if (!game.user.isActiveGM) return;
+  // A newcomer's first turn is next round, on its initiative (helpers/joining-combat.mjs).
+  if (await skipNewcomerTurn(combat)) return;
   // A held turn that already started this round doesn't start again (helpers/turn-order.mjs).
   if (isRepeatTurnStart(combat)) return;
   const actor = combat.combatant?.actor;
+  // An Attack Run's -2 Ref ends at the start of the pilot's (or vessel's) next turn.
+  if (actor) await startOfTurnNaval(actor);
   if (!actor || !["character", "npc", "beast"].includes(actor.type)) return;
   await startOfTurn(combat, actor);
 });
@@ -1027,12 +1055,17 @@ Hooks.on("updateCombat", async (combat, changed) => {
   lastTurnActor = null;
   if (!actor || (!["character", "npc", "beast"].includes(actor.type))) return;
 
+  // Spell debuffs "until the end of your next turn" (Luminescence, Black Hole).
+  await tickCasterSpellEffects(combat, actor, "end");
   // Power Attack's +1 die lasts until the end of your turn.
   if (actor.getFlag(game.system.id, "powerAttack")) await actor.unsetFlag(game.system.id, "powerAttack");
   // Eternal Servitude: this summoner's fallen undead rise (helpers/summoning.mjs).
   await endOfSummonerTurn(actor);
   // Self-Sacrifice's temporary MP and Spelleater's temporary HP (helpers/guard-talents.mjs).
   await expireNextTurnPools(actor);
+  // Berserkergang's reroll and Mark of Death's time limit (helpers/class-feature-actions.mjs).
+  await berserkEndOfTurn(actor);
+  await expireMarkOfDeath(actor);
   await checkDrenchEndOfTurn(actor);
   await checkOilEndOfTurn(actor);
   await checkSleepEndOfTurn(actor);
@@ -1085,6 +1118,17 @@ Hooks.on("updateToken", (tokenDoc, changed) => {
  * Persistent Break Gauge steps from cursed gear (Bloodstring Lyre) last
  * for the encounter: cleared when the combat ends.
  */
+/**
+ * World time: out-of-combat performances (Jack Tar Chantey...) last 1
+ * hour, and a creature petrified for 1 hour dies (helpers/petrify.mjs).
+ */
+Hooks.on("updateWorldTime", async (worldTime) => {
+  if (!game.user.isActiveGM) return;
+  const actors = [...(game.actors?.contents ?? []), ...(canvas?.tokens?.placeables?.map(t => t.actor) ?? [])];
+  await expireTimedSpellEffects(actors, worldTime);
+  await checkPetrifyDeaths(actors, worldTime);
+});
+
 Hooks.on("deleteCombat", async (combat) => {
   if (!game.user.isActiveGM) return;
   // Round-1 flat-footed and surprise that never got to come off.
@@ -1095,14 +1139,22 @@ Hooks.on("deleteCombat", async (combat) => {
   for (const actor of new Set(combat.combatants.map(c => c.actor).filter(Boolean))) {
     await endEncounterMinions(await shapeOwner(actor));
   }
+  // Spell buffs and debuffs last for the encounter at most.
+  await endEncounterSpellEffects([...combat.combatants.map(c => c.actor), ...(canvas?.tokens?.placeables?.map(t => t.actor) ?? [])]);
   // Talent marks (Provoke, Terrorise, Expose, Condemn...) last for the encounter.
   await endEncounterMarks([...new Set(canvas?.tokens?.placeables?.map(t => t.actor).filter(Boolean) ?? []), ...combat.combatants.map(c => c.actor).filter(Boolean)]);
   for (const actor of combat.combatants.map(c => c.actor)) {
     if (actor?.getFlag(game.system.id, "gearPersistentSteps")) await actor.unsetFlag(game.system.id, "gearPersistentSteps");
+    // Blood Rite's steps were part of those (helpers/combat-talents.mjs).
+    if (actor) await clearBloodRiteSteps(actor);
     if (actor) await resetTalentUses(actor, "encounter");
     if (actor) await endTalentStates(actor);
     // Magnum Opus's temporary hero points and Self-Sacrifice's temporary MP.
     if (actor) await endEncounterPools(actor);
+    // Hunter's Mark, Mark of Death, Poor Equipment, Equivalent Exchange's temporary HP.
+    if (actor) await endEncounterClassFeatures(actor);
+    // Aid, Suppress and Sprint's check count (helpers/combat-assist.mjs).
+    if (actor) await endEncounterAssist(actor);
   }
 });
 
@@ -1376,15 +1428,18 @@ async function syncAllTokenSizes() {
 }
 
 /*
- * Diagonal movement (Chapter 10): diagonals cost 1.5 squares. Foundry
- * can't charge fractional squares, so the closest core rule is
- * ALTERNATING_1 (1, 2, 1, 2 — an average of 1.5, exact every second
- * diagonal). The GM picks between that (default) and 1 square per
- * diagonal in the system's settings; the choice is pushed into core's
- * own Grid Diagonals setting, which drives the ruler and token movement.
+ * Diagonal movement (Chapter 10, p.163): "Moving diagonally costs 2
+ * squares of movement, rather than 1" (rough terrain doubles that to 4,
+ * p.171). Core's RECTILINEAR rule charges exactly that. The 1.5 rule
+ * ("each diagonal square is instead treated as 1.5 squares") is only for
+ * measuring range, reach and areas (p.171), which helpers/cover-range.mjs
+ * measures on its own. The GM can still pick 1.5 (alternating 1 and 2)
+ * or 1 per diagonal; the choice is pushed into core's own Grid Diagonals
+ * setting, which drives the ruler and token movement.
  */
 const DIAGONAL_SETTING = "diagonalMovement";
 const DIAGONAL_RULES = {
+  two: () => CONST.GRID_DIAGONALS?.RECTILINEAR,
   onePointFive: () => CONST.GRID_DIAGONALS?.ALTERNATING_1,
   one: () => CONST.GRID_DIAGONALS?.EQUIDISTANT
 };
@@ -1404,10 +1459,11 @@ Hooks.once("init", () => {
     config: true,
     type: String,
     choices: {
+      two: "LASTARC.SettingDiagonalTwo",
       onePointFive: "LASTARC.SettingDiagonalOnePointFive",
       one: "LASTARC.SettingDiagonalOne"
     },
-    default: "onePointFive",
+    default: "two",
     requiresReload: false,
     onChange: () => applyDiagonalRule()
   });

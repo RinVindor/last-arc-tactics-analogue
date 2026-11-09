@@ -30,9 +30,21 @@ export function slugKey(name) {
     .replace(/^-+|-+$/g, "");
 }
 
-/** An item's key (an Item, or plain item data such as a class's feature entries). */
+/**
+ * An item's key (an Item, or plain item data such as a class's feature entries).
+ * Class features in the Classes compendium are named after their class
+ * ("Dragoon: Leaping Lance", "Sabreur: Swordplay 1"), while the rules
+ * code asks for the book name ("Leaping Lance"), so a class feature's
+ * key leaves the "Class: " part off. A key the GM typed in by hand (one
+ * that isn't just the full name's) is kept as it is.
+ */
 export function itemKey(item) {
-  return item?.flags?.[SYS]?.[KEY_FLAG] || slugKey(item?.name);
+  const flagged = item?.flags?.[SYS]?.[KEY_FLAG];
+  const name = String(item?.name ?? "");
+  const colon = item?.type === "classFeature" ? name.indexOf(": ") : -1;
+  const bare = colon > 0 ? name.slice(colon + 2) : null;
+  if (flagged && !(bare && flagged === slugKey(name))) return flagged;
+  return slugKey(bare ?? name);
 }
 
 /** Whether an item is the one the book calls `name`. */
@@ -57,7 +69,7 @@ export function hasItemNamed(actor, types, name) {
 /** Item#_preCreate: give a new item its key, unless it brought one. */
 export function assignKeyOnCreate(item) {
   if (item.flags?.[SYS]?.[KEY_FLAG]) return;
-  const key = slugKey(item.name);
+  const key = itemKey({ type: item.type, name: item.name });
   if (key) item.updateSource({ [`flags.${SYS}.${KEY_FLAG}`]: key });
 }
 
