@@ -5,6 +5,9 @@
  * Ref Defence effects.
  */
 
+import { sacredShieldBonus, huntersMarkBonus } from "../helpers/class-features.mjs";
+import { assistModifiers, isHelpless, highGroundBonus } from "../helpers/combat-assist.mjs";
+import { getActorToken } from "../helpers/threat.mjs";
 import { hasAdditionalTrait } from "../helpers/additional-traits.mjs";
 import { zodiacRollMode, singleTarget } from "../helpers/zodiac.mjs";
 import { markFightDefensivelyBenefit } from "../helpers/fight-defensively.mjs";
@@ -13,6 +16,7 @@ import { resolveItemAnimation } from "../helpers/spell-animations.mjs";
 import { aeonDefenceBonus } from "../helpers/aeons.mjs";
 import { coverBonus } from "../helpers/cover-range.mjs";
 import { provokePenalty, onAttackHit } from "../helpers/talent-marks.mjs";
+import { confusionShakenOff } from "../helpers/status-checks.mjs";
 import { guardianBeast } from "../helpers/pets.mjs";
 import { offerMountedCombat } from "../helpers/riding.mjs";
 import { afterIncomingAttack, afterMeleeDamage } from "../helpers/guard-talents.mjs";
@@ -240,6 +244,21 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
   // Provoke / Vendetta: a provoked attacker takes -5 (-2) against the provoker's allies.
   const provoked = provokePenalty(actor, targetActor);
   modifier += provoked.value;
+  // Hunter's Mark (Shikari): the bonus against the marked creature, both ways.
+  const fixed = fixedDefence !== null && fixedDefence !== undefined;
+  const huntersMark = {
+    attack: fixed ? 0 : huntersMarkBonus(actor, targetActor),
+    defence: fixed ? 0 : huntersMarkBonus(targetActor, actor)
+  };
+  modifier += huntersMark.attack;
+  // Aiding an Attack Roll (+2 from an ally's aid against this target) and
+  // Suppressing an Enemy's Attack (-2 on the suppressed attacker's next attack).
+  const assist = noTarget ? { value: 0, notes: [] } : await assistModifiers(actor, targetActor, { aidable: !fixed });
+  modifier += assist.value;
+  // High ground (p.163): +2 to ranged attacks from 2 or more squares above the target.
+  const highGround = isRanged && !fixed && target ? highGroundBonus(getActorToken(actor), target) : 0;
+  modifier += highGround;
+  if (highGround) assist.notes.push(game.i18n.format("LASTARC.AtkNoteHighGround", { bonus: highGround }));
 
   let roll = await rollD20Contested("1d20 + @total + @modifier", { total: skillTotal, modifier: modifier + concealmentPenalty }, actor, { zodiac: true });
   // Gear that rerolls natural 1s "until a natural 2 or higher is
@@ -262,16 +281,20 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
   // real Defence, not a fixed target number (e.g. Suppress, Block).
   let proneAdjustment = 0;
   if (targetActor?.statuses?.has("prone")) proneAdjustment = isRanged ? 5 : -5;
+  // Helpless (p.163): "+5 bonus (this does not stack with prone)".
+  const helpless = !fixed && isHelpless(targetActor);
+  if (helpless) proneAdjustment = -5;
 
   // Guardian Force (Conjurer): +2 Ref near the target's own elemental.
   // Earth Shield (Rasalas): +5 Ref against ranged attacks.
   const aeonBonus = aeonDefenceBonus(targetActor, { defence: "reflex", ranged: isRanged }).value;
   // Cover (p.168-169): +5 Ref, +10 behind improved cover; aiming ignores it.
-  const fixed = fixedDefence !== null && fixedDefence !== undefined;
   const cover = fixed ? { value: 0, status: null } : coverBonus(targetActor, { aiming });
+  // Sacred Shield (Paladin): +half class level Ref next to an allied paladin.
+  const sacredShield = fixed ? 0 : sacredShieldBonus(targetActor).value;
   const targetDefence = fixed
     ? fixedDefence
-    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) + aeonBonus + cover.value : null);
+    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) + aeonBonus + cover.value + sacredShield + huntersMark.defence : null);
 
   let outcome = "unknown";
   // Gear can widen the critical/combo range (e.g. 19-20) — see
@@ -284,6 +307,8 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
     await targetActor.setFlag(game.system.id, "incomingAttack", incomingAttackData(roll.total, { actor, attackerName, blockPenalty, weaponUuid, isRanged, damageType, isArea }));
     await markFightDefensivelyBenefit(targetActor);
     if (fixedDefence === null && ["hit", "critical"].includes(outcome)) await onAttackHit(actor, targetActor);
+    // Confusion: an ally's roll beating both Ref and Will snaps it out of it.
+    if (fixedDefence === null && targetDefence !== null) await confusionShakenOff(actor, targetActor, roll.total, targetDefence);
     // Guardian Beast: attacking the owner from within the pet's reach provokes it.
     if (fixedDefence === null) await guardianBeast(actor, targetActor);
     // Mounted Combat: the rider (or a Wyrmtamer's owner) may avoid a hit on the mount (helpers/riding.mjs).
@@ -292,7 +317,7 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
     if (fixedDefence === null) await afterIncomingAttack(actor, targetActor, outcome, { isArea });
   }
 
-  return { roll, natural, outcome, targetDefence, target, concealmentPenalty, rerolledOnes, provoked, cover };
+  return { roll, natural, outcome, targetDefence, target, concealmentPenalty, rerolledOnes, provoked, cover, huntersMark, assistNotes: assist.notes, helpless };
 }
 
 /** Chat note for a target's cover, or "". */
@@ -368,9 +393,11 @@ export async function undoIncomingDamage(actor, incoming) {
 export async function resolveExtraTarget(target, roll, { actor = null, isRanged = false, critThreshold = 20, attackerName = "", blockPenalty = 0, weaponUuid = null, damageType = null, isArea = false, aiming = false } = {}) {
   const targetActor = target?.actor;
   const realDefence = targetActor?.system?.defences?.reflex?.total ?? null;
-  const prone = targetActor?.statuses?.has("prone") ? (isRanged ? 5 : -5) : 0;
+  // Helpless (p.163): +5 to hit, not stacking with prone.
+  const prone = isHelpless(targetActor) ? -5 : targetActor?.statuses?.has("prone") ? (isRanged ? 5 : -5) : 0;
   const cover = coverBonus(targetActor, { aiming });
-  const targetDefence = realDefence !== null ? realDefence + prone + guardianForceBonus(targetActor) + cover.value : null;
+  // Hunter's Mark: a marked attacker's roll was already made, so only the target's own mark counts here.
+  const targetDefence = realDefence !== null ? realDefence + prone + guardianForceBonus(targetActor) + cover.value + huntersMarkBonus(targetActor, actor) : null;
   const natural = roll.dice[0]?.total ?? null;
   let outcome = "unknown";
   if (natural !== null && natural >= critThreshold) outcome = "critical";
@@ -380,6 +407,7 @@ export async function resolveExtraTarget(target, roll, { actor = null, isRanged 
     await targetActor.setFlag(game.system.id, "incomingAttack", incomingAttackData(roll.total, { actor, attackerName, blockPenalty, weaponUuid, isRanged, damageType, isArea }));
     await markFightDefensivelyBenefit(targetActor);
     if (["hit", "critical"].includes(outcome)) await onAttackHit(actor, targetActor);
+    if (targetDefence !== null) await confusionShakenOff(actor, targetActor, roll.total, targetDefence);
     await afterIncomingAttack(actor, targetActor, outcome, { isArea, extraTarget: true });
   }
   return { target, targetDefence, outcome, cover };

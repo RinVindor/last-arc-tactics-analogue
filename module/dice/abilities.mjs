@@ -2,11 +2,13 @@
  * Performances and technicks.
  */
 
+import { applyPerformanceEffects, targetsAllies, pickAllyTokens } from "../helpers/performance-effects.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 import { getRollOptions, rollOptionNotesHtml } from "../apps/roll-options-dialog.mjs";
 import { performHealRules, performWhileSilenced, persistentBreakOnNatural1 } from "../helpers/gear-rules.mjs";
 import { markProvokingAction, promptForActor } from "../helpers/counterattacks.mjs";
 import { afterPerformCheck } from "../helpers/talents.mjs";
+import { razorDanceBonus, razorDanceAppliesTo, offerPolka } from "../helpers/combat-talents.mjs";
 import { checkActionLimit, checkAbilityLimit } from "../helpers/action-limits.mjs";
 import { useChannel } from "../helpers/talent-marks.mjs";
 import { useMountedCombat } from "../helpers/riding.mjs";
@@ -107,12 +109,16 @@ export async function rollPerformanceUse(performance, { skipDialog = false, pres
   // and this is the roll the Torban of Truth's own example ("reroll
   // natural 1's on Perform Instrument checks") hooks into via the
   // generic manual "Reroll" button below (see postD20Roll).
-  const roll = presetRoll ?? await rollD20Contested("1d20 + @total + @instrument + @defensive + @medley", {
+  // Razor Dance (Blade Dancer): a wielded melee weapon's attack bonus on Perform Dance.
+  const razor = razorDanceBonus(actor, system.method);
+  const roll = presetRoll ?? await rollD20Contested("1d20 + @total + @instrument + @defensive + @medley + @razor", {
     total: (skill?.total ?? 0) + gaugeRelief,
     instrument: instrumentBonus,
     defensive: performDefensivePenalty,
-    medley: medleyModifier
+    medley: medleyModifier,
+    razor: razor?.attack ?? 0
   }, actor, { zodiac: true });
+  if (razor?.attack && !presetRoll) talentOpts.notes.push(game.i18n.format("LASTARC.TalentRazorDance", { item: foundry.utils.escapeHTML(razor.name), bonus: razor.attack }));
 
   // Area of Effect (Chapter 9): an area performance resolves against
   // EVERY targeted token (auto-targeted by its area template) — one
@@ -203,6 +209,8 @@ export async function rollPerformanceUse(performance, { skipDialog = false, pres
       const faces = primaryDieFaces(effectFormula);
       // Finale: "double the effect of your bardic performance(s)".
       const effectMultiplier = talentOpts.finale ? 2 : 1;
+      // Razor Dance: Savage Scherzo's damage and Scamp's Nocturne's MP loss gain the weapon's damage bonus.
+      const razorEffect = razorDanceAppliesTo(performance) ? (razorDanceBonus(actor, "dance")?.damage ?? 0) : 0;
 
       const resource = system.damage?.resource ?? "hp";
       const effectFlavorParts = [game.i18n.format(
@@ -214,7 +222,7 @@ export async function rollPerformanceUse(performance, { skipDialog = false, pres
       const perfTypeLabel = system.damage?.type ? game.i18n.localize(LAST_ARC.damageTypes[system.damage.type] ?? system.damage.type) : "";
       for (const { targetActor } of hits) {
         if (resource === "mp") {
-          const result = await targetActor.applyMpLoss(effectRoll.total * effectMultiplier);
+          const result = await targetActor.applyMpLoss((effectRoll.total + razorEffect) * effectMultiplier);
           effectFlavorParts.push(game.i18n.format("LASTARC.MpDrained", {
             name: targetActor.name,
             lost: result.mpLost,
@@ -226,7 +234,7 @@ export async function rollPerformanceUse(performance, { skipDialog = false, pres
         // Swarms, Packs, and Hordes (Chapter 16): "take +2 dice of damage
         // from area attacks" (+4 for a Horde) — rolled per target.
         const extraDice = isArea ? (targetActor.system?.swarmAreaDamageDiceBonus ?? 0) : 0;
-        let total = effectRoll.total;
+        let total = effectRoll.total + razorEffect;
         if (extraDice > 0 && faces) {
           const extraRoll = await new Roll(applyExplodingModifier(`${extraDice}d${faces}`)).evaluate();
           total += extraRoll.total;
@@ -245,9 +253,31 @@ export async function rollPerformanceUse(performance, { skipDialog = false, pres
     }
   }
 
+  // Performance buffs and debuffs (helpers/performance-effects.mjs): an
+  // ally performance on every friendly token the performer keeps ticked,
+  // an enemy one on each target whose Will it beat.
+  if (reachedTier) {
+    const affected = targetsAllies(performance)
+      ? ((await pickAllyTokens(actor, performance)) ?? []).map(t => t.actor)
+      : hits.map(h => h.targetActor);
+    const effectNotes = await applyPerformanceEffects({
+      actor, performance, tiers, reachedTier, rollTotal: roll.total, targets: affected,
+      multiplier: talentOpts.finale ? 2 : 1
+    });
+    if (effectNotes.length) {
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${performance.name}</strong>${
+        effectNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
+    }
+  }
+
   // Talents that start after a Perform check (Flourishes, Samba, Con Anima),
   // then Magnum Opus, Prayer and Divine Intervention (helpers/perform-talents.mjs).
   const performNotes = presetRoll ? [] : await afterPerformCheck(actor, system.method);
+  // Polka (Dancer): the dance result in place of Ref until the next turn.
+  if (!presetRoll && system.method === "dance") {
+    const polka = await offerPolka(actor, roll.total);
+    if (polka) performNotes.push(polka);
+  }
   performNotes.push(...await afterPerformResolved(actor, performance, { roll, entries, presetRoll: !!presetRoll }));
   if (performNotes.length) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack">${

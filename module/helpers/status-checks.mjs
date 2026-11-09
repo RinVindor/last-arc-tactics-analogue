@@ -5,7 +5,7 @@
  * of-turn), Paralysis (25% start-of-turn), Drench/Oil/Sleep (25% end-
  * of-turn removal each), and Curse: Doom (1d4+1 turn countdown to
  * death). Every other status in this system (Blind, the rest of
- * Curse, Disease, Silence, Slow, Toad, Zombify, Petrify) either has no
+ * Curse, Disease, Silence, Slow, Toad, Zombify, Petrify in petrify.mjs) either has no
  * per-turn roll of its own, or its automation lives directly in
  * actor.mjs/dice.mjs at the moment it actually matters (a Defence
  * calc, a heal, a damage roll, a cast).
@@ -18,20 +18,55 @@
  */
 
 import { hasAdditionalTrait } from "./additional-traits.mjs";
+import { hasItemNamed } from "./item-keys.mjs";
+import { getActorToken, squaresBetween } from "./threat.mjs";
 
 const FLAG_DOOM_TURNS = "curseDoomTurnsRemaining";
 const FLAG_PARALYSIS_FLATFOOTED = "paralysisFlatFooted";
 
+/** Whether a wall blocks sight between two tokens' centres. */
+function sightBlocked(a, b) {
+  try {
+    const backend = CONFIG.Canvas?.polygonBackends?.sight;
+    if (!backend?.testCollision) return false;
+    return !!backend.testCollision(a.center, b.center, { type: "sight", mode: "any" });
+  } catch (err) {
+    return false;
+  }
+}
+
+/**
+ * The nearest ally a confused creature can see: a token with the same
+ * disposition, not hidden or dead, with no wall blocking sight.
+ * @param {Actor} actor
+ * @returns {Token|null} null when there's none, so it attacks itself
+ */
+export function confusionTarget(actor) {
+  const own = getActorToken(actor);
+  if (!own || !canvas?.tokens?.placeables) return null;
+  const disposition = own.document.disposition;
+  let best = null;
+  let bestDistance = Infinity;
+  for (const token of canvas.tokens.placeables) {
+    if (token === own || !token.actor || token.actor === actor || token.document.hidden) continue;
+    if (token.document.disposition !== disposition || token.actor.statuses?.has("dead")) continue;
+    if (sightBlocked(own, token)) continue;
+    const distance = squaresBetween(own, token);
+    if (distance < bestDistance) {
+      best = token;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 /**
  * Confusion (Chapter 13): "At the start of a confused creature's turn,
  * there is a 60% chance... that they spend their turn attacking the
- * nearest ally... Otherwise, they may act normally." Posted as a
- * reminder roll only — this system has no ally-targeting/movement AI,
- * so the GM/player carries out whichever outcome by hand, the same way
- * Grabbed's own action restriction is an unenforced table reminder.
- * Removal ("attacked by an ally, beating both Ref and Will Defence")
- * isn't auto-detectable either — the GM removes the effect by hand
- * when that happens.
+ * nearest ally (or themselves if no allies are within line of sight),
+ * moving up to that ally if necessary. Otherwise, they may act
+ * normally." The roll names that ally; the attack itself is made by
+ * hand. Removal is confusionShakenOff below.
  * @param {Actor} actor
  */
 export async function checkConfusionStartOfTurn(actor) {
@@ -41,9 +76,44 @@ export async function checkConfusionStartOfTurn(actor) {
   const attacksAlly = roll.total <= 60;
   const lines = [`<div class="last-arc-attack">`];
   lines.push(`<strong>${actor.name}</strong> — ${game.i18n.localize("LASTARC.ConditionConfused")}`);
-  lines.push(`<div class="attack-outcome outcome-${attacksAlly ? "miss" : "hit"}">${game.i18n.localize(attacksAlly ? "LASTARC.ConfusionAttacksAlly" : "LASTARC.ConfusionActsNormally")}</div>`);
+  let outcome = game.i18n.localize("LASTARC.ConfusionActsNormally");
+  if (attacksAlly) {
+    const ally = confusionTarget(actor);
+    outcome = ally
+      ? game.i18n.format("LASTARC.ConfusionAttacksNamedAlly", { name: foundry.utils.escapeHTML(ally.name) })
+      : game.i18n.localize("LASTARC.ConfusionAttacksSelf");
+  }
+  lines.push(`<div class="attack-outcome outcome-${attacksAlly ? "miss" : "hit"}">${outcome}</div>`);
   lines.push(`</div>`);
   await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: lines.join("") });
+}
+
+/**
+ * Confusion (Chapter 13): "If the confused creature is attacked by an
+ * ally and the attack roll beats both the creature's Ref and Will
+ * Defence, this status effect is removed." An ally is a token with the
+ * same disposition. "Beats" uses the same rule as a hit: the total
+ * equals or exceeds the Defence.
+ * @param {Actor} attacker
+ * @param {Actor} targetActor
+ * @param {number} total       The attack roll's total.
+ * @param {number} refDefence  The Ref Defence the roll was compared with.
+ * @returns {Promise<boolean>} whether it was removed
+ */
+export async function confusionShakenOff(attacker, targetActor, total, refDefence) {
+  if (!targetActor?.statuses?.has("confused") || !attacker || attacker === targetActor) return false;
+  const a = getActorToken(attacker);
+  const t = getActorToken(targetActor);
+  if (!a || !t || a.document.disposition !== t.document.disposition) return false;
+  const will = Number(targetActor.system?.defences?.will?.total);
+  if (!Number.isFinite(total) || !Number.isFinite(refDefence) || !Number.isFinite(will)) return false;
+  if (total < refDefence || total < will) return false;
+  await targetActor.toggleStatusEffect("confused", { active: false });
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor: attacker }),
+    content: `<div class="last-arc-attack"><div class="attack-note">${game.i18n.format("LASTARC.ConfusionShakenOff", { name: foundry.utils.escapeHTML(t.name) })}</div></div>`
+  });
+  return true;
 }
 
 /**
@@ -175,7 +245,19 @@ export async function checkDoomCountdown(actor) {
  * @param {Actor} actor
  */
 export async function checkFastHealingStartOfTurn(actor) {
-  if (!hasAdditionalTrait(actor, "fastHealing")) return;
+  // Undying Revenant (Vampyrism) gives fast healing, lost until the end of
+  // the vampyre's next turn after holy or fire damage beat its Break
+  // Threshold: that skips the next start-of-turn heal.
+  const revenant = hasItemNamed(actor, "talent", "Undying Revenant");
+  if (!revenant && !hasAdditionalTrait(actor, "fastHealing")) return;
+  if (revenant && actor.getFlag(game.system.id, "revenantSuppressed")) {
+    await actor.unsetFlag(game.system.id, "revenantSuppressed");
+    if (!hasAdditionalTrait(actor, "fastHealing")) {
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${
+        game.i18n.format("LASTARC.AfflictionRevenantSuppressed", { name: actor.name })}</div></div>` });
+      return;
+    }
+  }
 
   const hp = actor.system.resources.hp;
   if (hp.value >= hp.max) return;

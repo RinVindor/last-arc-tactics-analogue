@@ -3,6 +3,10 @@
  * target bonus.
  */
 
+import { hasRaceTrait } from "../helpers/hero-points.mjs";
+import { afterDamageDealt, hasClassFeature, sacredShieldBonus } from "../helpers/class-features.mjs";
+import { offerBloodMagick, offerDarkRenewal, enspellCategory } from "../helpers/combat-talents.mjs";
+import { aidSpellBonus } from "../helpers/combat-assist.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 import { getRollOptions, rollOptionNotesHtml } from "../apps/roll-options-dialog.mjs";
 import {
@@ -12,7 +16,10 @@ import { manaCedeFor } from "../helpers/summoning.mjs";
 import { aeonOf, aeonDefenceBonus, DRAGONPHASE_TYPES } from "../helpers/aeons.mjs";
 import { coverBonus, areaMissNoDamage } from "../helpers/cover-range.mjs";
 import { markProvokingAction, promptForActor } from "../helpers/counterattacks.mjs";
-import { applySpellConditions, applyTimedStatus } from "../helpers/spell-conditions.mjs";
+import { applySpellConditions, applyTimedStatus, parseSpellConditions } from "../helpers/spell-conditions.mjs";
+import { isImmuneToEffect, secondaryEffectsBlockedBy } from "../helpers/status-immunity.mjs";
+import { refVsSpellsBonus } from "../helpers/performance-effects.mjs";
+import { applySpellEffects, applySpellBreakSteps, spellMakesStepsPersistent, addPersistentSpellSteps, clearPersistentSpellSteps } from "../helpers/spell-effects.mjs";
 import {
   hasTalent, tierHeals, healersBlessingPerLevel, spellcraftTalentBonus, spellRiderTalents, focusedSpellAvailable, spendTalentUse, manaTradeCap, castNaturalMp, grantTurnTempHp, afterSpellCast
 } from "../helpers/talents.mjs";
@@ -73,9 +80,14 @@ export function higherLevelSpellBonus(caster, targetActor, spell) {
  * @returns {{total: number|null, value: number, sources: string[]}}
  */
 export function spellDefenceOf(caster, targetActor, spell, defence) {
-  const base = targetActor?.system?.defences?.[defence]?.total;
+  let base = targetActor?.system?.defences?.[defence]?.total;
+  // Strength of Spirit (Gnome): Will in place of Fort against spells, if higher.
+  const will = targetActor?.system?.defences?.will?.total;
+  const spirit = defence === "fortitude" && Number.isFinite(will) && Number.isFinite(base) && will > base && hasRaceTrait(targetActor, "Strength of Spirit");
+  if (spirit) base = will;
   const adj = spellDefenceAdjustment(caster, targetActor, spell.system.school, defence);
   const out = { value: adj.value, sources: [...adj.sources] };
+  if (spirit) out.sources.push("Strength of Spirit (Will)");
   const aeon = aeonDefenceBonus(targetActor, { defence, spell: true });
   out.value += aeon.value;
   out.sources.push(...aeon.sources);
@@ -85,6 +97,12 @@ export function spellDefenceOf(caster, targetActor, spell, defence) {
   if (higher) { out.value += higher.value; out.sources.push(higher.source); }
   // Cover (p.168): +5/+10 against spells that target Ref.
   if (defence === "reflex") {
+    // Chanter's Etude: Ref Defence against spells.
+    const etude = refVsSpellsBonus(targetActor);
+    if (etude) { out.value += etude; out.sources.push(`Chanter's Etude +${etude}`); }
+    // Sacred Shield (Paladin): +half class level Ref next to an allied paladin, spells too.
+    const sacredShield = sacredShieldBonus(targetActor);
+    if (sacredShield.value) { out.value += sacredShield.value; out.sources.push(`Sacred Shield (${sacredShield.source}) +${sacredShield.value}`); }
     const cover = coverBonus(targetActor);
     if (cover.value) {
       out.value += cover.value;
@@ -121,7 +139,8 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   if (!checkAbilityLimit(actor, "spell")) return null;
   // Swift Spell casts as a minor action; Dual Cast and Counterspell have
   // already paid for theirs ("none").
-  const castCategory = actionOverride ?? spell.system.castingTime;
+  // Enspell (Battlemage): the three Strike spells as a minor action.
+  let castCategory = actionOverride ?? enspellCategory(actor, spell, spell.system.castingTime);
   if (castCategory !== "none" && !checkActionLimit(actor, castCategory)) return null;
 
   const system = spell.system;
@@ -152,8 +171,20 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   if (manaCap > 0 && hasTalent(actor, "Amplification") && (system.damage?.formula || [system.tier1, system.tier2, system.tier3, system.tier4, system.tier5, system.tier6].some(t => t?.damageFormula))) {
     manaOptions.push({ key: "amplification", type: "number", value: 0, min: 0, max: manaCap, label: game.i18n.format("LASTARC.CastOptAmplification", { max: manaCap }) });
   }
+  // Surecast (Archmage): a spell of a primary action or less may be cast
+  // defensively as an all-out action, with no penalty for doing so.
+  const canSurecast = ["primary", "secondary", "minor"].includes(castCategory) && hasClassFeature(actor, "Surecast");
+  if (canSurecast) manaOptions.push({ key: "surecast", label: game.i18n.localize("LASTARC.CastOptSurecast") });
   const rollOptions = await getRollOptions({ actor, kind: "spell", title: spell.name, skipDialog, extraOptions: manaOptions });
   if (!rollOptions) return null;
+  if (canSurecast && rollOptions.extra?.surecast) {
+    if (!checkActionLimit(actor, "allOut")) return null;
+    castCategory = "allOut";
+    if (rollOptions.defensively) rollOptions.modifier -= rollOptions.defensivePenalty;
+    rollOptions.defensively = true;
+    rollOptions.provokes = false;
+    rollOptions.notes = [...rollOptions.notes.filter(n => n !== rollOptions.castNote), game.i18n.localize("LASTARC.CastNoteSurecast")];
+  }
   const manaShield = Math.max(0, Math.min(manaCap, Number(rollOptions.extra?.manaShield) || 0));
   const amplification = Math.max(0, Math.min(manaCap, Number(rollOptions.extra?.amplification) || 0));
   if (manaShield + amplification > manaCap) {
@@ -209,11 +240,15 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   spellcraftTotal += spellProvoked.value;
   // Dual Cast's -5 (-2), from helpers/spell-talents.mjs.
   spellcraftTotal += spellcraftModifier;
+  // Aiding a Spellcraft Check: an ally's +2 (helpers/combat-assist.mjs).
+  const aided = await aidSpellBonus(actor);
+  spellcraftTotal += aided.value;
+  if (aided.note) rollOptions.notes.push(aided.note);
   // Spellcraft is a real named Skill check (LAST_ARC.skills.spellcraft),
   // so it's in-scope for Curse: Misfortune's automatic reroll-keep-lower,
   // same as rollSkill.
-  const roll = await rollD20Contested("1d20 + @total", { total: spellcraftTotal }, actor, { zodiac: true });
-  const natural = roll.dice[0]?.total ?? null;
+  let roll = await rollD20Contested("1d20 + @total", { total: spellcraftTotal }, actor, { zodiac: true });
+  let natural = roll.dice[0]?.total ?? null;
   // castTotal is the Spellcraft result every Defence and tier is checked
   // against: the roll, plus Focused Spell's +5 when it's used below.
   let castTotal = roll.total;
@@ -255,6 +290,25 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   if (doomfire) gearNotes.push(game.i18n.localize("LASTARC.CastNoteDoomfire"));
   if (castNote) gearNotes.push(castNote);
   if (amplification) gearNotes.push(game.i18n.format("LASTARC.CastNoteAmplification", { penalty: amplification, bonus: amplification * 2 }));
+
+  // Blood Magick (Warlock): reroll a black magick check (keeping the
+  // second), then lose 2d6 HP. Offered when the check misses a target,
+  // or, with no target to beat, falls short of the first tier.
+  if (system.school === "black") {
+    const defended = chosenTargets.filter(t => t?.actor && system.defenceType !== "none" && !(unwillingOnly && isWilling(t)));
+    const missed = defended.some(t => castTotal < spellDefenceOf(actor, t.actor, spell, system.defenceType).total);
+    const firstTier = [system.tier1, system.tier2, system.tier3, system.tier4, system.tier5, system.tier6]
+      .find(t => t?.label && t.threshold !== null && t.threshold !== undefined)?.threshold ?? null;
+    const worthIt = missed || (!defended.length && firstTier !== null && castTotal < firstTier);
+    const blood = await offerBloodMagick(actor, spell, castTotal, worthIt,
+      () => rollD20Contested("1d20 + @total", { total: spellcraftTotal }, actor, { zodiac: true }));
+    if (blood) {
+      roll = blood.roll;
+      natural = roll.dice[0]?.total ?? null;
+      castTotal = roll.total;
+      gearNotes.push(blood.note);
+    }
+  }
 
   // Focused Spell (Arcanist): +5, chosen after seeing the roll. Offered
   // only when it would turn a miss into a hit or reach a higher tier.
@@ -418,6 +472,8 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
     const bonus = wornRules(actor, "spellBreakRecovery").filter(r => r.school === system.school);
     const steps = Number(recovery[1]) + bonus.reduce((a, r) => a + (Number(r.value) || 0), 0);
     for (const { targetActor } of hits) {
+      // Magickal healing that moves the target up the gauge ends Maim's persistence.
+      await clearPersistentSpellSteps(targetActor);
       const before = targetActor.system.breakGauge.value;
       for (let i = 0; i < steps; i++) await targetActor.shiftBreakGauge(-1);
       const moved = before - targetActor.system.breakGauge.value;
@@ -506,20 +562,33 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
           });
           parts.push(...damageResultNotes(targetActor, result, spellTypeLabel));
           await recordIncomingDamage(actor, targetActor, result);
+          // Soul Eater, Arcane Acumen, Warmage, Life Cycle, Martyr (helpers/class-features.mjs).
+          parts.push(...await afterDamageDealt(actor, targetActor, result, { damageType: system.damage?.type || null, spell: true, key: damageRoll }));
           if (penetrating && !result.immune) parts.push(game.i18n.format("LASTARC.TalentPenetratingSpell", { name: targetActor.name }));
           // Enfeeble (Occultist): black magick that moves a target down the
           // Break Gauge moves it one more step.
           if (half) { damageFlavorParts.push(parts.join(" — ")); continue; }
+          const gaugeBefore = targetActor.system.breakGauge.value - (result.gaugeShifted ? 1 : 0);
           if (system.school === "black" && result.gaugeShifted && hasTalent(actor, "Enfeeble")) {
             const before = targetActor.system.breakGauge.value;
             await targetActor.shiftBreakGauge(1);
             if (targetActor.system.breakGauge.value !== before) parts.push(game.i18n.format("LASTARC.TalentExtraBreakStep", { talent: "Enfeeble", name: targetActor.name }));
+          }
+          // Dark Renewal (Occultist): once per encounter, move up as many steps as the target moved down.
+          if (system.school === "black" && result.gaugeShifted) {
+            const renewal = await offerDarkRenewal(actor, Math.max(1, targetActor.system.breakGauge.value - gaugeBefore));
+            if (renewal) parts.push(renewal);
           }
           // Searing Flame (Warlock): the step a fire spell (or Doomfire's
           // dark one) moves its target down the gauge is an Injury.
           if (result.gaugeShifted && hasTalent(actor, "Searing Flame")
               && ((system.school === "red" && system.damage?.type === "fire") || doomfire)) {
             parts.push(await searingFlameInjury(actor, targetActor));
+          }
+          // Maim: the steps this spell moved the target down are persistent.
+          if (result.gaugeShifted && spellMakesStepsPersistent(spell)) {
+            const note = await addPersistentSpellSteps(targetActor, spell, Math.max(1, targetActor.system.breakGauge.value - gaugeBefore));
+            if (note) parts.push(note);
           }
           damageFlavorParts.push(parts.join(" — "));
         }
@@ -538,8 +607,10 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   // Ref and Fort" rider checks the same Spellcraft total against each
   // named Defence, with the same gear/Aeon adjustments as the primary.
   const defenceOf = (targetActor, defence) => spellDefenceOf(actor, targetActor, spell, defence).total;
+  let conditionSkipped = new Set();
   if (hits.length && reachedTier) {
     const conditionNotes = await applySpellConditions({ caster: actor, spell, tier: reachedTier, rollTotal: castTotal, hits, defenceOf });
+    conditionSkipped = conditionNotes.skipped ?? conditionSkipped;
     // Remember what it put on each target, for Spelleater and Rampart.
     for (const [targetActor, statuses] of conditionNotes.applied ?? []) {
       const inc = targetActor.getFlag(game.system.id, "incomingAttack");
@@ -556,6 +627,33 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
     }
   }
 
+  // Spell buffs and debuffs (helpers/spell-effects.mjs): bonuses,
+  // penalties, speed and DR as timed effects, the "Otherwise" penalty on
+  // the creatures an area spell missed, and Sap's Break Gauge steps.
+  // Not on a target the conditions skipped (immune to the effect kind,
+  // summoned, "instead removes"), nor one immune or resistant to the
+  // damage type.
+  const effectTier = reachedTier ?? (areaMisses.length
+    ? tiers.find(t => t.threshold === null || t.threshold === undefined || castTotal >= t.threshold) : null);
+  if (effectTier && (hits.length || areaMisses.length)) {
+    const { effectKinds } = parseSpellConditions(effectTier.label ?? "", system.special ?? "");
+    const skip = new Set(conditionSkipped);
+    const effectNotes = [];
+    for (const { targetActor } of [...hits, ...areaMisses]) {
+      const kind = effectKinds.find(k => isImmuneToEffect(targetActor, k));
+      if (!kind || skip.has(targetActor)) continue;
+      skip.add(targetActor);
+      effectNotes.push(game.i18n.format("LASTARC.SpellConditionEffectImmune", { name: targetActor.name, kind: game.i18n.localize(`LASTARC.EffectKind_${kind}`) }));
+    }
+    const blockedBy = (targetActor) => secondaryEffectsBlockedBy(targetActor, system.damage?.type || null);
+    effectNotes.push(...await applySpellEffects({ caster: actor, spell, tier: effectTier, rollTotal: castTotal, hits: reachedTier ? hits : [], misses: areaMisses, defenceOf, skip, blockedBy }));
+    if (reachedTier) effectNotes.push(...await applySpellBreakSteps({ spell, tier: reachedTier, rollTotal: castTotal, hits, defenceOf, skip }));
+    if (effectNotes.length) {
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong>${
+        effectNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
+    }
+  }
+
   // Talent riders (Thunderclap, Galeforce, Geoburst): a damaging spell of
   // the right school and type that beats the target's Ref and Fort.
   const dealsDamage = !!(reachedTier?.damageFormula || (tiers.length === 0 && system.damage?.formula));
@@ -568,6 +666,12 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
       const fort = defenceOf(targetActor, "fortitude");
       if (ref === null || fort === null || castTotal < ref || castTotal < fort) continue;
       if (!targetActor.isOwner) { riderNotes.push(game.i18n.format("LASTARC.SpellConditionNoPermission", { name: targetActor.name })); continue; }
+      // Resistance or immunity to the damage type blocks its secondary effects (p.169).
+      const blockedBy = secondaryEffectsBlockedBy(targetActor, system.damage?.type);
+      if (blockedBy) {
+        riderNotes.push(game.i18n.format(blockedBy === "immune" ? "LASTARC.SpellConditionDamageImmune" : "LASTARC.SpellConditionDamageResistant", { name: targetActor.name }));
+        continue;
+      }
       for (const rider of riders) {
         riderNotes.push(`${rider.talent}: ${await applyTimedStatus(targetActor, rider.status, actor, rider.turns)}`);
       }

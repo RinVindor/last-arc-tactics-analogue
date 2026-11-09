@@ -67,7 +67,9 @@ export function getActiveSummon(actor) {
 
 export function getSummonDaily(actor) {
   const daily = actor?.getFlag(SYS(), "summonDaily") ?? {};
-  return { aeons: daily.aeons ?? {}, conduitUsed: daily.conduitUsed ?? 0, astralFlowUsed: !!daily.astralFlowUsed };
+  // Keep every other key too: `encounter` (Run Wild, Death March... by
+  // combat id), `callOfTheWildCombat` and `armyCombat` are read from here.
+  return { ...daily, aeons: daily.aeons ?? {}, conduitUsed: daily.conduitUsed ?? 0, astralFlowUsed: !!daily.astralFlowUsed, encounter: daily.encounter ?? {} };
 }
 
 /** The summoner's Summoner advanced-class level (0 if none). */

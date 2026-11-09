@@ -71,7 +71,7 @@ import { maxCompanionLevel } from "./aeons.mjs";
 import { runAsGM } from "./summoning.mjs";
 import { promptForActor, currentTurnKey } from "./counterattacks.mjs";
 import { rollD20Contested, postD20Roll } from "../dice.mjs";
-import { situationalSkillRules } from "./gear-rules.mjs";
+import { situationalSkillRules, hasFeature } from "./gear-rules.mjs";
 import { ridingMount, toggleRide, RIDING_FLAG } from "./riding.mjs";
 
 const SYS = () => game.system.id;
@@ -264,9 +264,10 @@ export function hasChildOfNature(actor) {
 }
 
 /** Attitude steps a Change Attitude check moves: one for beating Will (meeting it counts), one more per 5 points over. */
-export function attitudeSteps(total, will, { childOfNature = false } = {}) {
+export function attitudeSteps(total, will, { childOfNature = false, masterNegotiator = false } = {}) {
   if (!(total >= will)) return 0;
-  return 1 + Math.floor((total - will) / 5) + (childOfNature ? 1 : 0);
+  // Master Negotiator: "you increase it two steps, rather than one".
+  return (masterNegotiator ? 2 : 1) + Math.floor((total - will) / 5) + (childOfNature ? 1 : 0);
 }
 
 /** "Only once per encounter" per creature: the combat and token uuids already tried. */
@@ -336,7 +337,8 @@ async function tameTarget(owner) {
     { total: owner.system.skills?.persuasion?.total ?? 0, attitude: mod, gear: gearBonus }, owner, { zodiac: true });
   const will = beast.system.defences?.will?.total ?? 0;
   const childOfNature = hasChildOfNature(owner);
-  const steps = attitudeSteps(roll.total, will, { childOfNature });
+  const masterNegotiator = hasFeature(owner, "Master Negotiator");
+  const steps = attitudeSteps(roll.total, will, { childOfNature, masterNegotiator });
   const end = Math.min(ATTITUDES.length - 1, start + steps);
   const tamed = end >= FRIENDLY;
 
@@ -344,6 +346,7 @@ async function tameTarget(owner) {
     i18n("LASTARC.PetTameVsWill", { will, attitude: i18n(`LASTARC.PetAttitude.${ATTITUDES[start].key}`), mod: `${mod >= 0 ? "+" : ""}${mod}` }),
     ...gear.map(r => `${foundry.utils.escapeHTML(r.source ?? "")} +${Number(r.value)}`),
     steps ? i18n("LASTARC.PetTameSteps", { steps, attitude: i18n(`LASTARC.PetAttitude.${ATTITUDES[end].key}`) }) + (childOfNature ? ` ${i18n("LASTARC.PetChildOfNature")}` : "")
+      + (masterNegotiator ? ` ${i18n("LASTARC.PetMasterNegotiator")}` : "")
       : i18n("LASTARC.PetTameFailed", { name: token.name })
   ];
   await postD20Roll(roll, { actor: owner, flavor: `<div class="last-arc-attack"><strong>Tame</strong> — ${

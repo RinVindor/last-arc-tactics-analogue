@@ -127,6 +127,16 @@
 
     <section class="vehicle-section">
       <div class="section-header-row">
+        <h3>{{localize "LASTARC.NavalManoeuvres"}}</h3>
+        <button type="button" class="roll-button" data-action="navalRam" title="{{localize 'LASTARC.NavalRamHint'}}"><i class="fas fa-burst"></i> {{localize "LASTARC.NavalRam"}}</button>
+        <button type="button" class="roll-button" data-action="navalBoard" title="{{localize 'LASTARC.NavalBoardHint'}}"><i class="fas fa-link"></i> {{localize "LASTARC.NavalBoard"}}</button>
+        <button type="button" class="roll-button" data-action="navalBreakAway" title="{{localize 'LASTARC.NavalBreakAwayHint'}}"><i class="fas fa-link-slash"></i> {{localize "LASTARC.NavalBreakAway"}}</button>
+      </div>
+      {{#if boardedWith}}<p class="notes">{{localize "LASTARC.NavalBoardedWith"}} {{boardedWith}}</p>{{/if}}
+    </section>
+
+    <section class="vehicle-section">
+      <div class="section-header-row">
         <h3>{{localize "LASTARC.Artillery"}}</h3>
         <button type="button" class="roll-button" data-action="itemCreate" data-type="artillery">
           <i class="fas fa-plus"></i> {{localize "LASTARC.AddArtillery"}}

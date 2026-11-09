@@ -17,6 +17,7 @@
  */
 
 import { LAST_ARC } from "./config.mjs";
+import { effectiveHandedness } from "./weapon-size.mjs";
 
 /**
  * @param {Actor} actor
@@ -98,7 +99,7 @@ export async function calibrateToPrinted(actor, printed = {}) {
     if (weapon) {
       const w = weapon.system;
       let attrMod = w.ranged ? 0 : (sys.attributes[w.attackAttribute]?.mod ?? 0);
-      if (!w.ranged && w.handedness === "two") attrMod *= 2;
+      if (!w.ranged && effectiveHandedness(weapon, actor) === "two") attrMod *= 2;
       const flat = (sys.damageBonus ?? 0) + (w.totalDamageBonus ?? w.materialDamageBonus ?? 0) + attrMod;
       update["system.damageBonusMisc"] = (sys.damageBonusMisc ?? 0) + delta(printed.damage.flat, flat);
     } else {

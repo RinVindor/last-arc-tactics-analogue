@@ -63,18 +63,20 @@ export async function endFightDefensively(actor, reasonKey) {
 /**
  * Squares between two top-left positions, measured the way the world's
  * grid measures movement (core.gridDiagonals, driven by this system's
- * Diagonal Movement Cost setting: 1.5 by default, or 1). A single
- * diagonal step is 1 either way, so a diagonal shift stays legal. Falls
- * back to diagonals as 1 on a gridless scene.
+ * Diagonal Movement Cost setting: 2 by default). A single step into any
+ * of the 8 neighbouring squares counts as 1, so a diagonal shift stays
+ * legal. Falls back to diagonals as 1 on a gridless scene.
  */
 export function squaresMoved(from, to) {
   const size = canvas.grid?.size || 100;
   const dest = { x: to.x ?? from.x, y: to.y ?? from.y };
+  const steps = Math.round(Math.max(Math.abs(dest.x - from.x), Math.abs(dest.y - from.y)) / size);
+  if (steps <= 1) return steps;
   if (canvas.grid?.measurePath && !canvas.grid.isGridless) {
     const { distance } = canvas.grid.measurePath([from, dest]);
     return Math.round(distance / (canvas.scene.grid.distance || 1));
   }
-  return Math.round(Math.max(Math.abs(dest.x - from.x), Math.abs(dest.y - from.y)) / size);
+  return steps;
 }
 
 export function registerFightDefensivelyHooks() {

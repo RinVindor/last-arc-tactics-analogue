@@ -29,6 +29,7 @@ import { classLevelOf } from "./gear-rules.mjs";
 import { isFlatFooted } from "./encumbrance.mjs";
 import { grantTempHp, expireTempHp } from "./temp-hp.mjs";
 import { hasItemNamed, itemsNamed, isNamed } from "./item-keys.mjs";
+import { effectiveHandedness } from "./weapon-size.mjs";
 
 const SYS = () => game.system.id;
 
@@ -394,6 +395,14 @@ export async function endTalentStates(actor) {
  */
 async function afterRage(actor) {
   let note;
+  // Unstoppable: kept up at 0 HP only while raging. When the rage ends
+  // at 0 HP the creature falls as it would have (Chapter 10, p.164).
+  if (hasTalent(actor, "Unstoppable") && (actor.system.resources?.hp?.value ?? 1) <= 0 && ["character", "npc", "beast"].includes(actor.type)) {
+    await actor.update({ "system.breakGauge.value": 5 });
+    for (const id of ["unconscious", "prone"]) if (!actor.statuses?.has(id)) await actor.toggleStatusEffect(id, { active: true });
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>Unstoppable</strong><div class="attack-note">${
+      game.i18n.format("LASTARC.TalentUnstoppableEnds", { name: actor.name })}</div></div>` });
+  }
   if (hasTalent(actor, "Tireless")) {
     note = game.i18n.format("LASTARC.TalentRageEndTireless", { name: actor.name });
   } else {
@@ -442,7 +451,7 @@ export function meleeStateDamage(actor, weapon) {
   if (weapon?.system?.ranged) return out;
   if (isRaging(actor)) {
     out.drIgnore += 5; out.sources.push("Rage");
-    if (hasTalent(actor, "Heavy Handed") && weapon?.system?.handedness === "one") { out.doubleStr = true; out.sources.push("Heavy Handed"); }
+    if (hasTalent(actor, "Heavy Handed") && effectiveHandedness(weapon, actor) === "one") { out.doubleStr = true; out.sources.push("Heavy Handed"); }
   }
   const samba = talentStateData(actor, "samba");
   if (samba) { out.flat += Number(samba.bonus) || 0; out.sources.push(`Samba +${samba.bonus}`); }
@@ -557,7 +566,11 @@ export const USABLE_TALENTS = {
   // add-ons (helpers/perform-talents.mjs), Trompement and blocking for
   // others (helpers/guard-talents.mjs). Each tracks its own uses.
   ...Object.fromEntries(["Abyssal Drain I", "Mana Tap", "Execration", "Mana Wall", "Spelleater", "Dual Cast I", "Swift Spell",
-    "Medley", "Tenuto", "Trompement", "Shield Ally", "Deflect", "Palisade"].map(name => [name, { key: name, per: null, action: null, custom: true }]))
+    "Medley", "Tenuto", "Trompement", "Shield Ally", "Deflect", "Palisade",
+    // Talents round 4 (helpers/combat-talents.mjs).
+    "Blood Rite", "Adrenaline Rush", "Nature's Wrath", "Elusive Jump",
+    // Affliction talents (helpers/affliction-talents.mjs).
+    "Death Sentence", "Vampyric Seduction"].map(name => [name, { key: name, per: null, action: null, custom: true }]))
 };
 
 const PAID_DIE_STEPS = ["d4", "d6", "d8", "d10", "d12"];
@@ -582,7 +595,9 @@ export async function useTalent(item) {
     const { SPELL_TALENT_USES } = await import("./spell-talents.mjs");
     const { PERFORM_TALENT_USES } = await import("./perform-talents.mjs");
     const { GUARD_TALENT_USES } = await import("./guard-talents.mjs");
-    const use = MARK_TALENT_USES[item.name] ?? SPELL_TALENT_USES[item.name] ?? PERFORM_TALENT_USES[item.name] ?? GUARD_TALENT_USES[item.name];
+    const { COMBAT_TALENT_USES } = await import("./combat-talents.mjs");
+    const use = MARK_TALENT_USES[item.name] ?? SPELL_TALENT_USES[item.name] ?? PERFORM_TALENT_USES[item.name] ?? GUARD_TALENT_USES[item.name]
+      ?? COMBAT_TALENT_USES[item.name] ?? (await import("./affliction-talents.mjs")).AFFLICTION_TALENT_USES[item.name];
     return use?.(item) ?? null;
   }
   if (info.per && info.left <= 0) {

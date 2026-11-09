@@ -36,7 +36,7 @@
  */
 
 import { SKIP_TURN_FLAG } from "./action-limits.mjs";
-import { isImmuneToStatus } from "./status-immunity.mjs";
+import { isImmuneToEffect, isImmuneToStatus, secondaryEffectsBlockedBy } from "./status-immunity.mjs";
 import { getActiveRecurringEffects, RECURRING_FLAG } from "./recurring-effects.mjs";
 import { isIncorporeal } from "./additional-traits.mjs";
 
@@ -82,6 +82,10 @@ const DEFENCE_WORDS = { ref: "reflex", reflex: "reflex", fort: "fortitude", fort
 const APPLY_VERB = /\b(?:becomes?|gains? the|(?:is|are) put to|(?:is|are) (?:also )?knocked|knocked|(?:is|are) treated as)\b/i;
 
 /** Every status word in a piece of text, as status ids (deduplicated). */
+export function statusWordsIn(text) {
+  return statusesIn(text);
+}
+
 function statusesIn(text) {
   const ids = [];
   for (const [re, id] of STATUS_WORDS) if (re.test(text) && !ids.includes(id)) ids.push(id);
@@ -167,9 +171,20 @@ export function parseSpellConditions(label = "", special = "") {
 
   const loseIncorporeal = /on an incorporeal creature instead causes the target to lose the incorporeal/i.test(special);
   const mindEffect = /this is a mind effect/i.test(special);
+  // "This is a fear effect" (Fear), "This is a death effect" (Sap), "The
+  // secondary effect of this spell is a stun" / "This is a stun" (Quake,
+  // Whirlwind): kept off creatures immune to that kind of effect.
+  // The tier text can say it too (Sap: "This is a death effect").
+  const both = `${label} ${special}`;
+  const effectKinds = [
+    (mindEffect || /this is a mind effect/i.test(label)) ? "mind" : null,
+    /this is a fear effect/i.test(both) ? "fear" : null,
+    /this is a death effect/i.test(both) ? "death" : null,
+    /is a stun\b/i.test(both) ? "stun" : null
+  ].filter(Boolean);
   const notSummoned = /does not affect summoned creatures/i.test(special);
 
-  return { apply, cleanse: [...new Set(cleanse)], removeInstead, loseIncorporeal, mindEffect, notSummoned, skipTurn };
+  return { apply, cleanse: [...new Set(cleanse)], removeInstead, loseIncorporeal, mindEffect, effectKinds, notSummoned, skipTurn };
 }
 
 /** Add (or refresh) a timed entry on the target's flag. */
@@ -229,14 +244,18 @@ export function statusLabel(id) {
  * @returns {Promise<string[]>} Chat notes, one per change.
  */
 export async function applySpellConditions({ caster, spell, tier, rollTotal, hits, defenceOf }) {
-  const { apply, cleanse, removeInstead, loseIncorporeal, mindEffect, notSummoned, skipTurn } =
+  const { apply, cleanse, removeInstead, loseIncorporeal, effectKinds, notSummoned, skipTurn } =
     parseSpellConditions(tier?.label ?? "", spell.system.special ?? "");
+  const damageType = spell.system.damage?.type || null;
   if (!apply.length && !cleanse.length && !removeInstead) return [];
 
   const i18n = (key, data) => game.i18n.format(key, data);
   const notes = [];
   // The statuses each target newly took from this spell (Pestilence reads them).
   notes.applied = new Map();
+  // Targets the spell does nothing else to (immune, summoned, "instead
+  // removes"): helpers/spell-effects.mjs skips them too.
+  notes.skipped = new Set();
 
   for (const { token, targetActor } of hits) {
     const name = token?.name ?? targetActor.name;
@@ -246,21 +265,33 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
       continue;
     }
 
-    // Charm: "Charmed creatures are immune to mind effects." / "This
-    // spell does not affect summoned creatures."
-    if (mindEffect && targetActor.statuses?.has("charmed")) {
-      notes.push(i18n("LASTARC.SpellConditionMindImmune", { name }));
+    // Charm: "Charmed creatures are immune to mind effects." Aeons,
+    // liches and bestiary entries can be immune to fear, mind, death or
+    // stun effects (helpers/status-immunity.mjs). / "This spell does not
+    // affect summoned creatures."
+    const immuneKind = effectKinds.find(kind => isImmuneToEffect(targetActor, kind));
+    if (immuneKind) {
+      notes.push(i18n("LASTARC.SpellConditionEffectImmune", { name, kind: game.i18n.localize(`LASTARC.EffectKind_${immuneKind}`) }));
+      notes.skipped.add(targetActor);
       continue;
     }
     if (notSummoned && targetActor.getFlag(game.system.id, "summoned")) {
       notes.push(i18n("LASTARC.SpellConditionSummonedImmune", { name, spell: spell.name }));
+      notes.skipped.add(targetActor);
       continue;
     }
+
+    // Damage Modifiers (p.169): immunity to the spell's damage type means
+    // no effects; resistance means none of its secondary effects. Removing
+    // statuses (Cleanse and the like) still happens.
+    const blockedBy = (apply.length || skipTurn) ? secondaryEffectsBlockedBy(targetActor, damageType) : null;
+    if (blockedBy) notes.push(i18n(blockedBy === "immune" ? "LASTARC.SpellConditionDamageImmune" : "LASTARC.SpellConditionDamageResistant", { name }));
 
     // "Instead removes the slow status": nothing else lands on this target.
     if (removeInstead && targetActor.statuses?.has(removeInstead)) {
       await targetActor.toggleStatusEffect(removeInstead, { active: false });
       notes.push(i18n("LASTARC.SpellConditionRemoved", { name, status: statusLabel(removeInstead) }));
+      notes.skipped.add(targetActor);
       continue;
     }
 
@@ -280,7 +311,7 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
     }
 
     // Fear: no actions on the target's next turn (same gate as its sentence).
-    if (skipTurn && skipTurn.every(({ defence, margin }) => {
+    if (skipTurn && !blockedBy && skipTurn.every(({ defence, margin }) => {
       const value = defenceOf(targetActor, defence);
       return value !== null && rollTotal >= value + margin;
     })) {
@@ -288,7 +319,7 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
       notes.push(i18n("LASTARC.SpellConditionSkipTurn", { name }));
     }
 
-    for (const original of apply) {
+    for (const original of (blockedBy ? [] : apply)) {
       let rule = original;
       // Phase on an incorporeal creature: it loses incorporeality for the
       // spell's duration instead. Phased incorporeality simply ends;

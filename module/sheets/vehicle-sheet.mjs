@@ -1,6 +1,7 @@
 import { LAST_ARC } from "../helpers/config.mjs";
 import { applySheetTheme } from "../helpers/sheet-theme.mjs";
 import { vehicleGaugePenalty } from "../helpers/vehicle-occupants.mjs";
+import { ram, boardingAction, boardedWith } from "../helpers/naval.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -48,6 +49,9 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
       itemEdit: LastArcVehicleSheet.#onItemEdit,
       itemDelete: LastArcVehicleSheet.#onItemDelete,
       itemRollAttack: LastArcVehicleSheet.#onItemRollAttack,
+      navalRam: LastArcVehicleSheet.#onNavalRam,
+      navalBoard: LastArcVehicleSheet.#onNavalBoard,
+      navalBreakAway: LastArcVehicleSheet.#onNavalBreakAway,
       breakGaugeSet: LastArcVehicleSheet.#onBreakGaugeSet,
       changeVehicleTab: LastArcVehicleSheet.#onChangeVehicleTab,
       occupantOpen: LastArcVehicleSheet.#onOccupantOpen,
@@ -123,6 +127,9 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
       const a = fromUuidSync(uuid, { strict: false });
       return { uuid, exists: !!a, name: a?.name ?? game.i18n.localize("LASTARC.VehicleOccupantMissing"), img: a?.img ?? "icons/svg/mystery-man.svg" };
     });
+
+    // Boarding Action (p.175): the vessels this one is joined to.
+    context.boardedWith = boardedWith(this.actor).map(uuid => fromUuidSync(uuid, { strict: false })?.name ?? "?").join(", ");
 
     context.artilleryItems = this.actor.items
       .filter(i => i.type === "artillery")
@@ -232,6 +239,21 @@ export default class LastArcVehicleSheet extends HandlebarsApplicationMixin(Acto
   static async #onItemDelete(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     await this.actor.items.get(itemId)?.delete();
+  }
+
+  /** Ram the targeted vessel or creature (helpers/naval.mjs). */
+  static async #onNavalRam() {
+    await ram(this.actor);
+  }
+
+  /** Boarding Action against the targeted vessel (helpers/naval.mjs). */
+  static async #onNavalBoard() {
+    await boardingAction(this.actor);
+  }
+
+  /** Break away from the targeted vessel (helpers/naval.mjs). */
+  static async #onNavalBreakAway() {
+    await boardingAction(this.actor, { breakAway: true });
   }
 
   static #onItemRollAttack(event, target) {
