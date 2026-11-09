@@ -39,6 +39,8 @@ import { SKIP_TURN_FLAG } from "./action-limits.mjs";
 import { isImmuneToEffect, isImmuneToStatus, secondaryEffectsBlockedBy } from "./status-immunity.mjs";
 import { getActiveRecurringEffects, RECURRING_FLAG } from "./recurring-effects.mjs";
 import { isIncorporeal } from "./additional-traits.mjs";
+import { lostActionFor, loseActionNextTurn } from "./minor-rules.mjs";
+import { LAST_ARC } from "./config.mjs";
 
 /**
  * Flag on the target for timed statuses:
@@ -129,6 +131,7 @@ export function parseSpellConditions(label = "", special = "") {
   const cleanse = [];
   let lastGates = [];
   let skipTurn = null;
+  let loseAction = null;
 
   for (const sentence of String(label).split(/(?<=\.)\s+/)) {
     if (/^\s*otherwise\b/i.test(sentence) || /when this effect ends/i.test(sentence)) continue;
@@ -139,6 +142,17 @@ export function parseSpellConditions(label = "", special = "") {
       if (/poison/i.test(list)) cleanse.push("poison");
       if (/curse/i.test(list)) cleanse.push(...CURSE_IDS);
       cleanse.push(...statusesIn(list));
+      continue;
+    }
+
+    // "Should your check beat both a target's Ref and Fort Defence, the
+    // target loses their minor action on their next turn" (the cold
+    // spells) — spent for them when that turn starts (helpers/minor-rules.mjs).
+    const lose = sentence.match(/loses? (?:their|its) (minor|secondary|primary) action on (?:their|its) next turn/i);
+    if (lose) {
+      const loseGate = sentence.match(/beat (?:both )?([^,]*?Defence[^,]*?)(?: by (\d+) or more)?(?:,|$)/i);
+      const margin = loseGate?.[2] ? Number(loseGate[2]) : 0;
+      loseAction = { category: lose[1].toLowerCase(), gates: loseGate ? defencesIn(loseGate[1]).map(defence => ({ defence, margin })) : [] };
       continue;
     }
 
@@ -184,7 +198,7 @@ export function parseSpellConditions(label = "", special = "") {
   ].filter(Boolean);
   const notSummoned = /does not affect summoned creatures/i.test(special);
 
-  return { apply, cleanse: [...new Set(cleanse)], removeInstead, loseIncorporeal, mindEffect, effectKinds, notSummoned, skipTurn };
+  return { apply, cleanse: [...new Set(cleanse)], removeInstead, loseIncorporeal, mindEffect, effectKinds, notSummoned, skipTurn, loseAction };
 }
 
 /** Add (or refresh) a timed entry on the target's flag. */
@@ -244,10 +258,10 @@ export function statusLabel(id) {
  * @returns {Promise<string[]>} Chat notes, one per change.
  */
 export async function applySpellConditions({ caster, spell, tier, rollTotal, hits, defenceOf }) {
-  const { apply, cleanse, removeInstead, loseIncorporeal, effectKinds, notSummoned, skipTurn } =
+  const { apply, cleanse, removeInstead, loseIncorporeal, effectKinds, notSummoned, skipTurn, loseAction } =
     parseSpellConditions(tier?.label ?? "", spell.system.special ?? "");
   const damageType = spell.system.damage?.type || null;
-  if (!apply.length && !cleanse.length && !removeInstead) return [];
+  if (!apply.length && !cleanse.length && !removeInstead && !loseAction) return [];
 
   const i18n = (key, data) => game.i18n.format(key, data);
   const notes = [];
@@ -284,7 +298,7 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
     // Damage Modifiers (p.169): immunity to the spell's damage type means
     // no effects; resistance means none of its secondary effects. Removing
     // statuses (Cleanse and the like) still happens.
-    const blockedBy = (apply.length || skipTurn) ? secondaryEffectsBlockedBy(targetActor, damageType) : null;
+    const blockedBy = (apply.length || skipTurn || loseAction) ? secondaryEffectsBlockedBy(targetActor, damageType) : null;
     if (blockedBy) notes.push(i18n(blockedBy === "immune" ? "LASTARC.SpellConditionDamageImmune" : "LASTARC.SpellConditionDamageResistant", { name }));
 
     // "Instead removes the slow status": nothing else lands on this target.
@@ -317,6 +331,17 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
     })) {
       await targetActor.setFlag(game.system.id, SKIP_TURN_FLAG, true);
       notes.push(i18n("LASTARC.SpellConditionSkipTurn", { name }));
+    }
+
+    // The cold spells: an action lost on the target's next turn (Numbing
+    // Cold: the secondary action instead of the minor one).
+    if (loseAction && !blockedBy && loseAction.gates.every(({ defence, margin }) => {
+      const value = defenceOf(targetActor, defence);
+      return value !== null && rollTotal >= value + margin;
+    })) {
+      const category = lostActionFor(caster, spell, loseAction.category);
+      await loseActionNextTurn(targetActor, category);
+      notes.push(i18n("LASTARC.SpellConditionLoseAction", { name, action: game.i18n.localize(LAST_ARC.actionCategories?.[category] ?? category) }));
     }
 
     for (const original of (blockedBy ? [] : apply)) {

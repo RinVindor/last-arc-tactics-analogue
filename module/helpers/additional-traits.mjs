@@ -8,6 +8,8 @@
  * many additionalTrait items it happens to carry.
  */
 
+import { isNamed } from "./item-keys.mjs";
+
 /**
  * @param {Actor|null} actor
  * @param {string} key  One of LAST_ARC.additionalTraits' keys (blindsense/fastHealing/hover/incorporeal/lifesense/scent/tremorsense/truespeech).
@@ -15,7 +17,19 @@
  */
 export function getAdditionalTraitItem(actor, key) {
   if (!actor) return null;
-  return actor.items?.find(i => i.type === "additionalTrait" && i.system.key === key) ?? null;
+  return actor.items?.find(i => i.type === "additionalTrait" && i.system.key === key) ?? senseFromGear(actor, key);
+}
+
+// Accessories that grant a sense: "You gain Lifesense." (Dark Lenses),
+// "You gain Blindsense." (Lens of Truth). Silver Spectacles' Dark Vision
+// isn't a tracked sense yet.
+const GEAR_SENSES = { lifesense: "Dark Lenses", blindsense: "Lens of Truth" };
+
+/** An equipped accessory that grants this sense, or null. Its range is the trait's default. */
+function senseFromGear(actor, key) {
+  const name = GEAR_SENSES[key];
+  if (!name) return null;
+  return actor.items?.find(i => i.type === "accessory" && i.system.equipped && isNamed(i, name)) ?? null;
 }
 
 /**

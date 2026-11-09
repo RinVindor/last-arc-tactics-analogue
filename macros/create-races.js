@@ -20,7 +20,7 @@
  *    effect because Land speed is the player-edited base on the sheet
  *    header — set it from the description when you drop the race.
  *  - Half-Elf's Elven Heritage (+2 to one Defence of your choice) isn't
- *    pre-set; add it to that Defence's misc once you've chosen.
+ *    pre-set; the sheet asks which Defence when the race is added.
  *
  * Safe to re-run: every item is matched by name first and reused rather
  * than duplicated, and the folder is reused if it already exists.
@@ -147,7 +147,7 @@ const RACES = [
   {
     key: "halfElf", name: "Half-Elf", page: 30, size: "Medium", speed: 6, senses: "Low-light Vision", languages: "Common and Elven",
     traits: [
-      ["Elven Heritage", "+2 to one Defence of your choice: Fortitude (Dark Elf parent), Reflex (Wood Elf), or Will (High Elf). Add it to that Defence's misc."],
+      ["Elven Heritage", "+2 to one Defence of your choice: Fortitude (Dark Elf parent), Reflex (Wood Elf), or Will (High Elf). The sheet asks which when the race is added."],
       ["Skilled", "One additional trained skill at 1st level, chosen from your class skills."]
     ]
   },

@@ -220,6 +220,8 @@ export async function applySpellEffects({ caster, spell, tier, rollTotal, hits, 
       if (!changes.length && !dr) continue;
       const flag = {
         group, spell: spell.name, school: spell.system?.school ?? null, caster: caster.uuid, until: rule.until, turns: rule.turns,
+        // "May be dispelled" (helpers/dispel.mjs).
+        dispellable: /\b(?:may|can) be dispelled\b/i.test(spell.system?.special ?? ""),
         dr: dr ? { value: dr.value, category: dr.category, shrinks: drShrinks } : null
       };
       const name = `${spell.name} (${summary(rule.mods)})`;

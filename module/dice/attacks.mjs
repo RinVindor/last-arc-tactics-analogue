@@ -32,6 +32,8 @@ import { effectiveGrip } from "../helpers/weapon-size.mjs";
 import { playItemAnimation, hasMisfortune, postD20Roll, resolveAttackRoll, coverNoteHtml, incomingAttackData, recordIncomingDamage, resolveExtraTarget, applyTurnEffect } from "./core.mjs";
 import { rollExplodingDamage, primaryDieFaces, rollWeaponDamage, damageResultNotes } from "./damage.mjs";
 import { rollAppliedPoisonAttack } from "./poison.mjs";
+import { ruseHalvesDamage } from "../helpers/skill-actions.mjs";
+import { ferociousGuardian } from "../helpers/quick-talents.mjs";
 
 /**
  * Roll a Beast's Natural Attack (Chapter 16): "may use their horns,
@@ -165,20 +167,32 @@ export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false,
 
     // Massacre: an undead summon against its summoner's Condemned target.
     const massacre = condemnedFor(actor, target?.actor ?? null)?.massacre ?? false;
-    const { roll: damageRoll, total } = await rollExplodingDamage(
+    const rollNaturalDamage = () => rollExplodingDamage(
       `${takenFormula} + @attrMod + @misc`,
       { attrMod, misc: attackConfig.misc ?? 0 },
       { actor, explodeExtraDice: (massacre ? 2 : 1) + taken.explodeShift, flavor: game.i18n.format("LASTARC.ExplodingDiceFor", { name: label }) }
     );
+    let { roll: damageRoll, total } = await rollNaturalDamage();
+    // Ferocious Guardian (Conjurer): reroll against an enemy threatening the summoner, keeping the higher.
+    let ferocious = null;
+    if (ferociousGuardian(actor, target?.actor ?? null)) {
+      const second = await rollNaturalDamage();
+      ferocious = { first: total, second: second.total };
+      if (second.total > total) ({ roll: damageRoll, total } = second);
+    }
 
     const typeLabel = game.i18n.localize(LAST_ARC.damageTypes[damageType] ?? damageType);
     const damageFlavor = [game.i18n.format("LASTARC.RollWeaponDamage", { weapon: label })];
+    if (ferocious) damageFlavor.push(game.i18n.format("LASTARC.FerociousGuardian", ferocious));
     if (massacre) damageFlavor.push(game.i18n.format("LASTARC.GearSources", { sources: "Massacre" }));
     damageFlavor.push(game.i18n.format("LASTARC.DamageTypeLabel", { type: typeLabel }));
 
     const targetActor = target?.actor ?? null;
     if (targetActor) {
-      const result = await targetActor.applyDamage(total, { damageType });
+      // Ruse: the creature it was used on deals half damage to the feinter.
+      const ruse = ruseHalvesDamage(actor, targetActor);
+      if (ruse) damageFlavor.push(game.i18n.format("LASTARC.FeintRuseHalf", { name: targetActor.name }));
+      const result = await targetActor.applyDamage(ruse ? Math.floor(total / 2) : total, { damageType });
       await recordIncomingDamage(actor, targetActor, result);
       damageFlavor.push(...await afterDamageDealt(actor, targetActor, result, { damageType, key: damageRoll }));
       if (result.immune) {

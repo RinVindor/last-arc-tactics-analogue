@@ -68,6 +68,12 @@ const ACTION_ICONS = {
   "Second Wind": "second-wind",
   "Fall Prone": "prone",
   "Coup de Grace": "coup-de-grace",
+  "Drain Blood": "coup-de-grace",
+  "Feint": "skill-check",
+  "Escape Bonds": "skill-check",
+  "First Aid": "skill-check",
+  "Intensive Care": "skill-check",
+  "Treat Status": "skill-check",
   "Sprint": "sprint",
   "Block": "block",
   "Counterattack": "counterattack",
@@ -147,7 +153,7 @@ const ACTIONS = [
   {
     name: "Draw a Hidden Weapon",
     category: "primary",
-    description: "Draw a hidden weapon. Make a Stealth check against the target's Passive Perception to keep it hidden from sight."
+    description: "Draw a hidden weapon. Make a Stealth check against the target's Passive Perception to keep it hidden from sight. With the Quick Draw technick, this is a secondary action."
   },
   {
     name: "Use Item from Inventory",
@@ -199,7 +205,7 @@ const ACTIONS = [
   {
     name: "Draw or Sheathe a Weapon",
     category: "secondary",
-    description: "Draw or sheathe a weapon. Sheathing provokes a counterattack."
+    description: "Draw or sheathe a weapon. Sheathing provokes a counterattack. With the Quick Draw technick, this is a minor action."
   },
   {
     name: "Standing Up",
@@ -267,6 +273,36 @@ const ACTIONS = [
     name: "Coup de Grace",
     category: "allOut",
     description: "Instantly kill an adjacent, helpless creature (regardless of Hero Points) with a melee/ranged weapon, natural attack, or unarmed attack (requires the Brawler technick for unarmed). Cannot target objects, constructs, or vehicles. This death is absolute."
+  },
+  {
+    name: "Feint",
+    category: "primary",
+    description: "Deception check against a target within your reach, opposed by its Perception (-5 against non-humanoids). If it fails to beat yours, it's flat-footed against your next attack on it before the end of your next turn. Battuta: two minor actions with a sword or knife. Ruse and Trompement are offered after a successful feint."
+  },
+  {
+    name: "Escape Bonds",
+    category: "allOut",
+    description: "Acrobatics check to slip free: a net (DC 15, all-out action), rope or chains (DC 20, 1 minute) or manacles (DC 25, 1 minute). Trained in Acrobatics: +10 DC to escape a net as a primary action, or other bonds in 5 turns. Success ends the Helpless status."
+  },
+  {
+    name: "First Aid",
+    category: "allOut",
+    description: "Requires a medical kit. DC 15 Medicine check on an adjacent wounded creature (DC 25 as a primary action, +5 on yourself): heals 2x your level, +2 per 5 over the DC (max +10), and ends Injuries. On a failure, the creature takes damage equal to its Break Threshold, and dies if that takes it to 0 HP. Once per day per creature."
+  },
+  {
+    name: "Intensive Care",
+    category: "allOut",
+    description: "8 hours of care (can be done while resting). DC 20 Medicine check, +5 per extra patient (up to six): removes persistent conditions (Injuries, a failed wake check). Once per 24 hours per creature; not on yourself. Target every patient first."
+  },
+  {
+    name: "Treat Status",
+    category: "allOut",
+    description: "Requires a medical kit. 8 hours (can be done while resting). DC 20 Medicine check, +5 per extra patient (up to five): clears every status that isn't a curse. Target every patient first."
+  },
+  {
+    name: "Drain Blood",
+    category: "allOut",
+    description: "Vampyrism only. Drink from a helpless living creature in an adjacent square (or one you've pinned with the Pin technick). It moves -1 persistent step on the Break Gauge, cleared only by eight hours of rest; you heal HP equal to its Vit score and move +1 step. A creature driven to the bottom of the Break Gauge this way dies."
   },
   {
     name: "Sprint",

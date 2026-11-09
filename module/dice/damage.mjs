@@ -16,6 +16,8 @@ import { recordIncomingDamage } from "./core.mjs";
 import { effectiveHandedness } from "../helpers/weapon-size.mjs";
 import { performanceDamageDice } from "../helpers/performance-effects.mjs";
 import { brawlerDamageSteps, stepDieUp, rangedCritMultiplier, multiplyDiceFormula } from "../helpers/technicks.mjs";
+import { retractableClaws, feedbackTempMp } from "../helpers/minor-rules.mjs";
+import { ruseHalvesDamage } from "../helpers/skill-actions.mjs";
 
 /**
  * Append Foundry's own native exploding-dice modifier ("x", Foundry's
@@ -217,6 +219,9 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     + weaponCondition;
 
   let formula = system.damage.formula;
+  // Retractable Claws (Nasha): unarmed attacks deal 1d6 slashing.
+  const claws = retractableClaws(actor, weapon, formula);
+  if (claws) { formula = claws.formula; gearNotes.push("Retractable Claws"); }
   // Brawler I/II/III: unarmed damage +1 die step per rank while holding no items.
   const brawlerSteps = brawlerDamageSteps(actor, weapon);
   if (brawlerSteps) { formula = stepDieUp(formula, brawlerSteps); gearNotes.push(`Brawler +${brawlerSteps} die step${brawlerSteps > 1 ? "s" : ""}`); }
@@ -249,7 +254,7 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   // effective type before the formula is built. A weapon "treated as
   // holy against targets immune, resistant, or weak to holy" switches
   // to that type against such a target.
-  const effectiveType = effectiveDamageType(weapon, ammo?.system.damageType || system.damage.type, targetActor);
+  const effectiveType = effectiveDamageType(weapon, ammo?.system.damageType || claws?.type || system.damage.type, targetActor);
 
   // Gear rules (helpers/gear-rules.mjs): a cursed weapon's fewer dice,
   // extra dice for beating Ref and Fort, "+1 die at maximum HP" /
@@ -339,7 +344,10 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     // Mighty Charge: a mounted charge's damage moves the target down the
     // Break Gauge if it beats the Threshold before DR.
     const mightyCharge = mountedCharge && hasFeature(actor, "Mighty Charge");
-    const result = await targetActor.applyDamage(total, {
+    // Ruse: the creature it was used on deals half damage to the feinter.
+    const ruse = ruseHalvesDamage(actor, targetActor);
+    if (ruse) flavorParts.push(game.i18n.format("LASTARC.FeintRuseHalf", { name: targetActor.name }));
+    const result = await targetActor.applyDamage(ruse ? Math.floor(total / 2) : total, {
       damageType: effectiveType, ranged: !!system.ranged, forceWeak: !!slayer || forceWeak, thresholdBeforeDR: mightyCharge,
       drIgnore: (counter?.drIgnore ?? 0) + stateDamage.drIgnore + lance.drIgnore + (system.ranged ? 0 : wrothDrIgnore(actor)), thresholdShift: counter?.thresholdShift ?? 0, ignoreDR,
       area
@@ -394,6 +402,9 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
       const lost = mp ? Math.min(mp.value ?? 0, Math.floor(result.damageDealt / 2)) : 0;
       if (lost > 0) await targetActor.update({ "system.resources.mp.value": mp.value - lost });
       flavorParts.push(game.i18n.format("LASTARC.TalentManaBurn", { name: targetActor.name, mp: lost }));
+      // Feedback (Spellbreaker): the MP lost becomes your temporary MP.
+      const feedback = await feedbackTempMp(actor, lost);
+      if (feedback) flavorParts.push(feedback);
     }
     if (ignoreDR && !result.immune) flavorParts.push(game.i18n.format("LASTARC.TalentOpeningShot", { name: targetActor.name }));
     // Lacerate (Cutthroat): a Backstab that beat Ref and Fort bleeds on.

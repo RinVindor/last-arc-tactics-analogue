@@ -20,6 +20,7 @@ import { confusionShakenOff } from "../helpers/status-checks.mjs";
 import { guardianBeast } from "../helpers/pets.mjs";
 import { offerMountedCombat } from "../helpers/riding.mjs";
 import { afterIncomingAttack, afterMeleeDamage } from "../helpers/guard-talents.mjs";
+import { feintDefenceShift, afterAttackFeint } from "../helpers/skill-actions.mjs";
 
 /**
  * Play a JB2A (Jules & Ben's Animated Assets) animation for an item that
@@ -292,9 +293,12 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
   const cover = fixed ? { value: 0, status: null } : coverBonus(targetActor, { aiming });
   // Sacred Shield (Paladin): +half class level Ref next to an allied paladin.
   const sacredShield = fixed ? 0 : sacredShieldBonus(targetActor).value;
+  // Feint: flat-footed against the feinter's next attack; Ruse: +5 Ref
+  // against the creature it was used on (helpers/skill-actions.mjs).
+  const feintShift = fixed ? { value: 0, notes: [] } : feintDefenceShift(actor, targetActor);
   const targetDefence = fixed
     ? fixedDefence
-    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) + aeonBonus + cover.value + sacredShield + huntersMark.defence : null);
+    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) + aeonBonus + cover.value + sacredShield + huntersMark.defence + feintShift.value : null);
 
   let outcome = "unknown";
   // Gear can widen the critical/combo range (e.g. 19-20) — see
@@ -315,9 +319,11 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
     if (fixedDefence === null) await offerMountedCombat(actor, targetActor, outcome);
     // Opportunist and Shield Ally (helpers/guard-talents.mjs).
     if (fixedDefence === null) await afterIncomingAttack(actor, targetActor, outcome, { isArea });
+    // The feint is used up; rolling against the Ruse target ends Ruse.
+    if (fixedDefence === null) await afterAttackFeint(actor, targetActor);
   }
 
-  return { roll, natural, outcome, targetDefence, target, concealmentPenalty, rerolledOnes, provoked, cover, huntersMark, assistNotes: assist.notes, helpless };
+  return { roll, natural, outcome, targetDefence, target, concealmentPenalty, rerolledOnes, provoked, cover, huntersMark, assistNotes: [...assist.notes, ...feintShift.notes], helpless };
 }
 
 /** Chat note for a target's cover, or "". */

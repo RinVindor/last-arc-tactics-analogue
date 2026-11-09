@@ -29,8 +29,11 @@ import { defenceFloor } from "../helpers/performance-effects.mjs";
 import { refUsesMind, initiativeDieFormula, ignoresItemCondition } from "../helpers/class-features.mjs";
 import { tryBerserkergang } from "../helpers/class-feature-actions.mjs";
 import { killOutright, aidCheckRules, useAidCheck, disruptAim, loseWeapon } from "../helpers/combat-assist.mjs";
+import { sufferDrainBlood, restHpRate, clearDrainBloodSteps, hamFistedOption, DRAIN_BLOOD_FLAG } from "../helpers/minor-rules.mjs";
 import { clearPersistentKnockout, isPersistentKnockout, resetKnockout } from "../helpers/unconscious.mjs";
 import { isNamed, hasItemNamed, itemKey } from "../helpers/item-keys.mjs";
+import { removeDispelled } from "../helpers/dispel.mjs";
+import { setItemGauge } from "../helpers/quick-talents.mjs";
 
 /** A recovery action in progress: { count } minor actions spent so far. */
 export const RECOVERY_FLAG = "recoveryProgress";
@@ -62,7 +65,7 @@ const DEFAULT_CLASS = {
  * method there and sends back its result. Only the methods listed here
  * can be relayed.
  */
-const RELAYED_ACTOR_METHODS = ["applyDamage", "applyHealing", "applyMpLoss", "applyMpRecovery", "applySpellEffect", "applyBerserkergang", "applyCoupDeGrace", "applyDisarm", "toggleStatusEffect", "setFlag", "unsetFlag"];
+const RELAYED_ACTOR_METHODS = ["applyDamage", "applyHealing", "applyMpLoss", "applyMpRecovery", "applySpellEffect", "applyBerserkergang", "applyCoupDeGrace", "applyDisarm", "applyDrainBlood", "applyDispel", "applyItemGauge", "toggleStatusEffect", "setFlag", "unsetFlag"];
 
 export const ACTOR_GM_OPS = {
   async actorCall({ targetUuid, method, args = [] }) {
@@ -237,6 +240,35 @@ export default class LastArcActor extends Actor {
   async applyCoupDeGrace() {
     if (!this.isOwner) return relayActorCall(this, "applyCoupDeGrace", []);
     return killOutright(this);
+  }
+
+  /**
+   * Corrode / Mend: one of this creature's items moves on its Break Gauge
+   * (helpers/quick-talents.mjs). Through the GM when need be.
+   */
+  async applyItemGauge(itemId, value) {
+    if (!this.isOwner) return relayActorCall(this, "applyItemGauge", [itemId, value]);
+    return setItemGauge(this, itemId, value);
+  }
+
+  /**
+   * Dispelled: these spell effects and statuses end (helpers/dispel.mjs).
+   * Through the GM when need be.
+   * @param {{effectIds: string[], statuses: string[]}} data
+   */
+  async applyDispel(data) {
+    if (!this.isOwner) return relayActorCall(this, "applyDispel", [data]);
+    return removeDispelled(this, data);
+  }
+
+  /**
+   * Drain Blood (Vampyrism): one persistent step down the Break Gauge, or
+   * death at the bottom (helpers/minor-rules.mjs). Through the GM when need be.
+   * @returns {Promise<{vit: number, died: boolean}|null>}
+   */
+  async applyDrainBlood() {
+    if (!this.isOwner) return relayActorCall(this, "applyDrainBlood", []);
+    return sufferDrainBlood(this);
   }
 
   /**
@@ -650,6 +682,8 @@ export default class LastArcActor extends Actor {
     injuries.persistentSteps += this.getFlag(game.system.id, "gearPersistentSteps") ?? 0;
     // Maim: persistent steps from a spell (helpers/spell-effects.mjs).
     injuries.persistentSteps += persistentSpellSteps(this);
+    // Drain Blood (helpers/minor-rules.mjs), until eight hours of rest.
+    injuries.persistentSteps += Number(this.getFlag(game.system.id, DRAIN_BLOOD_FLAG)) || 0;
     // Persistent steps from poisons still in the actor's system — they lift
     // when the recurring effect is removed or fades (dice.mjs#rollPoisonEffect).
     for (const effect of getActiveRecurringEffects(this)) {
@@ -1222,6 +1256,8 @@ export default class LastArcActor extends Actor {
       : [];
     // Aid Another's +2, offered pre-ticked (helpers/combat-assist.mjs).
     extra.push(...aidCheckRules(this, skillKey));
+    // Ham-Fisted (Orc): intimidate with Str in place of Chr.
+    extra.push(...hamFistedOption(this, skillKey));
     const situational = await askSituationalBonus(this, skillKey, label, extra);
     if (situational === null) return null;
     await useAidCheck(this, situational.picked);
@@ -1854,8 +1890,9 @@ export default class LastArcActor extends Actor {
     const vitMod = system.attributes.vit.mod;
     const mndMod = system.attributes.mnd.mod;
 
-    // Regeneration (Gawro): 1.5x HP from resting. Manaflow (High Elf): 1.5x MP.
-    const hpRate = hasRaceTrait(this, "Regeneration") ? 1.5 : 1;
+    // Regeneration (Gawro): 1.5x HP from resting; Rejuvenation (Vampyrism)
+    // x2, not stacking with it. Manaflow (High Elf): 1.5x MP.
+    const hpRate = restHpRate(this);
     const mpRate = hasRaceTrait(this, "Manaflow") ? 1.5 : 1;
     const hpAmount = Math.max(0, Math.floor((vitMod + level) * cappedHours * hpRate));
     const mpAmount = Math.max(0, Math.floor((mndMod + level) * cappedHours * mpRate));
@@ -1899,6 +1936,8 @@ export default class LastArcActor extends Actor {
     }
     // Once-per-day talents (Focused Spell, Indomitable — helpers/talents.mjs).
     if (fullDay) await resetTalentUses(this, "day");
+    // Drain Blood's persistent steps "only clear after eight hours of rest".
+    if (fullDay) await clearDrainBloodSteps(this);
     // A Last Resort (Chapter 17) can be used once per day.
     if (fullDay && this.getFlag(game.system.id, LAST_RESORT_USED_FLAG)) {
       await this.unsetFlag(game.system.id, LAST_RESORT_USED_FLAG);

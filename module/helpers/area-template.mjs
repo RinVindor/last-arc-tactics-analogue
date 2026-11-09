@@ -52,6 +52,8 @@
  * "V13 Prototype 2").
  */
 
+import { areaChoiceBeforePlacing, leaveOutStep } from "./area-options.mjs";
+
 const SYSTEM_ID = "last-arc-tactics-analogue";
 
 /**
@@ -82,8 +84,7 @@ const SHAPE_TO_REGION_TYPE = {
  * @param {Item} item  A "spell" or "performance" Item with a system.area field.
  * @returns {object}  A single shapes[] entry for RegionDocument.CreateData.
  */
-function buildShapeData(item) {
-  const area = item.system.area;
+function buildShapeData(item, area = item.system.area) {
   const gridSize = canvas.scene.grid.size || 100;
 
   // Enlarged Spell (High Arcana, Chapter 8) doubles the spell's targeted
@@ -162,7 +163,10 @@ async function placeRegionAndTarget(name, shape, itemUuid) {
  * @returns {Promise<RegionDocument|null>}
  */
 export async function placeAreaTemplate(item) {
-  const area = item.system.area;
+  // Fortissimo's single target / Monologue's cone (helpers/area-options.mjs).
+  const choice = await areaChoiceBeforePlacing(item);
+  if (choice.skip) return null;
+  const area = choice.area ?? item.system.area;
   if (!area || area.shape === "none" || area.size <= 0) {
     ui.notifications?.warn(game.i18n.format("LASTARC.NoAreaConfigured", { name: item.name }));
     return null;
@@ -173,7 +177,9 @@ export async function placeAreaTemplate(item) {
     return null;
   }
 
-  const placed = await placeRegionAndTarget(item.name, buildShapeData(item), item.uuid);
+  const placed = await placeRegionAndTarget(item.name, buildShapeData(item, area), item.uuid);
+  // Pianissimo / Spellshape: leave creatures out of the area.
+  if (placed) await leaveOutStep(item, placed.region, placed.targeted);
   return placed?.region ?? null;
 }
 

@@ -26,6 +26,7 @@ import { performDefensiveOverride } from "./gear-rules.mjs";
 import { noCastDefensivelyPenalty } from "./talents.mjs";
 import { hasItemNamed } from "./item-keys.mjs";
 import { encircleFlanker } from "./combat-talents.mjs";
+import { cannotBeFlanked } from "./minor-rules.mjs";
 
 const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
 
@@ -199,6 +200,8 @@ function segmentHitsBox(p, q, box) {
  */
 export function findFlankingAllies(attackerToken, targetToken) {
   if (!attackerToken || !targetToken || !canvas?.ready) return [];
+  // Anticipation II (Footpad): can't be flanked while keeping Agi to Ref.
+  if (cannotBeFlanked(targetToken.actor)) return [];
   const size = canvas.grid?.size || 100;
   const inset = size * 0.05;
   const td = targetToken.document;
