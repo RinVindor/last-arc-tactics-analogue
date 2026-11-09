@@ -65,6 +65,7 @@ import { startOfTurnGear } from "./helpers/gear-rules.mjs";
 import { expireCasterTimedStatuses } from "./helpers/spell-conditions.mjs";
 import { tickCasterSpellEffects, endEncounterSpellEffects, expireTimedSpellEffects } from "./helpers/spell-effects.mjs";
 import { startOfTurnActionLimits } from "./helpers/action-limits.mjs";
+import { toughnessPreUpdate, toughnessOffer, elvenHeritagePrompt, startOfTurnLostActions, endPinsBy } from "./helpers/minor-rules.mjs";
 import { triggerRecurringEffect } from "./dice.mjs";
 import { registerItemPilesIntegration } from "./helpers/item-piles-integration.mjs";
 import { registerLethalBlowHooks } from "./helpers/injuries.mjs";
@@ -82,6 +83,8 @@ import { summoningApi, registerSummoningSocket, tickSummonDuration, checkSummonD
 import { TALENT_GM_OPS, tickSourceMarks, triggerTalentDots, endEncounterMarks, updateTerrorise } from "./helpers/talent-marks.mjs";
 import { PET_GM_OPS, PET_FLAG, PET_OF_FLAG, syncPetLevel, dragonheart, wardscale, registerFamiliarHooks } from "./helpers/pets.mjs";
 import { RIDING_GM_OPS, registerRidingHooks } from "./helpers/riding.mjs";
+import { AREA_GM_OPS } from "./helpers/area-options.mjs";
+import { startOfTurnFeints } from "./helpers/skill-actions.mjs";
 import { registerGuardHooks, expireNextTurnPools, endEncounterPools } from "./helpers/guard-talents.mjs";
 import { berserkEndOfTurn, expireMarkOfDeath, endEncounterClassFeatures } from "./helpers/class-feature-actions.mjs";
 import { startOfTurnAssist, endEncounterAssist } from "./helpers/combat-assist.mjs";
@@ -797,7 +800,7 @@ Hooks.once("init", async () => {
 Hooks.once("ready", () => registerSummoningSocket());
 // Talent marks and damage over time on creatures the user doesn't own
 // go through the same GM relay (helpers/talent-marks.mjs).
-Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS, ...RIDING_GM_OPS, ...ACTOR_GM_OPS }));
+Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS, ...RIDING_GM_OPS, ...ACTOR_GM_OPS, ...AREA_GM_OPS }));
 // Riding a pet or mount (helpers/riding.mjs), and Familiar's shared buffs (helpers/pets.mjs).
 registerRidingHooks();
 registerFamiliarHooks();
@@ -862,9 +865,15 @@ Hooks.once("ready", () => migrateItemKeys());
 Hooks.once("ready", () => {
   if (game.items.some(usesClassPack) || game.actors.some(a => a.items.some(usesClassPack))) loadClassFeaturePack();
 });
-Hooks.on("createItem", (item) => {
+Hooks.on("createItem", (item, options, userId) => {
   if (usesClassPack(item)) loadClassFeaturePack();
+  // Elven Heritage (Half-Elf): pick the Defence that gets +2.
+  elvenHeritagePrompt(item, userId);
 });
+
+// Toughness (Barbarian): once per encounter, refuse a step down the Break Gauge.
+Hooks.on("preUpdateActor", (actor, changed, options) => toughnessPreUpdate(actor, changed, options));
+Hooks.on("updateActor", (actor, changed, options) => { toughnessOffer(actor, options); });
 
 // Item Piles (https://github.com/fantasycalendar/FoundryVTT-ItemPiles) —
 // see helpers/item-piles-integration.mjs for the full config; this only
@@ -945,6 +954,11 @@ async function startOfTurn(combat, actor) {
     await triggerTalentDots(actor);
     await expirePrayer(actor);
     await startOfTurnActionLimits(actor);
+    // Cold spells / Numbing Cold / a pin: actions lost this turn; this creature's own pins end.
+    await startOfTurnLostActions(actor);
+    await endPinsBy(actor);
+    // Ruse ends; this creature's feints count down (helpers/skill-actions.mjs).
+    await startOfTurnFeints(actor);
     await checkConfusionStartOfTurn(actor);
     await checkParalysisStartOfTurn(actor);
     await checkDoomCountdown(actor);

@@ -18,6 +18,8 @@ import { effectiveGrip, effectiveHandedness } from "../helpers/weapon-size.mjs";
 import { recordGrab, grabRefusedReason, breakFree, dragRefusedReason, drag } from "../helpers/grab.mjs";
 import { disableTrapCheck, pickTrap, disableTrap } from "../helpers/traps.mjs";
 import { afterAssistAction, aidAnotherCheck, coupDeGraceRefusedReason, coupDeGrace, sprint, aim, disarmOutcome } from "../helpers/combat-assist.mjs";
+import { quickDrawCategory, drainBloodRefusedReason, drainBlood, pinTarget } from "../helpers/minor-rules.mjs";
+import { SKILL_ACTIONS } from "../helpers/skill-actions.mjs";
 
 /**
  * Roll the mechanical check behind a combat action Item that has its
@@ -171,8 +173,21 @@ export async function useCombatAction(action) {
   if (isNamed(action, "Fight Defensively") && !checkFightDefensivelyLimit(actor)) return false;
   // Statuses that stop this action (asleep, flat-footed for a reaction...):
   // refused with the reason, before anything is spent.
+  // Feint, Standing Up / Kip Up, Escape Bonds, First Aid, Intensive Care,
+  // Treat Status: their own flow, which spends its own actions (helpers/skill-actions.mjs).
+  const skillAction = Object.entries(SKILL_ACTIONS).find(([name]) => isNamed(action, name))?.[1];
+  if (skillAction) {
+    if (!checkActionLimit(actor, action.system.category)) return false;
+    const used = await skillAction(actor, action.name);
+    if (used && action.system.provokesCounterattack) {
+      await promptForActor(actor, game.i18n.format("LASTARC.CounterattackReasonAction", { name: actor.name, action: action.name }));
+    }
+    return !!used;
+  }
   const isCounter = isNamed(action, "Counterattack") || isNamed(action, "Activate Trap");
-  if (!checkActionLimit(actor, isCounter ? "reaction" : action.system.category, { counterattack: isCounter })) return false;
+  // Quick Draw: draw or sheathe as a minor action, a hidden weapon as a secondary.
+  const category = quickDrawCategory(actor, action) ?? action.system.category;
+  if (!checkActionLimit(actor, isCounter ? "reaction" : category, { counterattack: isCounter })) return false;
 
   // Counterattack (a reaction): roll it against the current target with
   // a weapon the actor picks, counted against this turn's allowance.
@@ -192,6 +207,12 @@ export async function useCombatAction(action) {
   const coupTarget = isNamed(action, "Coup de Grace") ? Array.from(game.user.targets)[0] ?? null : null;
   if (isNamed(action, "Coup de Grace")) {
     const refused = coupDeGraceRefusedReason(actor, coupTarget);
+    if (refused) { ui.notifications?.warn(refused); return false; }
+  }
+  // Drain Blood (Vampyrism): a helpless or pinned living creature next to you.
+  const drainTarget = isNamed(action, "Drain Blood") ? Array.from(game.user.targets)[0] ?? null : null;
+  if (isNamed(action, "Drain Blood")) {
+    const refused = drainBloodRefusedReason(actor, drainTarget);
     if (refused) { ui.notifications?.warn(refused); return false; }
   }
   // Drag: a creature you're grabbing, checked before the secondary action is spent.
@@ -219,7 +240,6 @@ export async function useCombatAction(action) {
     return false;
   }
 
-  const category = action.system.category;
   // Aim's own minor action doesn't disrupt the aim it builds.
   const spent = await actor.spendAction(category, { aim: isNamed(action, "Aim") });
 
@@ -251,6 +271,7 @@ export async function useCombatAction(action) {
   if (isNamed(action, "Sprint")) { await sprint(actor); return true; }
   if (isNamed(action, "Aim")) { await aim(actor); return true; }
   if (isNamed(action, "Drag")) { await drag(actor, dragTarget); return true; }
+  if (isNamed(action, "Drain Blood")) { await drainBlood(actor, drainTarget); return true; }
   if (isNamed(action, "Disable a Trap")) { await disableTrap(actor, trapToDisable); return true; }
   if (isNamed(action, "Aid Another (Skill/Attribute Check)")) { await aidAnotherCheck(actor); return true; }
 
@@ -350,6 +371,10 @@ export async function useCombatAction(action) {
     // Grabbed stacks per grabber, and offers the target a Break Free button.
     if (status === "grabbed") await recordGrab(result.target.actor, actor);
     else await result.target.actor.toggleStatusEffect(status, { active: true });
+  }
+  // Pin (and Crush): a successful Grapple pins the target.
+  if (isNamed(action, "Grapple") && ["hit", "critical"].includes(result.outcome) && result.target?.actor) {
+    await pinTarget(actor, result.target);
   }
 
   return true;

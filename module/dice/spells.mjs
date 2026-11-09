@@ -28,6 +28,11 @@ import { provokePenalty, onAttackHit, addleAdjustment, afterSpellResolved, apply
 import { afterIncomingAttack } from "../helpers/guard-talents.mjs";
 import { playItemAnimation, rollD20Contested, postD20Roll, incomingAttackData, recordIncomingDamage, applyTurnEffect } from "./core.mjs";
 import { applyExplodingModifier, doubleDiceFormula, primaryDieFaces, damageResultNotes } from "./damage.mjs";
+import { largeTargetDice } from "../helpers/minor-rules.mjs";
+import { dispelDefenceShift, markDispellableStatuses, dispelTarget } from "../helpers/dispel.mjs";
+import { isNamed } from "../helpers/item-keys.mjs";
+import { chainTargets } from "../helpers/area-options.mjs";
+import { manaBladeOptions, useManaBlade, itemSpellRule, castOnItem } from "../helpers/quick-talents.mjs";
 
 /**
  * Cast a spell (Chapter 8): checks Mana Points and action-economy
@@ -95,6 +100,9 @@ export function spellDefenceOf(caster, targetActor, spell, defence) {
   if (addle) { out.value += addle; out.sources.push("Addle"); }
   const higher = higherLevelSpellBonus(caster, targetActor, spell);
   if (higher) { out.value += higher.value; out.sources.push(higher.source); }
+  // Dispel on an ally: "their Will Defence is treated as 5 lower".
+  const dispelShift = dispelDefenceShift(caster, targetActor, spell, defence);
+  if (dispelShift) { out.value += dispelShift.value; out.sources.push(dispelShift.source); }
   // Cover (p.168): +5/+10 against spells that target Ref.
   if (defence === "reflex") {
     // Chanter's Etude: Ref Defence against spells.
@@ -174,6 +182,8 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   // Surecast (Archmage): a spell of a primary action or less may be cast
   // defensively as an all-out action, with no penalty for doing so.
   const canSurecast = ["primary", "secondary", "minor"].includes(castCategory) && hasClassFeature(actor, "Surecast");
+  // Mana Blade (Spellblade): cast red magick through a melee weapon.
+  manaOptions.push(...manaBladeOptions(actor, spell));
   if (canSurecast) manaOptions.push({ key: "surecast", label: game.i18n.localize("LASTARC.CastOptSurecast") });
   const rollOptions = await getRollOptions({ actor, kind: "spell", title: spell.name, skipDialog, extraOptions: manaOptions });
   if (!rollOptions) return null;
@@ -244,6 +254,10 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   const aided = await aidSpellBonus(actor);
   spellcraftTotal += aided.value;
   if (aided.note) rollOptions.notes.push(aided.note);
+  // Mana Blade: the weapon's attack bonus, and (two minor actions) its damage dice.
+  const manaBlade = await useManaBlade(actor, spell, rollOptions.extra);
+  spellcraftTotal += manaBlade.check;
+  rollOptions.notes.push(...manaBlade.notes);
   // Spellcraft is a real named Skill check (LAST_ARC.skills.spellcraft),
   // so it's in-scope for Curse: Misfortune's automatic reroll-keep-lower,
   // same as rollSkill.
@@ -336,6 +350,16 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   // Trial of Faith / Divine Favour: a natural 1 / 20 gives MP.
   const naturalMpNote = await castNaturalMp(actor, natural);
   if (naturalMpNote) gearNotes.push(naturalMpNote);
+
+  // Chain Lightning: each target whose Ref the check beats sends the
+  // spell on to the closest creature within 2 squares (helpers/area-options.mjs).
+  if (chosenTargets[0]?.actor && system.defenceType !== "none") {
+    const jumps = chainTargets(actor, spell, chosenTargets[0], castTotal, (a) => spellDefenceOf(actor, a, spell, system.defenceType).total);
+    if (jumps.length) {
+      chosenTargets.push(...jumps);
+      gearNotes.push(game.i18n.format("LASTARC.ChainJumps", { names: jumps.map(t => t.name).join(", ") }));
+    }
+  }
 
   // Per-target resolution: Defence (with gear/Aeon adjustments), outcome,
   // and Mirror Shield evasion.
@@ -494,6 +518,7 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
     if (damageFormula) {
       // Intensified Spell: double the damage dice.
       if (activeKey === "intensified") damageFormula = doubleDiceFormula(damageFormula);
+      if (manaBlade.dice && system.defenceType !== "none") damageFormula += ` + ${manaBlade.dice}`;
       // Aeon affinity (Chapter 13, e.g. Sirius's Immolator): spells of
       // the Aeon's school that deal its damage type roll d8s, not d6s.
       // Set on the summoned Aeon actor by helpers/summoning.mjs.
@@ -535,16 +560,18 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
       // applying it as damage there would be wrong.
       if (system.defenceType !== "none") {
         const spellTypeLabel = system.damage?.type ? game.i18n.localize(LAST_ARC.damageTypes[system.damage.type] ?? system.damage.type) : "";
-        const damaged = [...hits.map(h => ({ targetActor: h.targetActor, half: false })),
-          ...areaMisses.map(m => ({ targetActor: m.targetActor, half: true }))];
-        for (const { targetActor, half } of damaged) {
+        const damaged = [...hits.map(h => ({ token: h.token, targetActor: h.targetActor, half: false })),
+          ...areaMisses.map(m => ({ token: m.token, targetActor: m.targetActor, half: true }))];
+        for (const { token, targetActor, half } of damaged) {
           const parts = [];
           if (half) parts.push(game.i18n.format("LASTARC.AreaMissHalf", { name: targetActor.name }));
           // Target-specific extra dice, rolled separately per target:
           // "takes +N dice" gear on the target, and Swarms/Packs/Hordes
           // (Chapter 16) "+2 dice of damage from area attacks" (+4 Horde).
+          // "Targets that occupy more than one square within the area of
+          // effect take +1 die of damage" (helpers/minor-rules.mjs).
           const extraDice = damageTakenRules(targetActor, system.damage?.type).dice
-            + (isArea ? (targetActor.system?.swarmAreaDamageDiceBonus ?? 0) : 0);
+            + (isArea ? (targetActor.system?.swarmAreaDamageDiceBonus ?? 0) + largeTargetDice(spell, token) : 0);
           let total = damageRoll.total;
           if (extraDice > 0 && faces) {
             const extraRoll = await new Roll(applyExplodingModifier(`${extraDice}d${faces}`)).evaluate();
@@ -616,6 +643,8 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
       const inc = targetActor.getFlag(game.system.id, "incomingAttack");
       if (inc?.attackerUuid === actor.uuid && targetActor.isOwner) await targetActor.setFlag(game.system.id, "incomingAttack", { statuses });
     }
+    // "May be dispelled": remember which statuses this spell put on (helpers/dispel.mjs).
+    await markDispellableStatuses(actor, spell, conditionNotes.applied);
     // Pestilence (Necromancer): black magick statuses on living creatures deal 1d6 each per turn.
     if (system.school === "black") conditionNotes.push(...await applyPestilence(actor, conditionNotes.applied));
     if (conditionNotes.length) {
@@ -651,6 +680,27 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
     if (effectNotes.length) {
       await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong>${
         effectNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
+    }
+  }
+
+  // Dispel: every dispellable effect on each target it hit ends (helpers/dispel.mjs).
+  if (isNamed(spell, "Dispel") && reachedTier && hits.length) {
+    const dispelNotes = [];
+    for (const { token, targetActor } of hits) {
+      dispelNotes.push(...await dispelTarget({ caster: actor, token: token ?? { actor: targetActor, name: targetActor.name }, castTotal, defenceOf }));
+    }
+    if (dispelNotes.length) {
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong>${
+        dispelNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
+    }
+  }
+
+  // Corrode / Mend: an item's Break Gauge (helpers/quick-talents.mjs).
+  if (reachedTier && itemSpellRule(reachedTier)) {
+    const itemNotes = await castOnItem(actor, spell, reachedTier, castTotal);
+    if (itemNotes.length) {
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong>${
+        itemNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
     }
   }
 
