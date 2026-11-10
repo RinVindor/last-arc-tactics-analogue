@@ -29,6 +29,7 @@
 
 import { neverFlatFootedBeforeActing } from "./class-features.mjs";
 import { SURPRISE_TURN_FLAG } from "./action-limits.mjs";
+import { areEnemies } from "./sides.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 /** On an actor: {combatId, untilRound} for the Flat-Footed this module added. */
@@ -50,8 +51,9 @@ function combatActors(combat) {
   return out;
 }
 
-function disposition(combatant) {
-  return combatant.token?.disposition ?? combatant.token?.document?.disposition ?? 0;
+/** Whether two combatants are on opposing sides (helpers/sides.mjs). */
+function opposed(a, b) {
+  return !!a.token && !!b.token && areEnemies(a.token, b.token);
 }
 
 /**
@@ -70,10 +72,9 @@ export async function startCombatAwareness(combat) {
     const first = combatant.id === firstId;
     if (surprised) {
       // Attackers: creatures on another side that aren't surprised.
-      const mine = disposition(combatant);
       const attackerIdx = turns
         .map((c, i) => ({ c, i }))
-        .filter(({ c }) => c.actor && !c.actor.statuses?.has("surprised") && disposition(c) !== mine)
+        .filter(({ c }) => c.actor && !c.actor.statuses?.has("surprised") && opposed(c, combatant))
         .map(({ i }) => i);
       const myIdx = turns.findIndex(c => c.id === combatant.id);
       const allowed = (attackerIdx.length && myIdx < Math.min(...attackerIdx)) ? "single" : "none";

@@ -11,6 +11,7 @@ import { pickPlacement } from "./placement.mjs";
 import { playEffectAt, footprintCenter } from "./animations.mjs";
 import { hasFeature, featureRank, classLevelOf } from "./gear-rules.mjs";
 import { hasItemNamed } from "./item-keys.mjs";
+import { areEnemies } from "./sides.mjs";
 
 /**
  * Summoning (Rules Cyclopedia): Summon Elemental (Conjurer talent, p.43),
@@ -602,13 +603,7 @@ export function squaresBetween(docA, docB) {
 
 function enemyTokensWithin(originDoc, squares) {
   const scene = originDoc.parent;
-  const own = originDoc.disposition;
-  const D = CONST.TOKEN_DISPOSITIONS;
-  const isEnemy = (doc) => {
-    if (own === D.FRIENDLY) return doc.disposition === D.HOSTILE;
-    if (own === D.HOSTILE) return doc.disposition === D.FRIENDLY;
-    return false;
-  };
+  const isEnemy = (doc) => areEnemies(originDoc, doc);
   return scene.tokens.filter(doc => doc.id !== originDoc.id && doc.actor && isEnemy(doc)
     && !doc.hidden && squaresBetween(originDoc, doc) <= squares);
 }

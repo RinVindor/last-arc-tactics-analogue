@@ -52,7 +52,7 @@
  * "V13 Prototype 2").
  */
 
-import { areaChoiceBeforePlacing, leaveOutStep } from "./area-options.mjs";
+import { areaChoiceBeforePlacing, sideFilterStep, leaveOutStep } from "./area-options.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 
@@ -178,8 +178,12 @@ export async function placeAreaTemplate(item) {
   }
 
   const placed = await placeRegionAndTarget(item.name, buildShapeData(item, area), item.uuid);
-  // Pianissimo / Spellshape: leave creatures out of the area.
-  if (placed) await leaveOutStep(item, placed.region, placed.targeted);
+  if (placed) {
+    // "All enemies" / "all allies": the other side is left out, then
+    // Pianissimo / Spellshape may leave out more.
+    const targeted = await sideFilterStep(item, placed.region, placed.targeted);
+    await leaveOutStep(item, placed.region, targeted);
+  }
   return placed?.region ?? null;
 }
 

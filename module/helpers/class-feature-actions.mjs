@@ -56,6 +56,7 @@ import {
 import { recentDamage, reduceDamage } from "./guard-talents.mjs";
 import { isImmuneToEffect } from "./status-immunity.mjs";
 import { rollD20Contested, postD20Roll } from "../dice/core.mjs";
+import { areEnemies } from "./sides.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -475,10 +476,8 @@ export async function berserkEndOfTurn(actor) {
 export async function oblivion(knight, damageTaken) {
   const token = getActorToken(knight);
   if (!token || !(damageTaken > 0)) return [];
-  const disposition = token.document.disposition;
   const enemies = (canvas?.tokens?.placeables ?? []).filter(t => t.actor && t !== token && t.actor !== knight
-    && t.document.disposition !== disposition && t.document.disposition !== CONST.TOKEN_DISPOSITIONS.NEUTRAL
-    && !t.actor.statuses?.has("dead") && squaresBetween(token, t) <= 6);
+    && areEnemies(token, t) && !t.actor.statuses?.has("dead") && squaresBetween(token, t) <= 6);
   if (!enemies.length) return [i18n("LASTARC.FeatureOblivionNoEnemies", { name: escape(knight.name) })];
   // "Ignores any penalties and status effects while resolving this ability."
   const skill = knight.system.skills?.spellcraft;

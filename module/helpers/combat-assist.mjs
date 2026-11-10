@@ -39,6 +39,7 @@ import { isNamed } from "./item-keys.mjs";
 import { getActorToken, squaresBetween } from "./threat.mjs";
 import { getCreatureCategoryItem } from "./creature-category.mjs";
 import { talentUsesSpent, spendTalentUse } from "./talents.mjs";
+import { actorsAllied } from "./sides.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -55,8 +56,6 @@ function sceneActors() {
   }
   return out;
 }
-
-const dispositionOf = (actor) => getActorToken(actor)?.document?.disposition ?? null;
 
 function chat(actor, title, notes) {
   return ChatMessage.create({
@@ -132,9 +131,8 @@ export async function assistModifiers(attacker, targetActor, { aidable = true } 
     await attacker.unsetFlag(SYS(), "suppressed");
   }
   if (aidable && targetActor) {
-    const side = dispositionOf(attacker);
     const aider = sceneActors().find(a => a !== attacker && a.getFlag(SYS(), "aidAttack")?.target === targetActor.uuid
-      && side !== null && dispositionOf(a) === side);
+      && actorsAllied(a, attacker));
     if (aider) {
       value += 2;
       notes.push(i18n("LASTARC.AidAttackApplied", { name: escape(aider.name) }));

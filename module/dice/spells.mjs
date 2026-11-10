@@ -33,6 +33,7 @@ import { dispelDefenceShift, markDispellableStatuses, dispelTarget } from "../he
 import { isNamed } from "../helpers/item-keys.mjs";
 import { chainTargets } from "../helpers/area-options.mjs";
 import { manaBladeOptions, useManaBlade, itemSpellRule, castOnItem } from "../helpers/quick-talents.mjs";
+import { areAllies } from "../helpers/sides.mjs";
 
 /**
  * Cast a spell (Chapter 8): checks Mana Points and action-economy
@@ -285,7 +286,7 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   const chosenTargets = multiTarget ? allTargets : allTargets.slice(0, 1);
   if (!chosenTargets.length && unwillingOnly && /^\s*you\b/i.test(system.target ?? "") && casterToken) chosenTargets.push(casterToken);
   const isWilling = (token) => !!token && (token.actor === actor
-    || (casterToken && token.document?.disposition === casterToken.document?.disposition));
+    || (casterToken && areAllies(casterToken, token)));
   const target = chosenTargets[0];
 
   // Dragonphase (Fomalhaut): casting a spell sets (or clears) its

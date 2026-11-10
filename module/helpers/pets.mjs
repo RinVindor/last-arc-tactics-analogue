@@ -73,6 +73,7 @@ import { promptForActor, currentTurnKey } from "./counterattacks.mjs";
 import { rollD20Contested, postD20Roll } from "../dice.mjs";
 import { situationalSkillRules, hasFeature } from "./gear-rules.mjs";
 import { ridingMount, toggleRide, RIDING_FLAG } from "./riding.mjs";
+import { ATTITUDES, attitudeSteps, findEntry, attitudeKeyOf, ensureEntry, updateEntry } from "./attitudes.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -246,14 +247,6 @@ export async function useTame(item) {
   return null;
 }
 
-/** The beast attitudes, worst first, with their Persuasion modifiers (Change Attitude, p.71). */
-const ATTITUDES = [
-  { key: "hostile", mod: -10 },
-  { key: "unfriendly", mod: -5 },
-  { key: "indifferent", mod: 0 },
-  { key: "friendly", mod: 2 },
-  { key: "trusted", mod: 5 }
-];
 const FRIENDLY = 3;
 const TAME_TRIES_FLAG = "tameTries";
 
@@ -263,12 +256,9 @@ export function hasChildOfNature(actor) {
   return !!race && /Child of Nature/i.test(race.system?.description ?? "");
 }
 
-/** Attitude steps a Change Attitude check moves: one for beating Will (meeting it counts), one more per 5 points over. */
-export function attitudeSteps(total, will, { childOfNature = false, masterNegotiator = false } = {}) {
-  if (!(total >= will)) return 0;
-  // Master Negotiator: "you increase it two steps, rather than one".
-  return (masterNegotiator ? 2 : 1) + Math.floor((total - will) / 5) + (childOfNature ? 1 : 0);
-}
+// The attitude steps and Change Attitude's step count live with the
+// Attitudes tab (helpers/attitudes.mjs); re-exported for older imports.
+export { attitudeSteps };
 
 /** "Only once per encounter" per creature: the combat and token uuids already tried. */
 function triedThisEncounter(owner, tokenUuid) {
@@ -293,8 +283,8 @@ function inCombat(owner) {
 }
 
 /** Ask the beast's current attitude toward the owner. @returns {Promise<number|null>} index into ATTITUDES */
-async function askAttitude(beastName) {
-  const options = ATTITUDES.slice(0, FRIENDLY).map((a, i) => `<option value="${i}" ${a.key === "unfriendly" ? "selected" : ""}>${
+async function askAttitude(beastName, preset = 1) {
+  const options = ATTITUDES.slice(0, FRIENDLY).map((a, i) => `<option value="${i}" ${i === preset ? "selected" : ""}>${
     i18n(`LASTARC.PetAttitude.${a.key}`)} (${a.mod >= 0 ? "+" : ""}${a.mod})</option>`).join("");
   try {
     const picked = await foundry.applications.api.DialogV2.prompt({
@@ -321,7 +311,9 @@ async function tameTarget(owner) {
   const reason = cannotTameReason(owner, beast);
   if (reason) { ui.notifications?.warn(reason); return null; }
   if (triedThisEncounter(owner, token.document.uuid)) { ui.notifications?.warn(i18n("LASTARC.PetTriedThisEncounter", { name: token.name })); return null; }
-  const start = await askAttitude(token.name);
+  // The Attitudes tab's entry for this beast, if the owner has one, sets the starting choice.
+  const known = owner.type === "character" ? findEntry(owner, attitudeKeyOf(token.document)) : null;
+  const start = await askAttitude(token.name, known && known.step < FRIENDLY ? known.step : 1);
   if (start === null) return null;
   if (inCombat(owner) && !(await owner.spendAction("allOut"))) {
     ui.notifications?.warn(i18n("LASTARC.NoActionAvailable", { name: "Tame", category: game.i18n.localize(LAST_ARC.actionCategories.allOut) }));
@@ -341,6 +333,10 @@ async function tameTarget(owner) {
   const steps = attitudeSteps(roll.total, will, { childOfNature, masterNegotiator });
   const end = Math.min(ATTITUDES.length - 1, start + steps);
   const tamed = end >= FRIENDLY;
+  if (owner.type === "character") {
+    const entry = await ensureEntry(owner, token);
+    if (entry) await updateEntry(owner, entry.key, { step: end, changedIn: game.combat?.started ? game.combat.id : null });
+  }
 
   const notes = [
     i18n("LASTARC.PetTameVsWill", { will, attitude: i18n(`LASTARC.PetAttitude.${ATTITUDES[start].key}`), mod: `${mod >= 0 ? "+" : ""}${mod}` }),

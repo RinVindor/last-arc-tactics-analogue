@@ -31,6 +31,8 @@
 import { LAST_ARC } from "./config.mjs";
 import { parseSpellEffects } from "./spell-effects.mjs";
 import { isImmuneToEffect } from "./status-immunity.mjs";
+import { alliesOf } from "./sides.mjs";
+import { getActorToken } from "./threat.mjs";
 
 const FLAG = "spellEffect";
 const ADD = 2;
@@ -113,10 +115,18 @@ function inCombat(actor) {
   return (game.combats?.contents ?? []).some(c => c.started && c.combatants.some(cb => cb.actor === actor || cb.actorId === actor?.id));
 }
 
-/** The tokens with Friendly disposition on the scene, for an ally performance. */
-export function friendlyTokens() {
-  const disposition = CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1;
-  return (canvas?.tokens?.placeables ?? []).filter(t => t.actor && t.document?.disposition === disposition && !t.document.hidden);
+/**
+ * The performer and its allies on the scene, for an ally performance
+ * (helpers/sides.mjs). A performer with no token falls back to the
+ * Friendly tokens.
+ */
+export function friendlyTokens(actor = null) {
+  const own = actor ? getActorToken(actor) : null;
+  if (!own) {
+    const disposition = CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1;
+    return (canvas?.tokens?.placeables ?? []).filter(t => t.actor && t.document?.disposition === disposition && !t.document.hidden);
+  }
+  return alliesOf(own, { includeSelf: true }).filter(t => !t.document.hidden);
 }
 
 /**
@@ -124,7 +134,7 @@ export function friendlyTokens() {
  * @returns {Promise<Token[]|null>} the chosen tokens, or null if cancelled
  */
 export async function pickAllyTokens(actor, performance) {
-  const tokens = friendlyTokens();
+  const tokens = friendlyTokens(actor);
   if (!tokens.length) return [];
   const rows = tokens.map((t, i) => `<label style="display:block"><input type="checkbox" name="t${i}" checked> ${foundry.utils.escapeHTML(t.name)}</label>`).join("");
   try {

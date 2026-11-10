@@ -20,6 +20,13 @@
  * update to match (helpers/area-template.mjs). Players can't edit a
  * Region, so the hole is cut through the GM when need be.
  *
+ * "All enemies within 6 squares" / "All allies within 6 squares" (Black
+ * Hole, Inferno, Healing Wind...): once the area is placed, every
+ * creature on the wrong side gets a hole the same way, with no prompt.
+ * Sides come from helpers/sides.mjs (Neutral is nobody's ally or enemy,
+ * Secret uses its hidden side, a charmed creature its charmer's). The
+ * caster counts as their own ally.
+ *
  * Chain Lightning: "whenever the check beats a target's Ref Defence,
  * this spell randomly targets the closest creature within 2 squares of
  * the spell's last target" (up to the tier's limit). It never targets
@@ -31,6 +38,8 @@ import { hasFeature } from "./gear-rules.mjs";
 import { runAsGM } from "./summoning.mjs";
 import { squaresBetween } from "./threat.mjs";
 import { damageAffinityFor } from "./status-immunity.mjs";
+import { getActorToken } from "./threat.mjs";
+import { sideOf, areAllies, areEnemies, SIDE } from "./sides.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
@@ -123,6 +132,55 @@ export const AREA_GM_OPS = {
   }
 };
 
+/** Cut holes over these tokens in an area Region (through the GM if need be). */
+async function cutHoles(item, region, tokens) {
+  const holes = holesFor(tokens);
+  if (region.canUserModify(game.user, "update")) await AREA_GM_OPS.cutAreaHoles({ regionUuid: region.uuid, holes });
+  else await runAsGM("cutAreaHoles", { summonerUuid: item.actor.uuid, regionUuid: region.uuid, holes });
+}
+
+/** "enemies" or "allies" for an area that only hits one side, else null. */
+export function sideFilterOf(item) {
+  const target = String(item?.system?.target ?? "");
+  if (/\ball enemies\b/i.test(target)) return "enemies";
+  if (/\ball allies\b/i.test(target)) return "allies";
+  return null;
+}
+
+/**
+ * After an "all enemies" / "all allies" area is placed: cut holes over
+ * every creature on the wrong side. Returns the tokens still targeted.
+ * @param {Item} item
+ * @param {RegionDocument} region
+ * @param {Token[]} targeted
+ * @returns {Promise<Token[]>}
+ */
+export async function sideFilterStep(item, region, targeted) {
+  const filter = sideFilterOf(item);
+  if (!filter || !targeted.length || !item.actor) return targeted;
+  const caster = getActorToken(item.actor) ?? item.actor.prototypeToken;
+  // A Neutral caster has no allies or enemies: leave the area as placed.
+  if (sideOf(caster) === SIDE.NONE) {
+    ui.notifications?.warn(i18n("LASTARC.AreaSideNoSide", { name: item.actor.name }));
+    return targeted;
+  }
+  const keep = (t) => filter === "enemies"
+    ? areEnemies(caster, t)
+    : (t.actor === item.actor || areAllies(caster, t));
+  const left = targeted.filter(t => !keep(t));
+  if (!left.length) return targeted;
+  await cutHoles(item, region, left);
+  const kept = targeted.filter(t => keep(t));
+  canvas.tokens.setTargets(kept.map(t => t.id));
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor: item.actor }),
+    content: `<div class="last-arc-attack"><strong>${escape(item.name)}</strong><div class="attack-note">${
+      i18n(filter === "enemies" ? "LASTARC.AreaEnemiesOnly" : "LASTARC.AreaAlliesOnly",
+        { item: escape(item.name), names: left.map(t => escape(t.name)).join(", ") })}</div></div>`
+  });
+  return kept;
+}
+
 /**
  * After an area is placed: Pianissimo / Spellshape may leave creatures
  * out. Returns the tokens still targeted.
@@ -146,9 +204,7 @@ export async function leaveOutStep(item, region, targeted) {
     return targeted;
   }
   const left = targeted.filter(t => ids.includes(t.id));
-  const holes = holesFor(left);
-  if (region.canUserModify(game.user, "update")) await AREA_GM_OPS.cutAreaHoles({ regionUuid: region.uuid, holes });
-  else await runAsGM("cutAreaHoles", { summonerUuid: item.actor.uuid, regionUuid: region.uuid, holes });
+  await cutHoles(item, region, left);
   const kept = targeted.filter(t => !ids.includes(t.id));
   canvas.tokens.setTargets(kept.map(t => t.id));
   await ChatMessage.create({

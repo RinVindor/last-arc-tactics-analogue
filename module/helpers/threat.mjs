@@ -27,8 +27,8 @@ import { noCastDefensivelyPenalty } from "./talents.mjs";
 import { hasItemNamed } from "./item-keys.mjs";
 import { encircleFlanker } from "./combat-talents.mjs";
 import { cannotBeFlanked } from "./minor-rules.mjs";
+import { areAllies, areEnemies } from "./sides.mjs";
 
-const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
 
 /**
  * The token on the current scene that represents an actor: a controlled
@@ -44,21 +44,8 @@ export function getActorToken(actor) {
     ?? null;
 }
 
-/**
- * Two tokens are enemies when one is Friendly and the other Hostile.
- * Neutral and Secret tokens never count, so bystanders and hidden GM
- * tokens don't change anyone's roll.
- */
-function areEnemies(a, b) {
-  const da = a.document.disposition;
-  const db = b.document.disposition;
-  return (da === FRIENDLY && db === HOSTILE) || (da === HOSTILE && db === FRIENDLY);
-}
-
-function areAllies(a, b) {
-  const da = a.document.disposition;
-  return (da === FRIENDLY || da === HOSTILE) && da === b.document.disposition;
-}
+// Who's an ally or an enemy (Neutral never counts, Secret uses its
+// hidden side, Charm its caster's): helpers/sides.mjs.
 
 /** A creature at 0 HP, Broken on the Break Gauge, or marked dead threatens nothing. */
 function isActive(token) {

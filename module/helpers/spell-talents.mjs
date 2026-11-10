@@ -38,6 +38,7 @@ import { onTarget, chat, spendAction } from "./talent-marks.mjs";
 import { recentDamage, reduceDamage, grantUntilEndOfNextTurn } from "./guard-talents.mjs";
 import { rollD20Contested, postD20Roll, rollSpellCast, undoIncomingDamage } from "../dice.mjs";
 import { isFlatFooted } from "./encumbrance.mjs";
+import { areEnemies } from "./sides.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -287,13 +288,10 @@ async function useSwiftSpell(item) {
 /** Tokens whose Counterspell may answer this provoker. */
 export function counterspellOffer(provokerToken) {
   if (!canvas?.ready || !provokerToken?.document) return [];
-  const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
-  const dp = provokerToken.document.disposition;
   return (canvas.tokens?.placeables ?? []).filter(t => {
     const a = t.actor;
     if (!a || t === provokerToken || a === provokerToken.actor || !hasTalent(a, "Counterspell")) return false;
-    const d = t.document.disposition;
-    if (!((d === FRIENDLY && dp === HOSTILE) || (d === HOSTILE && dp === FRIENDLY))) return false;
+    if (!areEnemies(t, provokerToken)) return false;
     if (talentUsesSpent(a, "counterspell", "day") >= 1) return false;
     if (isFlatFooted(a) || a.statuses?.has("silenced")) return false;
     return squaresBetween(t, provokerToken) <= 12;

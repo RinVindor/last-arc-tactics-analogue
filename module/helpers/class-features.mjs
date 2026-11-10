@@ -34,6 +34,7 @@ import { classLevelOf, featureRank, hasFeature, PHYSICAL_TYPES } from "./gear-ru
 import { itemKey, slugKey } from "./item-keys.mjs";
 import { getActorToken, squaresBetween } from "./threat.mjs";
 import { isRaging } from "./talents.mjs";
+import { areAllies, areEnemies } from "./sides.mjs";
 
 const half = (actor, cls) => Math.floor(classLevelOf(actor, cls) / 2);
 const has = (actor, name) => featureRank(actor, name) > 0 || hasFeature(actor, name);
@@ -67,9 +68,9 @@ export function featureRanks(actor, name) {
   return rank + Math.max(looseCount, looseMax);
 }
 
-/** Disposition of the actor's token on the scene, or null. */
-function dispositionOf(actor) {
-  return getActorToken(actor)?.document?.disposition ?? null;
+/** The actor's token on the scene, or null. */
+function tokenOf(actor) {
+  return getActorToken(actor) ?? null;
 }
 
 /* -------------------------------------------- */
@@ -115,9 +116,10 @@ export async function afterDamageDealt(attacker, target, result, { damageType = 
     notes.push(game.i18n.format(rule.resource === "mp" ? "LASTARC.FeatureRegainMp" : "LASTARC.FeatureRegainHp", { feature: rule.feature, name: attacker.name, amount }));
   }
   if (key) paid.set(key, done);
-  const mine = dispositionOf(target);
-  const theirs = dispositionOf(attacker);
-  const byEnemy = mine === null || theirs === null || mine !== theirs;
+  // Without both tokens on the scene, any attacker counts as an enemy.
+  const mine = tokenOf(target);
+  const theirs = tokenOf(attacker);
+  const byEnemy = !mine || !theirs || areEnemies(mine, theirs);
   // Martyr: "whenever an enemy deals damage to them".
   if (has(target, "Martyr")) {
     const amount = half(target, "Bishop");
@@ -171,7 +173,7 @@ export function sacredShieldBonus(targetActor) {
   for (const other of canvas.tokens.placeables) {
     const paladin = other.actor;
     if (!paladin || paladin === targetActor || !has(paladin, "Sacred Shield")) continue;
-    if (other.document.disposition !== token.document.disposition) continue;
+    if (!areAllies(other, token)) continue;
     if (paladin.statuses?.has("unconscious") || paladin.statuses?.has("dead")) continue;
     if (squaresBetween(other, token) > 1) continue;
     const value = half(paladin, "Paladin");
@@ -196,13 +198,12 @@ export function blindsideAdjustment(attacker, targetActor, flanked) {
 export function avengerDice(actor) {
   if (!has(actor, "Avenger")) return 0;
   const token = getActorToken(actor);
-  const disposition = token?.document?.disposition;
-  if (disposition === undefined) return 0;
+  if (!token) return 0;
   const seen = new Set();
   let count = 0;
   for (const t of canvas?.tokens?.placeables ?? []) {
     const ally = t.actor;
-    if (!ally || ally === actor || seen.has(ally.uuid) || t.document.disposition !== disposition) continue;
+    if (!ally || ally === actor || seen.has(ally.uuid) || !areAllies(token, t)) continue;
     seen.add(ally.uuid);
     if (ally.getFlag(game.system.id, "summoned")) continue;
     if (ally.statuses?.has("unconscious") || ally.statuses?.has("dead")) count++;

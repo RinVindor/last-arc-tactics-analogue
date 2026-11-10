@@ -34,6 +34,7 @@ import { clearPersistentKnockout, isPersistentKnockout, resetKnockout } from "..
 import { isNamed, hasItemNamed, itemKey } from "../helpers/item-keys.mjs";
 import { removeDispelled } from "../helpers/dispel.mjs";
 import { setItemGauge } from "../helpers/quick-talents.mjs";
+import { attitudeCheckOptions, applyAttitudeModifier, resolveAttitudeChange } from "../helpers/attitudes.mjs";
 
 /** A recovery action in progress: { count } minor actions spent so far. */
 export const RECOVERY_FLAG = "recoveryProgress";
@@ -1258,25 +1259,34 @@ export default class LastArcActor extends Actor {
     extra.push(...aidCheckRules(this, skillKey));
     // Ham-Fisted (Orc): intimidate with Str in place of Chr.
     extra.push(...hamFistedOption(this, skillKey));
+    // Attitude (Persuasion and Deception against one targeted NPC or
+    // beast): Deception's attitude modifier and Outwit; Persuasion's
+    // Change Attitude, Barter and Intimidate (helpers/attitudes.mjs).
+    const attitude = await attitudeCheckOptions(this, skillKey);
+    extra.push(...attitude.rules);
     const situational = await askSituationalBonus(this, skillKey, label, extra);
     if (situational === null) return null;
+    applyAttitudeModifier(attitude.context, situational);
     await useAidCheck(this, situational.picked);
     const swapNote = swap ? `<div class="attack-note">${game.i18n.format("LASTARC.TalentSkillSwap", {
       talent: swap.talent, skill: game.i18n.localize(LAST_ARC.skills[swap.skill]?.label ?? swap.skill) })}</div>` : "";
     const flavor = game.i18n.format("LASTARC.RollSkillCheck", { skill: label }) + situational.note + (untrained ? `<div class="attack-note">${untrained}</div>` : "") + swapNote;
     const skillTotal = swap?.total ?? skill.total;
-    if (take) return takeCheck({ actor: this, take, total: skillTotal + situational.value, flavor });
-    return rollLastArcCheck({
-      actor: this,
-      parts: ["@total"],
-      data: { total: skillTotal + situational.value },
-      flavor,
-      // Curse: Misfortune (Chapter 13) automatically forces a reroll-
-      // keep-lower on "attack rolls and skill checks" — this is a real
-      // named Skill check, so it's in scope (rollAttribute/
-      // rollWeaponSkill/rollDefence below deliberately are not).
-      misfortuneApplies: true
-    });
+    const roll = take
+      ? await takeCheck({ actor: this, take, total: skillTotal + situational.value, flavor })
+      : await rollLastArcCheck({
+        actor: this,
+        parts: ["@total"],
+        data: { total: skillTotal + situational.value },
+        flavor,
+        // Curse: Misfortune (Chapter 13) automatically forces a reroll-
+        // keep-lower on "attack rolls and skill checks" — this is a real
+        // named Skill check, so it's in scope (rollAttribute/
+        // rollWeaponSkill/rollDefence below deliberately are not).
+        misfortuneApplies: true
+      });
+    await resolveAttitudeChange(this, attitude.context, situational.picked, roll?.total);
+    return roll;
   }
 
   /**

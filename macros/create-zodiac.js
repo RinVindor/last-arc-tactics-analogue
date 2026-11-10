@@ -15,7 +15,7 @@
  *    whose actor has a compatible or incompatible sign roll twice:
  *    compatible ally or incompatible enemy keeps the higher result;
  *    incompatible ally or compatible enemy keeps the lower. Ally vs enemy
- *    is read from token disposition (see module/helpers/zodiac.mjs).
+ *    is read from the tokens' sides (see module/helpers/sides.mjs).
  * NPC attitudes (friendly toward compatible, unfriendly toward
  * incompatible) are left to the GM.
  *

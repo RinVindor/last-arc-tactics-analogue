@@ -154,6 +154,9 @@
     <a class="tab-link {{#if (eq tab "technicks")}}active{{/if}}" data-action="changeTab" data-tab="technicks">{{localize "LASTARC.TabTechnicks"}}</a>
     <a class="tab-link {{#if (eq tab "effects")}}active{{/if}}" data-action="changeTab" data-tab="effects">{{localize "LASTARC.TabEffects"}}</a>
     <a class="tab-link {{#if (eq tab "biography")}}active{{/if}}" data-action="changeTab" data-tab="biography">{{localize "LASTARC.TabBiography"}}</a>
+    {{#if showAttitudes}}
+    <a class="tab-link {{#if (eq tab "attitudes")}}active{{/if}}" data-action="changeTab" data-tab="attitudes">{{localize "LASTARC.TabAttitudes"}}</a>
+    {{/if}}
   </nav>
 
   <section class="sheet-body">
@@ -1062,6 +1065,78 @@
     {{#if (eq tab "biography")}}
     <div class="tab-panel">
       <prose-mirror name="system.details.biography" class="biography" value="{{system.details.biography}}" toggled>{{{enrichedBiography}}}</prose-mirror>
+    </div>
+    {{/if}}
+
+    {{#if (eq tab "attitudes")}}
+    <div class="tab-panel attitudes-panel">
+      <div class="item-section">
+        <div class="item-section-header">
+          <h3>{{localize "LASTARC.TabAttitudes"}}</h3>
+          {{#if attitudes.isGM}}
+          <a data-action-attitude="add" title="{{localize 'LASTARC.AttitudesAddHint'}}"><i class="fa-solid fa-plus"></i> {{localize "LASTARC.AttitudesAdd"}}</a>
+          {{#if attitudes.hasDead}}
+          <a data-action-attitude="clearDead"><i class="fa-solid fa-skull"></i> {{localize "LASTARC.AttitudesClearDead"}}</a>
+          {{/if}}
+          {{/if}}
+        </div>
+        {{#if attitudes.isGM}}
+        {{#if attitudes.modeNote}}
+        <p class="action-hint attitudes-mode-note"><i class="fa-solid fa-gear"></i> {{attitudes.modeNote}}</p>
+        {{else}}
+        <div class="form-group attitudes-visibility">
+          <label>{{localize "LASTARC.AttitudesVisibility"}}</label>
+          <select class="always-editable" data-attitude-visibility>
+            {{#each attitudes.visibilityOptions as |opt|}}
+            <option value="{{opt.value}}" {{#if (eq opt.value ../attitudes.visibility)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </div>
+        {{/if}}
+        <p class="action-hint">{{localize "LASTARC.AttitudesHint"}}</p>
+        {{/if}}
+        <ol class="item-list attitude-list">
+          {{#each attitudes.entries as |entry|}}
+          <li class="item attitude-row {{#if entry.dead}}attitude-dead{{/if}}" data-attitude-key="{{entry.key}}">
+            <img src="{{entry.img}}" class="item-img">
+            <span class="item-name">
+              {{#if entry.canOpen}}<a data-action-attitude="open">{{entry.name}}</a>{{else}}{{entry.name}}{{/if}}
+              {{#if entry.dead}}<span class="item-detail attitude-badge"><i class="fa-solid fa-skull"></i> {{localize "LASTARC.AttitudesDead"}}</span>{{/if}}
+              {{#if ../attitudes.isGM}}
+              {{#if entry.generic}}<span class="item-detail attitude-badge" title="{{localize 'LASTARC.AttitudesGenericHint'}}">{{localize "LASTARC.AttitudesGeneric"}}</span>{{/if}}
+              {{#if entry.missing}}<span class="item-detail attitude-badge" title="{{localize 'LASTARC.AttitudesMissingHint'}}">{{localize "LASTARC.AttitudesMissing"}}</span>{{/if}}
+              {{/if}}
+            </span>
+            {{#if ../attitudes.isGM}}
+            <select class="always-editable" data-field="step">
+              {{#each ../attitudes.steps as |s|}}
+              <option value="{{s.value}}" {{#if (eq s.value entry.step)}}selected{{/if}}>{{s.label}}</option>
+              {{/each}}
+            </select>
+            {{#if ../attitudes.perSheet}}
+            <select class="always-editable" data-field="visibility" title="{{localize 'LASTARC.AttitudesEntryVisibility'}}">
+              {{#each ../attitudes.visibilityOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (eq opt.value entry.visibility)}}selected{{/if}}>{{opt.label}}</option>
+              {{/each}}
+            </select>
+            {{/if}}
+            {{#if entry.shown}}<i class="fa-solid fa-eye" title="{{localize 'LASTARC.AttitudesShownToPlayer'}}"></i>{{else}}<i class="fa-solid fa-eye-slash" title="{{localize 'LASTARC.AttitudesHiddenFromPlayer'}}"></i>{{/if}}
+            <label class="attitude-dead-toggle" title="{{localize 'LASTARC.AttitudesDead'}}"><input type="checkbox" data-field="dead" {{#if entry.dead}}checked{{/if}}> <i class="fa-solid fa-skull"></i></label>
+            <a data-action-attitude="delete" title="{{localize 'LASTARC.AttitudesRemove'}}"><i class="fa-solid fa-trash"></i></a>
+            {{else}}
+            <span class="item-detail attitude-step">{{entry.label}} ({{signed entry.mod}})</span>
+            {{/if}}
+          </li>
+          {{#if ../attitudes.isGM}}
+          <li class="attitude-note-row" data-attitude-key="{{entry.key}}">
+            <input type="text" class="always-editable" data-field="note" value="{{entry.note}}" placeholder="{{localize 'LASTARC.AttitudesNotePlaceholder'}}">
+          </li>
+          {{/if}}
+          {{else}}
+          <li class="action-hint">{{localize "LASTARC.AttitudesEmpty"}}</li>
+          {{/each}}
+        </ol>
+      </div>
     </div>
     {{/if}}
 

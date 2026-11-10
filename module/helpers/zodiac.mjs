@@ -13,12 +13,13 @@
  * the higher. zodiacRollMode works out which applies for the user's one
  * targeted token; rollD20Contested (dice.mjs) rolls the second d20, and
  * the Roll Options dialog notes it on the chat card. Ally vs enemy is
- * read from token disposition (same disposition = ally).
+ * read from the tokens' sides (helpers/sides.mjs).
  *
  * Attitude toward NPCs is left to the GM.
  */
 
 import { optionalRuleEnabled } from "./optional-rules.mjs";
+import { areAllies } from "./sides.mjs";
 
 /** The twelve signs of the 1d12 chart (Ophiuchus picks from these). */
 export const ZODIAC_SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio",
@@ -78,9 +79,8 @@ export function zodiacRollMode(actor, targetToken) {
   else if (signList(mine.system.incompatible).includes(theirName)) relation = "incompatible";
   if (!relation) return null;
 
-  const myToken = actor.getActiveTokens?.(true, true)?.[0] ?? null;
-  const myDisposition = myToken?.disposition ?? actor.prototypeToken?.disposition;
-  const ally = myDisposition !== undefined && targetToken.document?.disposition === myDisposition;
+  const myToken = actor.getActiveTokens?.(true, true)?.[0] ?? actor.prototypeToken ?? null;
+  const ally = !!myToken && areAllies(myToken, targetToken);
 
   const keepHigher = ally ? relation === "compatible" : relation === "incompatible";
   return { mode: keepHigher ? "higher" : "lower", relation, ally, sign: theirs.name };

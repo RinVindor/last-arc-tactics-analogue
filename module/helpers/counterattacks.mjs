@@ -440,7 +440,7 @@ export function registerCounterattackHooks() {
     }
 
     const ghost = {
-      document: { id: tokenDoc.id, x: from.x, y: from.y, width: from.width, height: from.height, disposition: tokenDoc.disposition },
+      document: { id: tokenDoc.id, x: from.x, y: from.y, width: from.width, height: from.height, disposition: tokenDoc.disposition, flags: tokenDoc.flags },
       actor
     };
     const threats = findThreateningTokens(ghost);
