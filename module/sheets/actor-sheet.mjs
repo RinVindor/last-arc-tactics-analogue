@@ -16,6 +16,7 @@ import { maxLastResorts, lastResortFormula, LAST_RESORT_USED_FLAG } from "../hel
 import { heroPointDialog } from "../helpers/hero-points.mjs";
 import { xpProgress, levelUp } from "../helpers/advancement.mjs";
 import { canSeeAttitudes, attitudeTabContext, activateAttitudeTab } from "../helpers/attitudes.mjs";
+import { toggleLight } from "../helpers/light.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -63,6 +64,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
       itemInfuseShard: LastArcCharacterSheet.#onItemInfuseShard,
       itemStudyRelic: LastArcCharacterSheet.#onItemStudyRelic,
       itemTriggerTrap: LastArcCharacterSheet.#onItemTriggerTrap,
+      itemToggleLight: LastArcCharacterSheet.#onItemToggleLight,
       rollSkillField: LastArcCharacterSheet.#onRollSkillField,
       addSkillField: LastArcCharacterSheet.#onAddSkillField,
       removeSkillField: LastArcCharacterSheet.#onRemoveSkillField,
@@ -524,7 +526,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     // system.npc.passivePerception, entered by hand on the sheet header)
     // — so NPCs show that manual value here instead of re-deriving one
     // that may not match the statblock's printed number.
-    context.passivePerception = (this.actor.type === "npc")
+    context.passivePerception = ["npc", "beast"].includes(this.actor.type)
       ? (system.npc?.passivePerception ?? 10)
       : (10 + (system.skills.perception?.total ?? 0));
 
@@ -1551,6 +1553,13 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
   static #onItemTriggerTrap(event, target) {
     const itemId = target.closest("[data-item-id]")?.dataset.itemId;
     this.actor.items.get(itemId)?.trigger();
+  }
+
+  /** Light or put out a candle, torch or lantern (helpers/light.mjs). */
+  static async #onItemToggleLight(event, target) {
+    const itemId = target.closest("[data-item-id]")?.dataset.itemId;
+    const item = this.actor.items.get(itemId);
+    if (item) await toggleLight(item);
   }
 
   /** Manually clear today's Last Resort use (normally cleared by a full day's rest). */

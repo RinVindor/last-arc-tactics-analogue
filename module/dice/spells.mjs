@@ -33,7 +33,10 @@ import { dispelDefenceShift, markDispellableStatuses, dispelTarget } from "../he
 import { isNamed } from "../helpers/item-keys.mjs";
 import { chainTargets } from "../helpers/area-options.mjs";
 import { manaBladeOptions, useManaBlade, itemSpellRule, castOnItem } from "../helpers/quick-talents.mjs";
+import { applySpellMovement, offerTeleport, isTeleportSpell, offerSpellBreakFree } from "../helpers/forced-movement.mjs";
 import { areAllies } from "../helpers/sides.mjs";
+import { castIlluminate } from "../helpers/light.mjs";
+import { revealOnAttack, castInvisibility } from "../helpers/stealth.mjs";
 
 /**
  * Cast a spell (Chapter 8): checks Mana Points and action-economy
@@ -657,6 +660,17 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
     }
   }
 
+  // Pushes (Aqua Blast, Tidal Wave, Torrent), Gravity's landing and
+  // Teleport's destination (helpers/forced-movement.mjs).
+  if (reachedTier) {
+    const moveNotes = await applySpellMovement({ caster: actor, spell, tier: reachedTier, rollTotal: castTotal, hits, defenceOf });
+    if (moveNotes.length) {
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong>${
+        moveNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
+    }
+    if (isTeleportSpell(spell)) await offerTeleport({ caster: actor, spell, tier: reachedTier, hits, selfTarget: !hits.length });
+  }
+
   // Spell buffs and debuffs (helpers/spell-effects.mjs): bonuses,
   // penalties, speed and DR as timed effects, the "Otherwise" penalty on
   // the creatures an area spell missed, and Sap's Break Gauge steps.
@@ -682,6 +696,26 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
       await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong>${
         effectNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
     }
+    // Entangle: a Break Free button for each target (helpers/forced-movement.mjs).
+    if (reachedTier) await offerSpellBreakFree(actor, spell, hits);
+  }
+
+  // Casting reveals a hidden caster to everyone in sight and ends its
+  // Invisibility and Vanish (helpers/stealth.mjs).
+  await revealOnAttack(actor, { spell: true });
+  // Invisibility: Concealed and the Stealth bonus for the encounter, on
+  // the target (or the caster with nothing targeted).
+  if (isNamed(spell, "Invisibility") && reachedTier) {
+    const targets = hits.length ? hits.map(h => h.targetActor) : (entries.some(e => e.targetActor) ? [] : [actor]);
+    const notes = await castInvisibility(actor, spell, reachedTier, targets);
+    if (notes.length) await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong>${
+      notes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
+  }
+
+  // Illuminate: the caster's lit radius for the encounter (helpers/light.mjs).
+  if (isNamed(spell, "Illuminate") && reachedTier) {
+    const note = await castIlluminate(actor, spell, reachedTier);
+    if (note) await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong><div class="attack-note">${note}</div></div>` });
   }
 
   // Dispel: every dispellable effect on each target it hit ends (helpers/dispel.mjs).

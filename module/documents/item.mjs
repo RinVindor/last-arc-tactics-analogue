@@ -17,6 +17,7 @@ import { useLastResort, studyRelic } from "../helpers/last-resorts.mjs";
 import { triggerTrap } from "../helpers/traps.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
 import { assignKeyOnCreate, itemKey, slugKey, hasItemNamed, KEY_FLAG } from "../helpers/item-keys.mjs";
+import { lightOf } from "../helpers/light.mjs";
 
 // Physical equipment types that track Object Statistics (Chapter 10:
 // size-based Durability/Break DC/Reflex Modifier) and can have a
@@ -733,6 +734,11 @@ export default class LastArcItem extends Item {
     const updateData = { "system.dividerId": id, "system.containerId": "" };
     if (id !== "" && this.system.equipped) updateData["system.equipped"] = false;
     await this.update(updateData);
+  }
+
+  /** Whether this is a light source (helpers/light.mjs): a candle, torch, lantern or any Gear with a Light radius. */
+  get isLightSource() {
+    return !!lightOf(this);
   }
 
   /**

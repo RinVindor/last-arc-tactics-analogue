@@ -175,6 +175,12 @@ async function spellSteal({ caster, from, copies, castTotal, defenceOf }) {
     const will = defenceOf(target, "will");
     if (will === null || castTotal < will) return [i18n("LASTARC.DispelStealResisted", { name: escape(token.name) })];
   }
+  await applyCopies(target, copies);
+  return [i18n("LASTARC.DispelStolen", { name: escape(token.name), effects: copies.map(c => escape(c.name)).join(", ") })];
+}
+
+/** Put copies of removed dispellable effects (see dispelTarget) onto another creature. */
+async function applyCopies(target, copies) {
   const statuses = [];
   for (const copy of copies) {
     if (copy.kind === "effect" && copy.data) {
@@ -191,5 +197,25 @@ async function spellSteal({ caster, from, copies, castTotal, defenceOf }) {
     const byStatus = Object.fromEntries(copies.filter(c => c.kind === "status").map(c => [c.status, { spell: c.spell, school: c.school, caster: c.caster }]));
     await target.setFlag(SYS(), DISPELLABLE_FLAG, { ...marks, ...byStatus });
   }
-  return [i18n("LASTARC.DispelStolen", { name: escape(token.name), effects: copies.map(c => escape(c.name)).join(", ") })];
+}
+
+/**
+ * Larceny: end the dispellable effects on `from` that pass `filter` and
+ * move them onto `to` for the rest of their duration.
+ * @returns {Promise<object[]>} the effects moved
+ */
+export async function transferDispellable(from, to, filter = () => true) {
+  const found = dispellableOn(from).filter(filter);
+  if (!found.length) return [];
+  const copies = found.map(item => ({
+    ...item,
+    data: item.kind === "effect" ? from.effects.get(item.id)?.toObject() : null,
+    timed: item.kind === "status" ? from.getFlag(SYS(), TIMED_STATUS_FLAG)?.[item.status] ?? null : null
+  }));
+  await from.applyDispel({
+    effectIds: found.filter(i => i.kind === "effect").map(i => i.id),
+    statuses: found.filter(i => i.kind === "status").map(i => i.status)
+  });
+  await applyCopies(to, copies);
+  return found;
 }

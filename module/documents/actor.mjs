@@ -21,6 +21,9 @@ import { evasiveApplies, keepsAgiWhenFlatFooted, resetTalentUses, isRaging } fro
 import { exposedDrIgnore, clemencyFor } from "../helpers/talent-marks.mjs";
 import { redirectLinkedDamage, runAsGM } from "../helpers/summoning.mjs";
 import { ridingMount, mountRider } from "../helpers/riding.mjs";
+import { actionSpent } from "../helpers/movement.mjs";
+import { sneakMovementRules } from "../helpers/movement-talents.mjs";
+import { climbCheckRules, noteClimbPicked, climbDamageCard } from "../helpers/climbing.mjs";
 import { encumbranceOf, isFlatFooted as isFlatFootedActor, applySpeedPenalties } from "../helpers/encumbrance.mjs";
 import { currentTurnKey } from "../helpers/counterattacks.mjs";
 import { grabberCount, GRAB_STACK_SKILLS } from "../helpers/grab.mjs";
@@ -35,6 +38,7 @@ import { isNamed, hasItemNamed, itemKey } from "../helpers/item-keys.mjs";
 import { removeDispelled } from "../helpers/dispel.mjs";
 import { setItemGauge } from "../helpers/quick-talents.mjs";
 import { attitudeCheckOptions, applyAttitudeModifier, resolveAttitudeChange } from "../helpers/attitudes.mjs";
+import { sunlightBlocksRecovery } from "../helpers/light.mjs";
 
 /** A recovery action in progress: { count } minor actions spent so far. */
 export const RECOVERY_FLAG = "recoveryProgress";
@@ -830,7 +834,13 @@ export default class LastArcActor extends Actor {
       // Divine Benison (Bishop) / Dark Pact (Warlock): Mnd in place of Agi, if higher.
       if (key === "reflex" && refUsesMind(this)) attrMod = Math.max(attrMod, system.attributes.mnd?.mod ?? attrMod);
       // Anticipation I (Footpad talent) keeps the Agi bonus while flat-footed.
-      if (key === "reflex" && isFlatFooted && !keepsAgiWhenFlatFooted(this)) attrMod = Math.min(attrMod, 0);
+      // flatFootedLoss: the Agi it took away, which a surprised defender
+      // gets back against an attacker it noticed (helpers/stealth.mjs).
+      if (key === "reflex") target.flatFootedLoss = 0;
+      if (key === "reflex" && isFlatFooted && !keepsAgiWhenFlatFooted(this)) {
+        target.flatFootedLoss = Math.max(0, attrMod);
+        attrMod = Math.min(attrMod, 0);
+      }
       // "If a character or creature is unconscious, their Agi modifier is
       // treated as a -5 for Ref Defence" / "their Mnd modifier is treated
       // as a -5 for Will Defence" (p.165).
@@ -1255,6 +1265,10 @@ export default class LastArcActor extends Actor {
     const extra = (skillKey === "stealth" && this.getFlag(game.system.id, "rangedAttackThisTurn"))
       ? [{ source: game.i18n.localize("LASTARC.Snipe"), value: snipePenalty(this), label: game.i18n.localize("LASTARC.SnipeLabel"), checked: true }]
       : [];
+    // Sneaking after moving more than half your speed this turn (helpers/movement-talents.mjs).
+    extra.push(...sneakMovementRules(this, skillKey));
+    // Accelerated Climbing's -5, offered on a climb check (helpers/climbing.mjs).
+    extra.push(...climbCheckRules(this, skillKey));
     // Aid Another's +2, offered pre-ticked (helpers/combat-assist.mjs).
     extra.push(...aidCheckRules(this, skillKey));
     // Ham-Fisted (Orc): intimidate with Str in place of Chr.
@@ -1267,6 +1281,7 @@ export default class LastArcActor extends Actor {
     const situational = await askSituationalBonus(this, skillKey, label, extra);
     if (situational === null) return null;
     applyAttitudeModifier(attitude.context, situational);
+    noteClimbPicked(this, situational.picked);
     await useAidCheck(this, situational.picked);
     const swapNote = swap ? `<div class="attack-note">${game.i18n.format("LASTARC.TalentSkillSwap", {
       talent: swap.talent, skill: game.i18n.localize(LAST_ARC.skills[swap.skill]?.label ?? swap.skill) })}</div>` : "";
@@ -1617,6 +1632,9 @@ export default class LastArcActor extends Actor {
     if (damageDealt > 0 && this.statuses?.has("charmed")) {
       await this.toggleStatusEffect("charmed", { active: false });
     }
+    // Climbing (Athletics, p.63): "Should you take damage while climbing,
+    // you must make a new Athletics check" (helpers/climbing.mjs).
+    if (damageDealt > 0 && this.statuses?.has("climbing")) await climbDamageCard(this);
 
     const lethalRisk = beatsThreshold && (hpBefore <= 0 || hpAfter <= 0);
     if (lethalRisk) await promptLethalBlow(this);
@@ -1689,6 +1707,11 @@ export default class LastArcActor extends Actor {
     if (this.statuses?.has("diseased")) {
       return { rawAmount, hpBefore, hpAfter: hpBefore, hpHealed: 0 };
     }
+    // Vampyrism: no recovery in direct sunlight (helpers/light.mjs).
+    if (amount > 0 && sunlightBlocksRecovery(this)) {
+      ui.notifications?.info(game.i18n.format("LASTARC.SunlightNoRecovery", { name: this.name }));
+      return { rawAmount, hpBefore, hpAfter: hpBefore, hpHealed: 0 };
+    }
 
     const hpAfter = Math.min(hp.max, hpBefore + amount);
     await this.update({ "system.resources.hp.value": hpAfter });
@@ -1708,6 +1731,11 @@ export default class LastArcActor extends Actor {
     if (!this.isOwner) return relayActorCall(this, "applyMpRecovery", [rawAmount]);
     const mp = this.system.resources.mp;
     const mpBefore = mp.value;
+    // Vampyrism: no recovery in direct sunlight (helpers/light.mjs).
+    if (rawAmount > 0 && sunlightBlocksRecovery(this)) {
+      ui.notifications?.info(game.i18n.format("LASTARC.SunlightNoRecovery", { name: this.name }));
+      return { rawAmount, mpBefore, mpAfter: mpBefore, mpRecovered: 0 };
+    }
     const mpAfter = Math.min(mp.max, mpBefore + Math.max(0, Math.round(rawAmount)));
     await this.update({ "system.resources.mp.value": mpAfter });
     return { rawAmount, mpBefore, mpAfter, mpRecovered: mpAfter - mpBefore };
@@ -1986,9 +2014,20 @@ export default class LastArcActor extends Actor {
    * @param {"primary"|"secondary"|"minor"|"allOut"|"reaction"} category
    * @param {object} [options]
    * @param {boolean} [options.recovery]  This minor action is a recovery step.
+   * @param {boolean} [options.movement]  Spent by the movement budget for more movement.
+   * @param {boolean} [options.attack]  Spent on an attack (Running Attack keeps the move going).
    * @returns {Promise<boolean>}  Whether an action was actually available and spent.
    */
-  async spendAction(category, { recovery = false, aim = false } = {}) {
+  async spendAction(category, options = {}) {
+    const spent = await this._spendAction(category, options);
+    // Movement (helpers/movement.mjs): a primary or secondary action ends
+    // the move in progress; Pinning Shot ends on a primary action.
+    if (spent && category !== "reaction") await actionSpent(this, category, options);
+    return spent;
+  }
+
+  /** spendAction without the after-spend handlers. */
+  async _spendAction(category, { recovery = false, aim = false, movement = false, attack = false } = {}) {
     const econ = this.system.actionEconomy;
 
     if (!checkActionLimit(this, category)) return false;
@@ -1999,7 +2038,7 @@ export default class LastArcActor extends Actor {
     // p.138): "Rider uses secondary action to move mount, thus consuming
     // the mount's secondary action" — and the other way around.
     const rider = mountRider(this);
-    if (rider && rider !== this && rider.isOwner && rider.system?.actionEconomy) return rider.spendAction(category, { recovery });
+    if (rider && rider !== this && rider.isOwner && rider.system?.actionEconomy) return rider.spendAction(category, { recovery, movement, attack });
     if (!recovery && this.getFlag(game.system.id, RECOVERY_FLAG)) await this.unsetFlag(game.system.id, RECOVERY_FLAG);
 
     if (category === "primary") {
@@ -2128,9 +2167,16 @@ export default class LastArcActor extends Actor {
     await this.unsetFlag(game.system.id, "fightingDefensivelyNoAttack");
     await this.unsetFlag(game.system.id, "fightingDefensivelyBenefited");
     await this.unsetFlag(game.system.id, "squaresMovedThisTurn");
+    // This turn's movement budget (helpers/movement.mjs).
+    await this.unsetFlag(game.system.id, "movementTurn");
     await this.unsetFlag(game.system.id, "rangedAttackThisTurn");
     // Shift / Disengage movement that doesn't provoke counterattacks.
     await this.unsetFlag(game.system.id, "nonProvokingSquares");
+    // Strafe and a Perform Dance check (Waltz, Rolling Flurry) last until
+    // the start of your next turn (helpers/movement-talents.mjs).
+    await this.unsetFlag(game.system.id, "strafing");
+    await this.unsetFlag(game.system.id, "dancedTurn");
+    Hooks.callAll("lastArcActionsReset", this);
     // Mighty Strikes lasts until the start of your next turn; Power
     // Attack only to the end of your turn (also cleared then).
     await this.unsetFlag(game.system.id, "mightyStrikes");

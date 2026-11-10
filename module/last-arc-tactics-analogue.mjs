@@ -85,6 +85,9 @@ import { PET_GM_OPS, PET_FLAG, PET_OF_FLAG, syncPetLevel, dragonheart, wardscale
 import { RIDING_GM_OPS, registerRidingHooks } from "./helpers/riding.mjs";
 import { AREA_GM_OPS } from "./helpers/area-options.mjs";
 import { startOfTurnFeints } from "./helpers/skill-actions.mjs";
+import { registerPickpocketSettings, registerPickpocketHooks, PICKPOCKET_GM_OPS } from "./helpers/pickpocket.mjs";
+import { registerLightSettings, registerLightHooks } from "./helpers/light.mjs";
+import { registerStealthHooks, HIDING_STATUS } from "./helpers/stealth.mjs";
 import { registerGuardHooks, expireNextTurnPools, endEncounterPools } from "./helpers/guard-talents.mjs";
 import { berserkEndOfTurn, expireMarkOfDeath, endEncounterClassFeatures } from "./helpers/class-feature-actions.mjs";
 import { startOfTurnAssist, endEncounterAssist } from "./helpers/combat-assist.mjs";
@@ -94,6 +97,12 @@ import LastArcSummonMenu from "./apps/summon-menu.mjs";
 import LastArcShapeMenu from "./apps/shape-menu.mjs";
 import { registerFightDefensivelyHooks } from "./helpers/fight-defensively.mjs";
 import { registerCounterattackSetting, registerCounterattackHooks } from "./helpers/counterattacks.mjs";
+import { registerMovementHooks } from "./helpers/movement.mjs";
+import { registerMovementRuleHooks } from "./helpers/movement-rules.mjs";
+import { registerForcedMovementHooks, FORCED_MOVEMENT_GM_OPS } from "./helpers/forced-movement.mjs";
+import { registerMovementTalentHooks } from "./helpers/movement-talents.mjs";
+import { registerTerrainHooks } from "./helpers/terrain.mjs";
+import { registerClimbingHooks } from "./helpers/climbing.mjs";
 import { registerTrapActivationHooks } from "./helpers/trap-activation.mjs";
 import { registerGrabHooks } from "./helpers/grab.mjs";
 import { registerJoiningCombatHooks, skipNewcomerTurn } from "./helpers/joining-combat.mjs";
@@ -527,6 +536,15 @@ Hooks.once("init", async () => {
     img: "icons/svg/invisible.svg"
   });
 
+  // Hidden (Chapter 5, Stealth): shown while a sneaking creature is
+  // hidden from anyone. Its map of who can't see it is in
+  // helpers/stealth.mjs; removing this status by hand clears it.
+  registerStatusEffect({
+    id: HIDING_STATUS,
+    name: "LASTARC.ConditionHidden",
+    img: "icons/svg/mystery-man.svg"
+  });
+
   // Confusion: 60% chance each turn to attack the nearest ally instead
   // of acting normally. The roll names the nearest ally in sight (see
   // helpers/status-checks.mjs's checkConfusionStartOfTurn); the attack
@@ -803,12 +821,17 @@ Hooks.once("init", async () => {
 Hooks.once("ready", () => registerSummoningSocket());
 // Talent marks and damage over time on creatures the user doesn't own
 // go through the same GM relay (helpers/talent-marks.mjs).
-Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS, ...RIDING_GM_OPS, ...ACTOR_GM_OPS, ...AREA_GM_OPS }));
+Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS, ...RIDING_GM_OPS, ...ACTOR_GM_OPS, ...AREA_GM_OPS, ...FORCED_MOVEMENT_GM_OPS, ...PICKPOCKET_GM_OPS }));
 // Riding a pet or mount (helpers/riding.mjs), and Familiar's shared buffs (helpers/pets.mjs).
 registerRidingHooks();
 registerFamiliarHooks();
 // Attitudes tab, Keep as named NPC, and attitude cleanup (helpers/attitudes.mjs).
 Hooks.once("init", () => registerAttitudeSettings());
+Hooks.once("init", () => registerPickpocketSettings());
+registerPickpocketHooks();
+Hooks.once("init", () => registerLightSettings());
+registerLightHooks();
+registerStealthHooks();
 registerAttitudeHooks();
 // Sides: the Secret side picker and the charmed border (helpers/sides.mjs).
 registerSideHooks();
@@ -890,6 +913,20 @@ Hooks.on("updateActor", (actor, changed, options) => { toughnessOffer(actor, opt
 // registers a listener for a hook Item Piles fires itself once IT is
 // ready, so it's a no-op with the module not installed/active.
 registerItemPilesIntegration();
+
+// Movement (helpers/movement.mjs): each turn's speed budget, movement
+// types and the token ruler, on Foundry's own token movement.
+registerMovementHooks();
+// Occupied squares, Charge/Sprint/Disengage paths and Juke (helpers/movement-rules.mjs).
+registerMovementRuleHooks();
+// Pushes, pulls, falls, Gravity's landing, Teleport, Entangle's break free (helpers/forced-movement.mjs).
+registerForcedMovementHooks();
+// Movement talents (Waltz, Blitz, Strafe, No Escape, Fleche, Pinning Shot...) and Increase Speed (helpers/movement-talents.mjs).
+registerMovementTalentHooks();
+// Rough terrain: big creatures, terrain sources, Light-footed and Surefooted (helpers/terrain.mjs).
+registerTerrainHooks();
+// Climbable Surface regions: Athletics climb DCs, the Climbing status, falls (helpers/climbing.mjs).
+registerClimbingHooks();
 
 // Fight Defensively: movement past a shift (1 square) ends it.
 registerFightDefensivelyHooks();

@@ -64,6 +64,9 @@
       "lastResort": {},
       "starSign": {},
       "affliction": {}
+    },
+    "RegionBehavior": {
+      "climbSurface": {}
     }
   },
   "packs": [

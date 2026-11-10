@@ -59,6 +59,10 @@ export function encumbranceOf(actor, { bulkState = "normal", equippedArmor = [] 
  */
 export function isFlatFooted(actor) {
   if (["flatFooted", "petrified", "asleep"].some(id => actor?.statuses?.has(id))) return true;
+  // Climbing (Athletics, p.63): "considered to be flat-footed", except
+  // for a Cat Burglar (helpers/climbing.mjs).
+  if (actor?.statuses?.has("climbing")
+    && !actor.items?.some(i => ["talent", "technick", "classFeature"].includes(i.type) && isNamed(i, "Cat Burglar"))) return true;
   return (actor?.system?.encumbrance?.level ?? 0) >= 2;
 }
 

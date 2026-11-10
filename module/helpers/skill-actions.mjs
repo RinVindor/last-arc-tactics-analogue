@@ -34,6 +34,8 @@
  *    removes persistent conditions; once per 24 hours; not on yourself.
  *  - Treat Status (Medicine, medical kit): 8 hours, DC 20 (+5 per extra
  *    patient), clears every status that isn't a curse.
+ *  - Increase Speed (Ride, trained): helpers/movement-talents.mjs.
+ *  - Pickpocket (Stealth): helpers/pickpocket.mjs.
  * Treat Poison already has its own button on each poison effect.
  */
 
@@ -48,6 +50,9 @@ import { clearPersistentKnockout } from "./unconscious.mjs";
 import { talentCounterattack } from "./counterattacks.mjs";
 import { rollD20Contested, postD20Roll } from "../dice/core.mjs";
 import { LAST_ARC } from "./config.mjs";
+import { increaseSpeed } from "./movement-talents.mjs";
+import { pickpocket } from "./pickpocket.mjs";
+import { sneak, search, createDiversion } from "./stealth.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
@@ -399,5 +404,12 @@ export const SKILL_ACTIONS = {
   "Escape Bonds": escapeBonds,
   "First Aid": firstAid,
   "Intensive Care": intensiveCare,
-  "Treat Status": treatStatus
+  "Treat Status": treatStatus,
+  // Ride (helpers/movement-talents.mjs).
+  "Increase Speed": increaseSpeed,
+  "Pickpocket": pickpocket,
+  // Hiding and noticing (helpers/stealth.mjs).
+  "Sneak": sneak,
+  "Notice Targets": search,
+  "Create Diversion": createDiversion
 };

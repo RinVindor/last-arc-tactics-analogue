@@ -382,20 +382,8 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
       } else {
         notes.push(i18n(had ? "LASTARC.SpellConditionAlready" : "LASTARC.SpellConditionApplied", { name, status }));
       }
-      // Gravity: "If the target is actively flying, they must
-      // immediately land in the nearest available square(s)."
-      if (rule.status === "encumbered" && /actively flying, they must immediately land/i.test(spell.system.special ?? "")
-        && (targetActor.system?.speed?.fly ?? 0) > 0) {
-        notes.push(i18n("LASTARC.SpellConditionLand", { name }));
-      }
-      // Aqua Blast / Tidal Wave / Torrent: "moved 2 squares directly away
-      // from you, as well as an additional 2 squares for every 5 points by
-      // which your check beat their Fort Defence (maximum 6 squares)".
-      if (rule.push) {
-        const fort = defenceOf(targetActor, "fortitude");
-        const squares = Math.min(6, 2 + 2 * Math.floor(Math.max(0, rollTotal - (fort ?? rollTotal)) / 5));
-        notes.push(i18n("LASTARC.SpellConditionPush", { name, squares }));
-      }
+      // Gravity's landing and the water spells' pushes are carried out
+      // after the spell resolves (helpers/forced-movement.mjs).
     }
   }
   return notes;

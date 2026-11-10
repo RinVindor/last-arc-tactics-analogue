@@ -21,6 +21,8 @@ import { guardianBeast } from "../helpers/pets.mjs";
 import { offerMountedCombat } from "../helpers/riding.mjs";
 import { afterIncomingAttack, afterMeleeDamage } from "../helpers/guard-talents.mjs";
 import { feintDefenceShift, afterAttackFeint } from "../helpers/skill-actions.mjs";
+import { lightConcealment } from "../helpers/light.mjs";
+import { hiddenAttackShift } from "../helpers/stealth.mjs";
 
 /**
  * Play a JB2A (Jules & Ben's Animated Assets) animation for an item that
@@ -221,6 +223,21 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
   } else if (targetActor?.statuses?.has("concealed")) {
     concealmentPenalty = -2;
   }
+  // Lighting (helpers/light.mjs): a target in dim light or darkness has
+  // concealment or total concealment from an attacker whose senses don't
+  // see through it. The stronger source counts; they don't stack.
+  const lightNotes = [];
+  if (target && !isArea && (fixedDefence === null || fixedDefence === undefined)) {
+    const lit = lightConcealment(actor, target);
+    if (lit.penalty < concealmentPenalty) concealmentPenalty = lit.penalty;
+    if (lit.note) lightNotes.push(lit.note);
+  }
+  // Hiding (helpers/stealth.mjs): a target hidden from the attacker has
+  // total concealment; an attacker hidden from its target makes it
+  // flat-footed against this attack.
+  const unseen = (target && !noTarget) ? hiddenAttackShift(actor, target) : { defence: 0, concealment: 0, notes: [] };
+  if (!isArea && unseen.concealment < concealmentPenalty) concealmentPenalty = unseen.concealment;
+  lightNotes.push(...unseen.notes);
 
   // Additional Traits (Chapter 16): Blindsense ("suffers no penalties to
   // attack rolls or skill checks against targets with total
@@ -241,6 +258,8 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
   // Expert Shot (Hunter): "Your ranged attacks now ignore concealment,
   // except for total concealment."
   if (ignoreConcealment && concealmentPenalty === -2) concealmentPenalty = 0;
+  // "Area effects ignore concealment" (p.169).
+  if (isArea) concealmentPenalty = 0;
 
   // Provoke / Vendetta: a provoked attacker takes -5 (-2) against the provoker's allies.
   const provoked = provokePenalty(actor, targetActor);
@@ -298,7 +317,7 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
   const feintShift = fixed ? { value: 0, notes: [] } : feintDefenceShift(actor, targetActor);
   const targetDefence = fixed
     ? fixedDefence
-    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) + aeonBonus + cover.value + sacredShield + huntersMark.defence + feintShift.value : null);
+    : (realDefence !== null ? realDefence + defenceBonus + proneAdjustment + guardianForceBonus(targetActor) + aeonBonus + cover.value + sacredShield + huntersMark.defence + feintShift.value + unseen.defence : null);
 
   let outcome = "unknown";
   // Gear can widen the critical/combo range (e.g. 19-20) — see
@@ -323,7 +342,7 @@ export async function resolveAttackRoll({ actor = null, skillTotal = 0, modifier
     if (fixedDefence === null) await afterAttackFeint(actor, targetActor);
   }
 
-  return { roll, natural, outcome, targetDefence, target, concealmentPenalty, rerolledOnes, provoked, cover, huntersMark, assistNotes: [...assist.notes, ...feintShift.notes], helpless };
+  return { roll, natural, outcome, targetDefence, target, concealmentPenalty, rerolledOnes, provoked, cover, huntersMark, assistNotes: [...assist.notes, ...feintShift.notes, ...lightNotes], helpless };
 }
 
 /** Chat note for a target's cover, or "". */

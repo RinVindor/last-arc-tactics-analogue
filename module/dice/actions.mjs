@@ -20,6 +20,10 @@ import { disableTrapCheck, pickTrap, disableTrap } from "../helpers/traps.mjs";
 import { afterAssistAction, aidAnotherCheck, coupDeGraceRefusedReason, coupDeGrace, sprint, aim, disarmOutcome } from "../helpers/combat-assist.mjs";
 import { quickDrawCategory, drainBloodRefusedReason, drainBlood, pinTarget } from "../helpers/minor-rules.mjs";
 import { SKILL_ACTIONS } from "../helpers/skill-actions.mjs";
+import { stealthAfterAction } from "../helpers/stealth.mjs";
+import { movementForAction } from "../helpers/movement.mjs";
+import { breakableSpellEffects, breakFreeFromSpell } from "../helpers/forced-movement.mjs";
+import { movementActionRefusal } from "../helpers/movement-rules.mjs";
 
 /**
  * Roll the mechanical check behind a combat action Item that has its
@@ -179,15 +183,21 @@ export async function useCombatAction(action) {
   if (skillAction) {
     if (!checkActionLimit(actor, action.system.category)) return false;
     const used = await skillAction(actor, action.name);
+    // Anything but moving, sneaking or interacting ends Invisibility and Vanish (helpers/stealth.mjs).
+    if (used) await stealthAfterAction(actor, action.name);
     if (used && action.system.provokesCounterattack) {
       await promptForActor(actor, game.i18n.format("LASTARC.CounterattackReasonAction", { name: actor.name, action: action.name }));
     }
     return !!used;
   }
   const isCounter = isNamed(action, "Counterattack") || isNamed(action, "Activate Trap");
+  // Movement actions that can't be taken right now ("You cannot shift while prone").
+  const movementRefusal = movementActionRefusal(actor, action);
+  if (movementRefusal) { ui.notifications?.warn(movementRefusal); return false; }
   // Quick Draw: draw or sheathe as a minor action, a hidden weapon as a secondary.
   const category = quickDrawCategory(actor, action) ?? action.system.category;
   if (!checkActionLimit(actor, isCounter ? "reaction" : category, { counterattack: isCounter })) return false;
+  if (!isCounter) await stealthAfterAction(actor, action.name);
 
   // Counterattack (a reaction): roll it against the current target with
   // a weapon the actor picks, counted against this turn's allowance.
@@ -197,6 +207,8 @@ export async function useCombatAction(action) {
   if (isNamed(action, "Activate Trap")) return activateTrapCurrentTarget(actor);
 
   // Break Free (p.162): a "Break Free" action item ends grabs.
+  // Break Free also ends Entangle and spells like it (helpers/forced-movement.mjs).
+  if (isNamed(action, "Break Free") && !actor.statuses?.has("grabbed") && breakableSpellEffects(actor).length) return breakFreeFromSpell(actor);
   if (isNamed(action, "Break Free")) return breakFree(actor);
   // Grab: "a single creature up to one size category larger than you".
   if (isNamed(action, "Grab")) {
@@ -241,7 +253,7 @@ export async function useCombatAction(action) {
   }
 
   // Aim's own minor action doesn't disrupt the aim it builds.
-  const spent = await actor.spendAction(category, { aim: isNamed(action, "Aim") });
+  const spent = await actor.spendAction(category, { aim: isNamed(action, "Aim"), attack: isNamed(action, "Attack with a Weapon") });
 
   if (!spent) {
     ui.notifications?.warn(
@@ -254,6 +266,9 @@ export async function useCombatAction(action) {
   // unless you have Brawler I, Stand Up, Use Item from Inventory...)
   // offer every threatening creature a counterattack.
   await grantNonProvokingMovement(actor, action.name);
+  // Move, Crawl, Shift, Disengage, Charge and Sprint pay for this turn's
+  // movement (helpers/movement.mjs).
+  await movementForAction(actor, action);
   if (action.system.provokesCounterattack && !(isNamed(action, "Grab") && hasFeature(actor, "Brawler I"))) {
     await promptForActor(actor, game.i18n.format("LASTARC.CounterattackReasonAction", { name: actor.name, action: action.name }));
   }

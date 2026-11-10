@@ -55,6 +55,7 @@ import { onTarget, placeMark, marksOn, clearMarks, actorsInPlay, sameSide, dista
 import { rollBlock, blockRefusedReason, onSuccessfulDefence, rollD20Contested, postD20Roll } from "../dice.mjs";
 import { grantTempHp, expireTempHp } from "./temp-hp.mjs";
 import { offerPanache } from "./class-feature-actions.mjs";
+import { volteAfterParry, beatRushApproach } from "./movement-talents.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -246,6 +247,8 @@ export async function afterParry(actor, incoming) {
   if (!hasTalent(actor, "Riposte") || incoming?.ranged) return;
   const attacker = incoming?.attackerUuid ? await fromUuid(incoming.attackerUuid) : null;
   if (attacker) await offerTalentCounter(actor, attacker, "Riposte", { sourceKind: "swordKnife" });
+  // Volte: move up to 2 squares after the parry (helpers/movement-talents.mjs).
+  await volteAfterParry(actor, incoming);
 }
 
 /** Reprise: a Riposte that hit gives back a use of Trompement. */
@@ -268,6 +271,8 @@ export async function afterOwnBlock(actor, incoming, blocked) {
         note: i18n("LASTARC.CounterNoteBeatRush", { name: actor.name, attacker: attacker.name }),
         talentUse: { key: "beatRush", per: "turn", talent: "Beat Rush" }
       });
+      // "Move up to your speed towards the opponent" first (helpers/movement-talents.mjs).
+      await beatRushApproach(actor, attacker);
     }
   }
   if (!blocked && incoming?.spell && hasTalent(actor, "Negate Spell")) {
