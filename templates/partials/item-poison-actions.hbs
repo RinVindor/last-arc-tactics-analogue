@@ -27,6 +27,10 @@
 {{#if (eq item.system.category "relic")}}
 <a data-action="itemStudyRelic" title="{{localize 'LASTARC.RelicStudy'}}"><i class="fa-solid fa-book-open"></i></a>
 {{/if}}
+{{! Light sources (p.246): light or put out a candle, torch or lantern. }}
+{{#if item.isLightSource}}
+<a data-action="itemToggleLight" class="{{#if item.system.light.lit}}active{{/if}}" title="{{#if item.system.light.lit}}{{localize 'LASTARC.LightPutOutTooltip'}}{{else}}{{localize 'LASTARC.LightLitTooltip'}}{{/if}}"><i class="fa-solid fa-fire{{#if item.system.light.lit}}-flame-curved{{/if}}"></i></a>
+{{/if}}
 {{! Traps and Hazards (Chapter 14): rolls against every targeted token. }}
 {{#if (or (eq item.system.category "trap") (eq item.system.category "hazard"))}}
 <a data-action="itemTriggerTrap" title="{{localize 'LASTARC.TrapTrigger'}}"><i class="fa-solid fa-burst"></i></a>

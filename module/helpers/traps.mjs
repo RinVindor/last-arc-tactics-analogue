@@ -59,9 +59,9 @@ async function setTrapState(item, state) {
   await holder.setFlag(SYS(), STATE_FLAG, all);
 }
 
-/** Passive Perception: an NPC's printed value, otherwise 10 + Perception. */
+/** Passive Perception: an NPC's or beast's printed value, otherwise 10 + Perception. */
 export function passivePerceptionOf(actor) {
-  if (actor?.type === "npc") return Number(actor.system?.npc?.passivePerception ?? 10);
+  if (["npc", "beast"].includes(actor?.type)) return Number(actor.system?.npc?.passivePerception ?? 10);
   return 10 + (Number(actor?.system?.skills?.perception?.total) || 0);
 }
 

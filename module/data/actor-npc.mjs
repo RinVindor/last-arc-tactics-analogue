@@ -55,6 +55,12 @@ export default class LastArcNpcData extends LastArcCharacterData {
       source.details ??= {};
       source.details.ethos = source.npc.ethos;
     }
+    // NPCs and beasts made by the statblock macros before the Steal
+    // field existed kept their Steal line only in the biography.
+    if (source.npc && !source.npc.steal && typeof source.details?.biography === "string") {
+      const m = source.details.biography.match(/<strong>Steal:<\/strong>\s*([^<]*)/);
+      if (m) source.npc.steal = m[1].replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").trim();
+    }
     return super.migrateData(source);
   }
 
@@ -65,7 +71,10 @@ export default class LastArcNpcData extends LastArcCharacterData {
       cr: new StringField({ required: true, initial: "1" }),
       xpReward: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
       classLevels: new StringField({ required: true, initial: "" }),
-      passivePerception: new NumberField({ required: true, integer: true, initial: 10 })
+      passivePerception: new NumberField({ required: true, integer: true, initial: 10 }),
+      // The book's Steal line, as printed ("Moondust (5%), Antidote
+      // (20%)"): what a pickpocket rolls d% against (helpers/pickpocket.mjs).
+      steal: new StringField({ required: true, initial: "" })
     });
 
     return schema;

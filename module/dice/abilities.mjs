@@ -17,6 +17,7 @@ import { performOptions, spendPerformOptions, afterPerformResolved, finaleBlocke
 import { isNamed } from "../helpers/item-keys.mjs";
 import { playItemAnimation, rollD20Contested, postD20Roll } from "./core.mjs";
 import { applyExplodingModifier, primaryDieFaces, damageResultNotes } from "./damage.mjs";
+import { markDanced } from "../helpers/movement-talents.mjs";
 
 /**
  * Use a bardic performance (Chapter 9): spends the configured action,
@@ -68,6 +69,8 @@ export async function rollPerformanceUse(performance, { skipDialog = false, pres
     );
     return null;
   }
+  // Waltz and Rolling Flurry key off a Perform Dance check (helpers/movement-talents.mjs).
+  if (system.method === "dance") await markDanced(actor);
   const talentOpts = await spendPerformOptions(actor, performance, rollOptions.extra ?? {});
 
   // Performing in a threatened area without performing defensively

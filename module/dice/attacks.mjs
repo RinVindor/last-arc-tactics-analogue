@@ -34,6 +34,12 @@ import { rollExplodingDamage, primaryDieFaces, rollWeaponDamage, damageResultNot
 import { rollAppliedPoisonAttack } from "./poison.mjs";
 import { ruseHalvesDamage } from "../helpers/skill-actions.mjs";
 import { ferociousGuardian } from "../helpers/quick-talents.mjs";
+import { chargeMovementNote } from "../helpers/movement-rules.mjs";
+import { endMoveForAction } from "../helpers/movement.mjs";
+import { acrobaticStrikeBonus, movementTalentsAfterAttack } from "../helpers/movement-talents.mjs";
+import { offerBullRush } from "../helpers/forced-movement.mjs";
+import { offerFreePickpocket } from "../helpers/pickpocket.mjs";
+import { attackerUnseenBy, revealOnAttack } from "../helpers/stealth.mjs";
 
 /**
  * Roll a Beast's Natural Attack (Chapter 16): "may use their horns,
@@ -85,6 +91,8 @@ export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false,
   if (isCounter && !canCounterattack(actor, { warn: true })) return null;
   const counterTarget = isCounter ? counterattackTargetRules(Array.from(game.user.targets)[0]?.actor ?? null) : { defenceBonus: 0, notes: [] };
   if (isCounter) await spendCounterattack(actor);
+  // By the book, attacking ends a move in progress unless you have Running Attack (helpers/movement.mjs).
+  else await endMoveForAction(actor, "primary", { attack: true });
 
   const naturalArgs = {
     actor,
@@ -230,6 +238,8 @@ export async function rollNaturalAttack(naturalAttackItem, { skipDialog = false,
     });
   }
 
+  // Attacking reveals a hidden beast (helpers/stealth.mjs).
+  await revealOnAttack(actor);
   return roll;
 }
 
@@ -661,9 +671,11 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
 
   // Talent options (helpers/talents.mjs). Backstab and Stab and Grab use
   // the dialog's own Flanking box, which is ticked from token positions.
-  // Being undetected or on high ground isn't tracked, so the player says so.
+  // Undetected: ticked when the attacker is hidden from its target
+  // (helpers/stealth.mjs); high ground stays the player's call.
   const hiddenShotTalents = ranged ? ["Deadly Range", "Ambuscade"].filter(n => hasTalent(actor, n)) : [];
-  if (hiddenShotTalents.length) extraOptions.push({ key: "hiddenShot", label: i18n("LASTARC.AtkOptHiddenShot"), hint: hiddenShotTalents.join(", ") });
+  const unseenByTarget = attackerUnseenBy(actor, Array.from(game.user.targets)[0] ?? null);
+  if (hiddenShotTalents.length) extraOptions.push({ key: "hiddenShot", label: i18n("LASTARC.AtkOptHiddenShot"), hint: hiddenShotTalents.join(", "), checked: unseenByTarget });
   const canDoubleHand = !ranged && ["one", "light"].includes(handedness) && hasTalent(actor, "Double Hand");
   if (canDoubleHand) extraOptions.push({ key: "doubleHand", label: i18n("LASTARC.AtkOptDoubleHand") });
   // Stab and Grab (Thief): a Light weapon attack on a flanked or flat-footed target, then a free pickpocket.
@@ -824,6 +836,15 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   const notes = [];
   let optionModifier = 0;
   if (charging) { optionModifier += chargeBonus; notes.push(i18n("LASTARC.AtkNoteCharge", { bonus: signed(chargeBonus) })); }
+  // Charge's movement (helpers/movement-rules.mjs): flag a charge with no
+  // Charge action, or fewer than 2 squares moved, for the GM.
+  const chargeWarning = charging ? chargeMovementNote(actor) : null;
+  if (chargeWarning) notes.push(chargeWarning);
+  // By the book, attacking ends a move in progress unless you have Running Attack.
+  if (!isCounter) await endMoveForAction(actor, "primary", { attack: true });
+  // Acrobatic Strike: +2 against a creature juked past this turn (helpers/movement-talents.mjs).
+  const acrobaticStrike = ranged ? 0 : acrobaticStrikeBonus(actor, firstTarget);
+  if (acrobaticStrike) { optionModifier += acrobaticStrike; notes.push(i18n("LASTARC.AtkNoteAcrobaticStrike", { bonus: signed(acrobaticStrike) })); }
   if (opt.fightDefensively) {
     optionModifier += fightDefPenalty;
     notes.push(i18n("LASTARC.AtkNoteFightDefensively", { penalty: signed(fightDefPenalty), ref: fightDefRef }));
@@ -1033,6 +1054,11 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
 
   // Snipe: a Stealth check to stay hidden right after this attack takes -10.
   if (ranged) await actor.setFlag(game.system.id, "rangedAttackThisTurn", true);
+  // Attacking reveals a hidden attacker to everyone in sight and ends
+  // Invisibility and Vanish; after a ranged attack, a Snipe button
+  // (helpers/stealth.mjs).
+  const unseenTargets = new Set(results.filter(r => attackerUnseenBy(actor, r.target)).map(r => r.target));
+  await revealOnAttack(actor, { ranged });
 
   // Charging and fighting defensively last until the start of your next turn.
   if (charging) await applyTurnEffect(actor, "charging", i18n("LASTARC.TurnEffectCharging"), -2);
@@ -1151,7 +1177,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     if (r.target?.actor) hitActors.push(r.target.actor);
     // Bull Rush: a charge that hits may push the target back 1 square.
     const bullRush = charging ? bullRushNote(actor, r.target?.actor) : null;
-    if (bullRush) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>Bull Rush</strong><div class="attack-note">${foundry.utils.escapeHTML(bullRush)}</div></div>` });
+    // Bull Rush: the card carries a button that pushes the target back (helpers/forced-movement.mjs).
+    if (bullRush) offerBullRush(actor, r.target, bullRush);
     // Beatdown (Gladiator): a charge that hits may knock the target prone.
     const beatdown = charging ? await offerBeatdown(actor, r.target?.actor ?? null) : null;
     if (beatdown) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>Beatdown</strong><div class="attack-note">${beatdown}</div></div>` });
@@ -1174,7 +1201,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     // creature that hasn't acted yet this combat.
     const backstab = backstabApplies({
       actor, weapon, ranged, singleTarget: results.length === 1 && !cleaving && !volley,
-      flanked, hidden: hiddenShot, targetActor: r.target?.actor ?? null
+      // A target that can't see the attacker is flat-footed against it (helpers/stealth.mjs).
+      flanked: flanked || unseenTargets.has(r.target), hidden: hiddenShot, targetActor: r.target?.actor ?? null
     });
     const openingShot = ranged && hasTalent(actor, "Opening Shot") && hasNotActedYet(r.target);
     // Lacerate needs the Backstab to beat Fort as well as Ref.
@@ -1196,10 +1224,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
       const note = await offerBackstabStatus(actor, r.target.actor);
       if (note) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>Backstab</strong><div class="attack-note">${note}</div></div>` });
     }
-    if (stabAndGrab && r.target) {
-      ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>Stab and Grab</strong><div class="attack-note">${
-        i18n("LASTARC.TalentStabAndGrabPickpocket", { name: r.target.name })}</div></div>` });
-    }
+    // Stab and Grab: the free pickpocket, as a button on its own card (helpers/pickpocket.mjs).
+    if (stabAndGrab && r.target) await offerFreePickpocket(actor, r.target);
 
     // Injury Poison (Chapter 7): "attack and contracted via damage or
     // contact" — a weapon this hit was made with may be carrying an
@@ -1211,6 +1237,9 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   }
   const gorefeastNote = await gorefeast(actor, hitActors, cleaving);
   if (gorefeastNote) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${gorefeastNote}</div></div>` });
+
+  // Rolling Flurry, Strafing Fire, Pinning Shot, Fleche (helpers/movement-talents.mjs).
+  await movementTalentsAfterAttack(actor, { weapon, ranged, outcome, results, areaAttack, charging, cleaving });
 
   // Whether it hit anything (Reprise refunds a use when a Riposte hits).
   roll.lastArcHit = hitActors.length > 0;

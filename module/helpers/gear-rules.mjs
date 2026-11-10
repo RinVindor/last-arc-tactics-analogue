@@ -157,6 +157,17 @@ export function hasFeature(actor, name) {
 }
 
 /**
+ * A racial trait (Dark Stalker, Light-footed...): an item of that name,
+ * or named in the race's description (as Child of Nature is read).
+ */
+export function hasRaceTrait(actor, name) {
+  if (hasFeature(actor, name) || hasItemNamed(actor, ["trait", "additionalTrait"], name)) return true;
+  const race = actor?.items?.find(i => i.type === "race");
+  const pattern = new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/-/g, "[-\\s]?"), "i");
+  return !!race && pattern.test(race.system?.description ?? "");
+}
+
+/**
  * How many unlocked ranks of a ranked class feature ("Advolution 1", "Advolution 2") the actor has.
  * A loose feature item counts as its printed rank, so an NPC Codex actor
  * carrying only "Army of Darkness 5" is rank 5.

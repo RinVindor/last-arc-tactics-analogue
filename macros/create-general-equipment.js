@@ -3,7 +3,9 @@
  * -----------------------------------------------------------------------
  * Creates the rest of the Chapter 7 stat tables not covered by "Create
  * Equipment" (which handles Weapons/Armour/Shields/Instruments/
- * Accessories/Prosthetics/Ammunition): General Equipment (10 kits/tools),
+ * Accessories/Prosthetics/Ammunition): General Equipment (10 kits/tools,
+ * plus the Light Source table's Candle, Torch and Lantern, p.246, which
+ * print no price or Bulk, so both are 0 for the GM to set),
  * Resource Items (45 crafting ingredients), Spell Scrolls (76, across the
  * 5 Magick colors), Orchestral Scores (15), Potions (20), and Poisons
  * (10) — 176 items in all. Mounts are NOT covered (a live creature/
@@ -142,6 +144,69 @@
   }
 
   const ENTRIES = [
+  {
+    "folder": [
+      "General Equipment"
+    ],
+    "item": {
+      "name": "Candle",
+      "type": "gear",
+      "img": "icons/svg/light.svg",
+      "system": {
+        "description": "<p>Light Source (p.246): visibility 1 square, 4 hours.</p>",
+        "quantity": 1,
+        "bulk": 0,
+        "price": 0,
+        "containerId": "",
+        "dividerId": "",
+        "category": "light",
+        "availability": "common",
+        "light": { "radius": 1, "hours": 4, "lit": false, "burnLeft": 0 }
+      }
+    }
+  },
+  {
+    "folder": [
+      "General Equipment"
+    ],
+    "item": {
+      "name": "Torch",
+      "type": "gear",
+      "img": "icons/svg/light.svg",
+      "system": {
+        "description": "<p>Light Source (p.246): visibility 4 squares, 2 hours.</p>",
+        "quantity": 1,
+        "bulk": 0,
+        "price": 0,
+        "containerId": "",
+        "dividerId": "",
+        "category": "light",
+        "availability": "common",
+        "light": { "radius": 4, "hours": 2, "lit": false, "burnLeft": 0 }
+      }
+    }
+  },
+  {
+    "folder": [
+      "General Equipment"
+    ],
+    "item": {
+      "name": "Lantern",
+      "type": "gear",
+      "img": "icons/svg/light.svg",
+      "system": {
+        "description": "<p>Light Source (p.246, Lamp/Lantern): visibility 6 squares, 12 hours.</p>",
+        "quantity": 1,
+        "bulk": 0,
+        "price": 0,
+        "containerId": "",
+        "dividerId": "",
+        "category": "light",
+        "availability": "common",
+        "light": { "radius": 6, "hours": 12, "lit": false, "burnLeft": 0 }
+      }
+    }
+  },
   {
     "folder": [
       "General Equipment"

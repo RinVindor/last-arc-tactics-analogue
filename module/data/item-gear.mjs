@@ -133,6 +133,19 @@ export default class LastArcGearData extends LastArcItemBaseData {
       }))
     });
 
+    // ----- Light sources (Chapter 13, Visibility, p.246) -----
+    // `radius` is the book's visibility in squares (0 = not a light
+    // source; Candle, Torch, Lamp and Lantern fill theirs in by name) and
+    // `hours` its burn time. `lit` lights the bearer's token, and
+    // `burnLeft` is the world-time seconds left on the one burning — see
+    // helpers/light.mjs.
+    schema.light = new SchemaField({
+      radius: new NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+      hours: new NumberField({ required: true, initial: 0, min: 0 }),
+      lit: new BooleanField({ required: true, initial: false }),
+      burnLeft: new NumberField({ required: true, initial: 0, min: 0 })
+    });
+
     // ----- Traps and Hazards (Chapter 14, p.242-245) -----
     // Only meaningful for category "trap" or "hazard": the attack the
     // trap/hazard makes against every targeted token and the damage it

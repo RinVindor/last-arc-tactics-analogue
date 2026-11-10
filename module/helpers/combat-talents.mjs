@@ -44,6 +44,7 @@ import { hasTalent, setTalentState, talentState, talentUsesSpent, spendTalentUse
 import { applyTimedStatus, statusLabel } from "./spell-conditions.mjs";
 import { RANGE_BANDS, weaponRangeRow, rangeSquares } from "./cover-range.mjs";
 import { sizeIndex } from "./riding.mjs";
+import { grantMovement } from "./movement.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
@@ -461,6 +462,8 @@ async function useElusiveJump(item) {
   const squares = Math.floor((actor.system.speed?.land ?? 0) / 2);
   const flag = "nonProvokingSquares";
   if (squares > 0) await actor.setFlag(SYS(), flag, (actor.getFlag(SYS(), flag) ?? 0) + squares);
+  // The leap is its own movement, on top of what the turn has paid for (helpers/movement.mjs).
+  if (squares > 0 && key) await grantMovement(actor, squares, { source: item.name });
   return chat(actor, item.name, [i18n("LASTARC.TalentElusiveJump", { name: escape(actor.name), squares })]);
 }
 

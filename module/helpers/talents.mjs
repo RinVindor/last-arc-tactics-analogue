@@ -570,7 +570,11 @@ export const USABLE_TALENTS = {
     // Talents round 4 (helpers/combat-talents.mjs).
     "Blood Rite", "Adrenaline Rush", "Nature's Wrath", "Elusive Jump",
     // Affliction talents (helpers/affliction-talents.mjs).
-    "Death Sentence", "Vampyric Seduction"].map(name => [name, { key: name, per: null, action: null, custom: true }]))
+    "Death Sentence", "Vampyric Seduction",
+    // Movement talents (helpers/movement-talents.mjs).
+    "Waltz", "Blitz", "Strafe", "Accomplice", "Conspirator", "Fallback",
+    // Stealth talents (helpers/stealth.mjs).
+    "Vanish"].map(name => [name, { key: name, per: null, action: null, custom: true }]))
 };
 
 const PAID_DIE_STEPS = ["d4", "d6", "d8", "d10", "d12"];
@@ -597,7 +601,9 @@ export async function useTalent(item) {
     const { GUARD_TALENT_USES } = await import("./guard-talents.mjs");
     const { COMBAT_TALENT_USES } = await import("./combat-talents.mjs");
     const use = MARK_TALENT_USES[item.name] ?? SPELL_TALENT_USES[item.name] ?? PERFORM_TALENT_USES[item.name] ?? GUARD_TALENT_USES[item.name]
-      ?? COMBAT_TALENT_USES[item.name] ?? (await import("./affliction-talents.mjs")).AFFLICTION_TALENT_USES[item.name];
+      ?? COMBAT_TALENT_USES[item.name] ?? (await import("./affliction-talents.mjs")).AFFLICTION_TALENT_USES[item.name]
+      ?? (await import("./movement-talents.mjs")).MOVEMENT_TALENT_USES[item.name]
+      ?? (await import("./stealth.mjs")).STEALTH_TALENT_USES[item.name];
     return use?.(item) ?? null;
   }
   if (info.per && info.left <= 0) {

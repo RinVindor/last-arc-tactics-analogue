@@ -74,6 +74,11 @@ const ACTION_ICONS = {
   "First Aid": "skill-check",
   "Intensive Care": "skill-check",
   "Treat Status": "skill-check",
+  "Increase Speed": "skill-check",
+  "Pickpocket": "skill-check",
+  "Sneak": "skill-check",
+  "Notice Targets": "skill-check",
+  "Create Diversion": "skill-check",
   "Sprint": "sprint",
   "Block": "block",
   "Counterattack": "counterattack",
@@ -203,6 +208,16 @@ const ACTIONS = [
     description: "Move a number of squares up to your base speed (or your mount/vehicle's speed, if applicable)."
   },
   {
+    name: "Sneak",
+    category: "secondary",
+    description: "Made with your move, no extra action. You need cover or concealment to begin. One Stealth check (-5 after moving more than half your speed, -10 after more than your speed) against the Passive Perception of every creature that isn't your ally: you are hidden from each one you beat, and it doesn't see your token until it notices you (a Perception check when you come into its sight, or the Notice Targets action). Attacking or casting reveals you. Improved Stealth and Camouflage are applied."
+  },
+  {
+    name: "Create Diversion",
+    category: "secondary",
+    description: "Deception check against the Will Defence of every creature that isn't your ally and can see you. If it beats them all, you sneak as part of this action (you still need cover or concealment) even though they were aware of you."
+  },
+  {
     name: "Draw or Sheathe a Weapon",
     category: "secondary",
     description: "Draw or sheathe a weapon. Sheathing provokes a counterattack. With the Quick Draw technick, this is a minor action."
@@ -267,6 +282,11 @@ const ACTIONS = [
     category: "minor",
     description: "Move from standing to prone. An Acrobatics check lets you fall prone as a free action instead."
   },
+  {
+    name: "Increase Speed",
+    category: "minor",
+    description: "Ride (trained only), while mounted, once per turn. DC 20 Ride check (no Take 10): your mount's speed rises by 2 squares until the start of your next turn, +2 more for every 5 points over the DC. On a failure the mount moves -1 step on the Break Gauge; failing by 10 or more, the mount throws you off: you fall prone and take falling damage. As part of a sprint the extra speed is x4, but the mount moves -1 step on the Break Gauge afterwards."
+  },
 
   // ================= ALL-OUT ACTIONS =================
   {
@@ -278,6 +298,16 @@ const ACTIONS = [
     name: "Feint",
     category: "primary",
     description: "Deception check against a target within your reach, opposed by its Perception (-5 against non-humanoids). If it fails to beat yours, it's flat-footed against your next attack on it before the end of your next turn. Battuta: two minor actions with a sword or knife. Ruse and Trompement are offered after a successful feint."
+  },
+  {
+    name: "Pickpocket",
+    category: "primary",
+    description: "Stealth check against the Passive Perception +5 of a target within your reach (+5 for each earlier attempt on it in the last 24 hours; Rob Blind +2). Fail by 4 or less: nothing taken and it doesn't notice. Fail by 5 or more: nothing taken and it's alerted. Success: by the world setting, d% on its Steal list (the book) or a random item it carries that could be lifted. Swindle, Grand Scheme, Larceny, Cutpurse, Treasure Hunter and Thieves' Jambiya are applied."
+  },
+  {
+    name: "Notice Targets",
+    category: "primary",
+    description: "Perception check to find creatures hiding from you that you can see: each one you match or beat with your check (opposed by its Stealth, -5 if it has concealment or cover, -10 if total, and -5 for every 10 squares away) is revealed to you. Retrying against ones you missed is a minor action. Keen Scent ignores cover and concealment within 10 squares; Wide Scan lets you reroll."
   },
   {
     name: "Escape Bonds",

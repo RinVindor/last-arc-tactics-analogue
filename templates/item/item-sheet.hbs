@@ -677,6 +677,15 @@
     </div>
     {{/if}}
 
+    <div class="field-row" title="{{localize 'LASTARC.LightFieldsHint'}}">
+      <label>{{localize "LASTARC.LightRadius"}}</label>
+      <input type="number" class="narrow-input" name="system.light.radius" value="{{system.light.radius}}" min="0">
+      <label>{{localize "LASTARC.LightHours"}}</label>
+      <input type="number" class="narrow-input" name="system.light.hours" value="{{system.light.hours}}" min="0" step="any">
+      <label>{{localize "LASTARC.LightLitLabel"}}</label>
+      <input type="checkbox" name="system.light.lit" {{#if system.light.lit}}checked{{/if}}>
+    </div>
+
     {{#if (eq system.category "relic")}}
     <div class="field-row description" style="margin-top: 4px;">
       <label>{{localize "LASTARC.RelicHint"}}</label>

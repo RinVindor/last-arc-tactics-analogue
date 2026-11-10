@@ -1,4 +1,5 @@
 import { buildDetectionModeEntries, LAST_ARC_DETECTION_MODE_ID_SET } from "../helpers/detection-modes.mjs";
+import { applyTokenSensesAndLight } from "../helpers/light.mjs";
 
 /**
  * Extends the base TokenDocument only to keep a token's own
@@ -42,6 +43,14 @@ export default class LastArcTokenDocument extends TokenDocument {
       // rendering entirely — worst case, this token just falls back to
       // whatever detection modes were already configured on it.
       console.warn("Last Arc | Failed to sync Chapter 16 detection modes for token", this.name, err);
+    }
+
+    // Dark Vision / Low-light Vision and a lit torch or lantern
+    // (helpers/light.mjs), derived the same way.
+    try {
+      applyTokenSensesAndLight(this);
+    } catch (err) {
+      console.warn("Last Arc | Failed to apply senses and carried light for token", this.name, err);
     }
   }
 }

@@ -30,6 +30,7 @@
 import { neverFlatFootedBeforeActing } from "./class-features.mjs";
 import { SURPRISE_TURN_FLAG } from "./action-limits.mjs";
 import { areEnemies } from "./sides.mjs";
+import { surpriseAwareness, AWARE_FLAG } from "./stealth.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 /** On an actor: {combatId, untilRound} for the Flat-Footed this module added. */
@@ -67,6 +68,9 @@ export async function startCombatAwareness(combat) {
   // before the round-1 update), so it is set up here, not by
   // startOfTurnAwareness.
   const firstId = turns[0]?.id;
+  // Determining Awareness: surprised defenders roll Perception against
+  // the attackers that sneaked (helpers/stealth.mjs).
+  const awareness = await surpriseAwareness(combat);
   for (const { combatant, actor } of entries) {
     const surprised = !!actor.statuses?.has("surprised");
     const first = combatant.id === firstId;
@@ -80,6 +84,10 @@ export async function startCombatAwareness(combat) {
       const allowed = (attackerIdx.length && myIdx < Math.min(...attackerIdx)) ? "single" : "none";
       await actor.setFlag(SYSTEM_ID, SURPRISE_FLAG, { combatId: combat.id, allowed });
       if (first) await surpriseTurn(actor, allowed, `${combat.id}.1.0`);
+      const aware = awareness.get(combatant.id);
+      if (aware?.awareOf.length) await actor.setFlag(SYSTEM_ID, AWARE_FLAG, { combatId: combat.id, of: aware.awareOf });
+      // Beat every attacker's Stealth and acts before them all: not flat-footed.
+      if (aware?.aware) continue;
     }
     if (first && !surprised) continue;
     // Alertness (Shikari): "never considered flat-footed before acting in combat, including surprise attacks".
@@ -104,6 +112,7 @@ export async function startOfTurnAwareness(combat, actor) {
   if (flat && (flat.combatId !== combat.id || combat.round >= flat.untilRound)) {
     if (actor.statuses?.has("flatFooted")) await actor.toggleStatusEffect("flatFooted", { active: false });
     await actor.unsetFlag(SYSTEM_ID, ROUND_ONE_FLAG);
+    if (actor.getFlag(SYSTEM_ID, AWARE_FLAG)) await actor.unsetFlag(SYSTEM_ID, AWARE_FLAG);
   }
   const surprise = actor.getFlag(SYSTEM_ID, SURPRISE_FLAG);
   if (!surprise) return;
@@ -136,6 +145,7 @@ export async function endCombatAwareness(combat) {
       if (actor.statuses?.has("flatFooted")) await actor.toggleStatusEffect("flatFooted", { active: false });
       await actor.unsetFlag(SYSTEM_ID, ROUND_ONE_FLAG);
     }
+    if (actor.getFlag(SYSTEM_ID, AWARE_FLAG)) await actor.unsetFlag(SYSTEM_ID, AWARE_FLAG);
     if (actor.getFlag(SYSTEM_ID, SURPRISE_FLAG)?.combatId === combat.id) {
       await actor.unsetFlag(SYSTEM_ID, SURPRISE_FLAG);
       if (actor.getFlag(SYSTEM_ID, SURPRISE_TURN_FLAG)) await actor.unsetFlag(SYSTEM_ID, SURPRISE_TURN_FLAG);

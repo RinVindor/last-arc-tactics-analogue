@@ -36,6 +36,7 @@
 
 import { LAST_ARC } from "./config.mjs";
 import { PHYSICAL_TYPES, hasFeature } from "./gear-rules.mjs";
+import { spellEffectMovementFlags } from "./forced-movement.mjs";
 
 const FLAG = "spellEffect";
 const ADD = 2;
@@ -184,7 +185,7 @@ function groupFor(spell, stacksWith) {
  * Put (or refresh) one spell effect on a target. Runs on the target's
  * owner: LastArcActor#applySpellEffect relays it through the GM.
  * @param {Actor} actor
- * @param {object} data  { name, img, changes, flag }
+ * @param {object} data  { name, img, changes, flag, statuses? }
  */
 export async function createSpellEffect(actor, data) {
   const flag = game.system.id;
@@ -195,6 +196,8 @@ export async function createSpellEffect(actor, data) {
     name: data.name,
     img: data.img || "icons/svg/aura.svg",
     changes: data.changes,
+    // Invisibility's Concealed (helpers/stealth.mjs): ends with the effect.
+    statuses: data.statuses ?? [],
     flags: { [flag]: { [FLAG]: data.flag } }
   }]);
 }
@@ -222,6 +225,9 @@ export async function applySpellEffects({ caster, spell, tier, rollTotal, hits, 
         group, spell: spell.name, school: spell.system?.school ?? null, caster: caster.uuid, until: rule.until, turns: rule.turns,
         // "May be dispelled" (helpers/dispel.mjs).
         dispellable: /\b(?:may|can) be dispelled\b/i.test(spell.system?.special ?? ""),
+        // Whirlwind's prone when it ends; Entangle's break-free check
+        // (helpers/forced-movement.mjs).
+        ...spellEffectMovementFlags(tier?.label ?? "", caster, spell, rollTotal),
         dr: dr ? { value: dr.value, category: dr.category, shrinks: drShrinks } : null
       };
       const name = `${spell.name} (${summary(rule.mods)})`;

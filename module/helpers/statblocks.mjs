@@ -221,7 +221,7 @@ export async function createStatBlockActors(entries, { kind, folderName, source 
       system: {
         attributes: Object.fromEntries(Object.entries(e.attributes).map(([k, v]) => [k, { value: v - (attrAdjust[k] ?? 0) }])),
         details: { size: (SIZE_TABLE[e.size] ?? SIZE_TABLE.Medium).key, ethos: e.ethos ?? "", biography: bio },
-        npc: { cr: String(e.cr), xpReward: e.xp ?? 0, passivePerception: e.pp ?? 10 },
+        npc: { cr: String(e.cr), xpReward: e.xp ?? 0, passivePerception: e.pp ?? 10, steal: e.steal ?? "" },
         speed: e.speed,
         damageAffinities: e.damageAffinities ?? {},
         statusImmunities: Object.fromEntries((e.statusImmunities ?? []).map(id => [id, true])),

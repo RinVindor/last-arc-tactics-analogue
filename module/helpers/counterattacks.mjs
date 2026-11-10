@@ -22,15 +22,19 @@
  *  - Shift and Disengage: using either action lets that many squares of
  *    movement (1, or half land speed) pass without a prompt.
  *
- * Forced movement can't be told apart from a normal move, so movement
- * only prompts while it's the moving creature's own turn in the Combat
- * Tracker (pushes and pulls usually happen on someone else's turn). The
- * card is only an offer, so a GM can ignore it, and the world setting
- * "Counterattack Prompts" turns the cards off entirely.
+ * Every square left along the move's path counts, and each enemy whose
+ * area was left is offered one counterattack. Pushes and pulls made with
+ * the system's forced movement (helpers/forced-movement.mjs) never
+ * prompt; other movement only prompts while it's the moving creature's
+ * own turn in the Combat Tracker (or its rider's). The card is only an
+ * offer, so a GM can ignore it, and the world setting "Counterattack
+ * Prompts" turns the cards off entirely.
  */
 
 import { getActorToken, findThreateningTokens } from "./threat.mjs";
-import { squaresMoved } from "./fight-defensively.mjs";
+import { movingActor, isOwnTurn, movementState, gridUnit } from "./movement.mjs";
+import { movementPositions, ghostAt } from "./movement-paths.mjs";
+import { movedAtFullSpeed } from "./movement-rules.mjs";
 import { hasFeature, itemRules, featureRank } from "./gear-rules.mjs";
 import { hasAdditionalTrait } from "./additional-traits.mjs";
 import { rollWeaponAttack, rollNaturalAttack, rollShieldBash } from "../dice.mjs";
@@ -39,6 +43,8 @@ import { afterRiposte } from "./guard-talents.mjs";
 import { isFlatFooted } from "./encumbrance.mjs";
 import { hasCover } from "./cover-range.mjs";
 import { itemKey, slugKey } from "./item-keys.mjs";
+import { lightConcealment } from "./light.mjs";
+import { isHiddenFrom } from "./stealth.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 export const COUNTERATTACK_PROMPTS_SETTING = "counterattackPrompts";
@@ -224,6 +230,12 @@ function eligibleThreatener(threatActor, provokerActor) {
   if (!canCounterattack(threatActor)) return false;
   const senses = hasAdditionalTrait(threatActor, "blindsense") || hasAdditionalTrait(threatActor, "lifesense");
   if (!senses && (threatActor.statuses?.has("blinded") || provokerActor?.statuses?.has("totalConcealment"))) return false;
+  // Total darkness the threatener's senses don't see through (helpers/light.mjs).
+  const provokerToken = provokerActor?.getActiveTokens?.()?.[0] ?? null;
+  if (!senses && provokerToken && lightConcealment(threatActor, provokerToken).penalty <= -5) return false;
+  // Hidden from the threatener: total concealment (helpers/stealth.mjs).
+  const threatToken = threatActor?.getActiveTokens?.()?.[0] ?? null;
+  if (!senses && threatToken && isHiddenFrom(provokerActor, threatToken)) return false;
   return true;
 }
 
@@ -236,7 +248,7 @@ function eligibleThreatener(threatActor, provokerActor) {
  * @param {Array<{token: Token}>} [options.threats]  Threats to offer to (default: every creature threatening the token now).
  * @param {(actor: Actor) => boolean} [options.filter]  An extra condition on the threatening creature.
  */
-export async function promptCounterattacks(token, { reason, threats = null, filter = null, talent = null, sourceKind = null, flatFooted = false, talentUse = null, note = null, counterspell = true, counterspellOnly = false } = {}) {
+export async function promptCounterattacks(token, { reason, threats = null, filter = null, talent = null, sourceKind = null, flatFooted = false, talentUse = null, note = null, counterspell = true, counterspellOnly = false, move = null } = {}) {
   const tokenObj = token?.object ?? token;
   if (!tokenObj?.document || !promptsEnabled() || !currentTurnKey()) return null;
   const provokerActor = tokenObj.actor;
@@ -264,7 +276,9 @@ export async function promptCounterattacks(token, { reason, threats = null, filt
       provokerUuid: tokenObj.document.uuid,
       threatenerUuids: list.map(t => t.token.document.uuid),
       counterspellerUuids: casters.map(t => t.document.uuid),
-      talent, sourceKind, flatFooted, talentUse
+      talent, sourceKind, flatFooted, talentUse,
+      // A move's card: the mover may try to juke (helpers/movement-rules.mjs).
+      move
     } } }
   });
 }
@@ -413,39 +427,45 @@ export async function talentCounterattack(actor, targetToken, options = {}) {
 }
 
 export function registerCounterattackHooks() {
-  // Where the token started, measured on the client that moved it.
-  Hooks.on("preUpdateToken", (tokenDoc, changes, options) => {
-    if (!("x" in changes) && !("y" in changes)) return;
-    if (!game.combat?.started) return;
-    options.lastArcMovedFrom = { x: tokenDoc.x, y: tokenDoc.y, width: tokenDoc.width, height: tokenDoc.height };
-  });
-
-  Hooks.on("updateToken", async (tokenDoc, changes, options, userId) => {
-    const from = options.lastArcMovedFrom;
-    if (userId !== game.user.id || !from || !canvas?.ready || tokenDoc.parent !== canvas.scene) return;
-    if (options.teleport || options.lastArcForced) return;
+  // Leaving a threatened square anywhere along the path (not just where
+  // the move started) provokes, from each enemy whose area was left
+  // (user ruling, 2026-11-10). Measured on the client that moved the
+  // token, from Foundry's own record of the path.
+  Hooks.on("moveToken", async (tokenDoc, movement, operation, user) => {
+    if (user?.id !== game.user.id || !canvas?.ready || tokenDoc.parent !== canvas.scene) return;
+    if (operation?.teleport || operation?.lastArcForced) return;
+    if (["config", "paste", "undo"].includes(movement?.method)) return;
     const actor = tokenDoc.actor;
     if (!actor || actor.type === "vehicle") return;
-    // Voluntary movement happens on your own turn; anything else is
-    // taken to be forced movement, which never provokes.
-    const combatant = game.combat?.combatant;
-    if (!combatant || (combatant.tokenId !== tokenDoc.id && combatant.actor !== actor)) return;
+    // Voluntary movement happens on your own turn (or your rider's);
+    // anything else is taken to be forced movement, which never provokes.
+    if (!isOwnTurn(tokenDoc)) return;
+    const positions = movementPositions(tokenDoc, movement);
+    if (positions.length < 2) return;
 
-    const squares = squaresMoved({ x: from.x, y: from.y }, { x: tokenDoc.x, y: tokenDoc.y });
-    if (squares <= 0) return;
-    const free = actor.getFlag(SYSTEM_ID, NON_PROVOKING_FLAG) ?? 0;
-    if (free > 0 && actor.isOwner) {
-      await actor.setFlag(SYSTEM_ID, NON_PROVOKING_FLAG, Math.max(0, free - squares));
-      if (free >= squares) return;
+    const mover = movingActor(tokenDoc) ?? actor;
+    let free = mover.getFlag(SYSTEM_ID, NON_PROVOKING_FLAG) ?? 0;
+    const startFree = free;
+    const ignored = new Set(movementState(mover).ignoreThreatFrom ?? []);
+    const threats = new Map();
+    for (let i = 0; i < positions.length - 1; i++) {
+      // A teleport doesn't move out of a square.
+      if (positions[i + 1].teleport) continue;
+      // Shift and Disengage squares don't provoke.
+      if (free > 0) { free -= 1; continue; }
+      for (const t of findThreateningTokens(ghostAt(tokenDoc, positions[i]))) {
+        if (ignored.has(t.token.id) || threats.has(t.token.id)) continue;
+        threats.set(t.token.id, t);
+      }
     }
-
-    const ghost = {
-      document: { id: tokenDoc.id, x: from.x, y: from.y, width: from.width, height: from.height, disposition: tokenDoc.disposition, flags: tokenDoc.flags },
-      actor
-    };
-    const threats = findThreateningTokens(ghost);
-    if (!threats.length) return;
-    await promptCounterattacks(tokenDoc, { reason: i18n("LASTARC.CounterattackReasonMove", { name: tokenDoc.name }), threats });
+    if (free !== startFree && mover.isOwner) await mover.setFlag(SYSTEM_ID, NON_PROVOKING_FLAG, Math.max(0, free));
+    if (!threats.size) return;
+    const squares = (Number(movement?.passed?.cost) || 0) / gridUnit();
+    await promptCounterattacks(tokenDoc, {
+      reason: i18n("LASTARC.CounterattackReasonMove", { name: tokenDoc.name }),
+      threats: [...threats.values()],
+      move: { fullSpeed: movedAtFullSpeed(mover, squares) }
+    });
   });
 
   // Buttons for whichever threatening creatures this user controls.
