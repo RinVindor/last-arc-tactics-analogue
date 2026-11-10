@@ -9,9 +9,9 @@
  *    Friendly: that would make it fight on the party's side.
  *  - Starting attitude toward a character it meets (attitudes.mjs):
  *    Aggressive Hostile, Territorial and Defensive Unfriendly, Timid
- *    Indifferent, Helpful Friendly. A Helpful/x creature uses its second
- *    temperament against a character of an opposing ethos, read here as
- *    Good against Evil.
+ *    Indifferent, Helpful Friendly. Whether a Helpful/x creature turns
+ *    to its second temperament against an opposing ethos is left to the
+ *    GM (it can't be decided by code), so it starts Friendly.
  *
  * The book calls temperament "a generalization... not meant to be a hard
  * line", so these are only starting points. The GM can turn the
@@ -41,21 +41,6 @@ export function temperamentOf(actor) {
   return { temperament: item.system?.temperament ?? null, fallback: item.system?.fallback ?? null };
 }
 
-/** "good", "evil" or null, from an ethos name such as "Pure Good". */
-function goodOrEvil(actor) {
-  const ethos = String(actor?.system?.details?.ethos ?? "").toLowerCase();
-  if (/\bgood\b/.test(ethos)) return "good";
-  if (/\bevil\b/.test(ethos)) return "evil";
-  return null;
-}
-
-/** Whether two creatures have opposing ethos (Good against Evil). */
-export function opposingEthos(a, b) {
-  const x = goodOrEvil(a);
-  const y = goodOrEvil(b);
-  return !!x && !!y && x !== y;
-}
-
 /**
  * The attitude a creature starts with toward a character, from its
  * temperament, or null if it has none.
@@ -63,9 +48,7 @@ export function opposingEthos(a, b) {
 export function temperamentAttitudeStep(character, actor) {
   const t = temperamentOf(actor);
   if (!t?.temperament) return null;
-  let key = t.temperament;
-  if (key === "helpful" && t.fallback && opposingEthos(character, actor)) key = t.fallback;
-  return TEMPERAMENT_ATTITUDE[key] ?? null;
+  return TEMPERAMENT_ATTITUDE[t.temperament] ?? null;
 }
 
 export function registerTemperamentSettings() {
