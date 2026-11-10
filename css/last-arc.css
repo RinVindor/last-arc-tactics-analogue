@@ -2925,3 +2925,42 @@ button.summon-card:not(:disabled):hover {
   white-space: nowrap;
   cursor: help;
 }
+
+/* ---------- Attitudes tab (helpers/attitudes.mjs) ---------- */
+.last-arc .attitudes-visibility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.last-arc .attitude-list .attitude-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.last-arc .attitude-list .attitude-row select {
+  width: auto;
+  max-width: 11rem;
+}
+.last-arc .attitude-list .attitude-dead {
+  opacity: 0.6;
+}
+.last-arc .attitude-list .attitude-badge {
+  font-size: 0.7rem;
+  margin-left: 6px;
+  color: var(--la-text-muted);
+}
+.last-arc .attitude-list .attitude-dead-toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.last-arc .attitude-list .attitude-note-row {
+  list-style: none;
+  padding: 0 0 6px 40px;
+  border-bottom: 1px solid var(--la-border);
+}
+.last-arc .attitude-list .attitude-note-row input {
+  width: 100%;
+}

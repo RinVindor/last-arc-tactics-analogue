@@ -24,10 +24,10 @@
  */
 
 import { canCounterattack, spendCounterattack, currentTurnKey, COUNTERATTACK_PROMPTS_SETTING } from "./counterattacks.mjs";
+import { sideOf, areEnemies, SIDE } from "./sides.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 const CARD_FLAG = "trapActivationPrompt";
-const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
 
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const escape = (s) => (foundry.utils.escapeHTML ? foundry.utils.escapeHTML(String(s ?? "")) : String(s ?? ""));
@@ -54,11 +54,9 @@ const overlaps = (a, b) => [...a].some(k => b.has(k));
 /** Whether the holder's traps are meant for this creature. */
 function isTrapEnemy(holderDoc, moverDoc) {
   if (holderDoc.id === moverDoc.id || holderDoc.actor === moverDoc.actor) return false;
-  const h = holderDoc.disposition;
-  const m = moverDoc.disposition;
-  if (h === FRIENDLY) return m === HOSTILE;
-  if (h === HOSTILE) return m === FRIENDLY;
-  return true;
+  // A trap set by someone on no side (Neutral) catches anyone.
+  if (sideOf(holderDoc) === SIDE.NONE) return true;
+  return areEnemies(holderDoc, moverDoc);
 }
 
 function promptsEnabled() {

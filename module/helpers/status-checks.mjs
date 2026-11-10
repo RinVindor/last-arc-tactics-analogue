@@ -20,6 +20,7 @@
 import { hasAdditionalTrait } from "./additional-traits.mjs";
 import { hasItemNamed } from "./item-keys.mjs";
 import { getActorToken, squaresBetween } from "./threat.mjs";
+import { areAllies } from "./sides.mjs";
 
 const FLAG_DOOM_TURNS = "curseDoomTurnsRemaining";
 const FLAG_PARALYSIS_FLATFOOTED = "paralysisFlatFooted";
@@ -36,20 +37,20 @@ function sightBlocked(a, b) {
 }
 
 /**
- * The nearest ally a confused creature can see: a token with the same
- * disposition, not hidden or dead, with no wall blocking sight.
+ * The nearest ally a confused creature can see: a token on its side
+ * (helpers/sides.mjs; a Neutral creature has no allies), not hidden or
+ * dead, with no wall blocking sight.
  * @param {Actor} actor
  * @returns {Token|null} null when there's none, so it attacks itself
  */
 export function confusionTarget(actor) {
   const own = getActorToken(actor);
   if (!own || !canvas?.tokens?.placeables) return null;
-  const disposition = own.document.disposition;
   let best = null;
   let bestDistance = Infinity;
   for (const token of canvas.tokens.placeables) {
     if (token === own || !token.actor || token.actor === actor || token.document.hidden) continue;
-    if (token.document.disposition !== disposition || token.actor.statuses?.has("dead")) continue;
+    if (!areAllies(own, token) || token.actor.statuses?.has("dead")) continue;
     if (sightBlocked(own, token)) continue;
     const distance = squaresBetween(own, token);
     if (distance < bestDistance) {
@@ -91,8 +92,8 @@ export async function checkConfusionStartOfTurn(actor) {
 /**
  * Confusion (Chapter 13): "If the confused creature is attacked by an
  * ally and the attack roll beats both the creature's Ref and Will
- * Defence, this status effect is removed." An ally is a token with the
- * same disposition. "Beats" uses the same rule as a hit: the total
+ * Defence, this status effect is removed." An ally is a token on the
+ * same side (helpers/sides.mjs). "Beats" uses the same rule as a hit: the total
  * equals or exceeds the Defence.
  * @param {Actor} attacker
  * @param {Actor} targetActor
@@ -104,7 +105,7 @@ export async function confusionShakenOff(attacker, targetActor, total, refDefenc
   if (!targetActor?.statuses?.has("confused") || !attacker || attacker === targetActor) return false;
   const a = getActorToken(attacker);
   const t = getActorToken(targetActor);
-  if (!a || !t || a.document.disposition !== t.document.disposition) return false;
+  if (!a || !t || !areAllies(a, t)) return false;
   const will = Number(targetActor.system?.defences?.will?.total);
   if (!Number.isFinite(total) || !Number.isFinite(refDefence) || !Number.isFinite(will)) return false;
   if (total < refDefence || total < will) return false;

@@ -446,7 +446,9 @@ export async function askSituationalBonus(actor, skill, label, extraRules = []) 
   const rules = [...extraRules, ...situationalSkillRules(actor, skill)];
   if (!rules.length) return { value: 0, note: "", picked: [] };
   const escape = (s) => foundry.utils.escapeHTML(String(s ?? ""));
-  const boxes = rules.map((r, i) => `<label class="checkbox"><input type="checkbox" name="r${i}" ${r.checked ? "checked" : ""}> ${escape(r.source)}: ${Number(r.value) >= 0 ? "+" : ""}${Number(r.value)} ${escape(r.label)}</label>`).join("<br>");
+  // A rule with `noValue` is a choice rather than a modifier (Change Attitude).
+  const shown = (r) => (r.noValue ? "" : `${Number(r.value) >= 0 ? "+" : ""}${Number(r.value)} `);
+  const boxes = rules.map((r, i) => `<label class="checkbox"><input type="checkbox" name="r${i}" ${r.checked ? "checked" : ""}> ${escape(r.source)}: ${shown(r)}${escape(r.label)}</label>`).join("<br>");
   let picked;
   try {
     picked = await foundry.applications.api.DialogV2.prompt({
@@ -459,7 +461,7 @@ export async function askSituationalBonus(actor, skill, label, extraRules = []) 
   }
   if (!picked) return null;
   const value = picked.reduce((a, r) => a + (Number(r.value) || 0), 0);
-  const note = picked.length ? ` (${picked.map(r => `${r.source} ${Number(r.value) >= 0 ? "+" : ""}${Number(r.value)}`).join(", ")})` : "";
+  const note = picked.length ? ` (${picked.map(r => (r.noValue ? r.source : `${r.source} ${Number(r.value) >= 0 ? "+" : ""}${Number(r.value)}`)).join(", ")})` : "";
   return { value, note, picked };
 }
 

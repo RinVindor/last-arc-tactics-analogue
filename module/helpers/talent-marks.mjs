@@ -54,6 +54,7 @@ import { runAsGM } from "./summoning.mjs";
 import { rollD20Contested, postD20Roll } from "../dice.mjs";
 import { itemsNamed } from "./item-keys.mjs";
 import { effectiveGrip } from "./weapon-size.mjs";
+import { areAllies, areEnemies } from "./sides.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -124,17 +125,12 @@ export function actorsInPlay() {
 
 export function sameSide(a, b) {
   const ta = getActorToken(a), tb = getActorToken(b);
-  if (!ta || !tb) return false;
-  const da = ta.document.disposition;
-  return da !== CONST.TOKEN_DISPOSITIONS.NEUTRAL && da === tb.document.disposition;
+  return !!ta && !!tb && areAllies(ta, tb);
 }
 
 export function enemies(a, b) {
   const ta = getActorToken(a), tb = getActorToken(b);
-  if (!ta || !tb) return false;
-  const { FRIENDLY, HOSTILE } = CONST.TOKEN_DISPOSITIONS;
-  const da = ta.document.disposition, db = tb.document.disposition;
-  return (da === FRIENDLY && db === HOSTILE) || (da === HOSTILE && db === FRIENDLY);
+  return !!ta && !!tb && areEnemies(ta, tb);
 }
 
 /** Squares between two actors' tokens, or Infinity without a scene. */

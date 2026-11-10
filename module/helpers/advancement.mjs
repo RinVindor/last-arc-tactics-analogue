@@ -21,6 +21,8 @@
 
 export const MAX_LEVEL = 20;
 
+import { sideOf, SIDE } from "./sides.mjs";
+
 const i18n = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const escape = (s) => foundry.utils.escapeHTML?.(String(s ?? "")) ?? String(s ?? "");
 
@@ -119,9 +121,8 @@ function isDefeated(combatant) {
  */
 export async function awardCombatXp(combat) {
   if (!game.user.isGM || !combat) return null;
-  const HOSTILE = CONST.TOKEN_DISPOSITIONS?.HOSTILE ?? -1;
-  const disp = (c) => c.token?.disposition ?? 0;
-  const foes = combat.combatants.filter(c => c.actor && c.actor.type !== "character" && disp(c) === HOSTILE && isDefeated(c));
+  // Foes: the Hostile side, Secret tokens on it included (helpers/sides.mjs).
+  const foes = combat.combatants.filter(c => c.actor && c.actor.type !== "character" && c.token && sideOf(c.token) === SIDE.HOSTILE && isDefeated(c));
   const party = [...new Set(combat.combatants.map(c => c.actor)
     .filter(a => a?.type === "character" && a.hasPlayerOwner))];
   const total = foes.reduce((sum, c) => sum + creatureXp(c.actor), 0);

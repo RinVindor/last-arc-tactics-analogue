@@ -15,6 +15,7 @@ import { optionalRuleEnabled } from "../helpers/optional-rules.mjs";
 import { maxLastResorts, lastResortFormula, LAST_RESORT_USED_FLAG } from "../helpers/last-resorts.mjs";
 import { heroPointDialog } from "../helpers/hero-points.mjs";
 import { xpProgress, levelUp } from "../helpers/advancement.mjs";
+import { canSeeAttitudes, attitudeTabContext, activateAttitudeTab } from "../helpers/attitudes.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -330,6 +331,11 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     );
     context.mainTab = this.mainTab;
     context.isGM = game.user.isGM;
+    // Attitudes tab (helpers/attitudes.mjs): characters only, GM-only
+    // unless the GM shows it to the player.
+    context.showAttitudes = this.actor.type === "character" && canSeeAttitudes(this.actor);
+    if (this.tab === "attitudes" && !context.showAttitudes) context.tab = this.tab = "main";
+    if (context.showAttitudes && context.tab === "attitudes") context.attitudes = attitudeTabContext(this.actor);
     // XP to the next character level, and whether Level Up is ready (helpers/advancement.mjs).
     if (this.actor.type === "character") context.xpProgress = xpProgress(this.actor);
 
@@ -918,6 +924,8 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
    */
   _onRender(context, options) {
     super._onRender(context, options);
+
+    if (context.attitudes) activateAttitudeTab(this, this.element);
 
     // Skill field rows (Lore fields / Perform categories) save through
     // their own handler: system.skillFields is an array, which a plain

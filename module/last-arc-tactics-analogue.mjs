@@ -101,6 +101,9 @@ import { registerPetrifyHooks, checkPetrifyDeaths } from "./helpers/petrify.mjs"
 import { startOfTurnNaval } from "./helpers/naval.mjs";
 import { refreshOccupants } from "./helpers/vehicle-occupants.mjs";
 import { clearBloodRiteSteps } from "./helpers/combat-talents.mjs";
+import { registerAttitudeSettings, registerAttitudeHooks } from "./helpers/attitudes.mjs";
+import { registerSideHooks } from "./helpers/sides.mjs";
+import { registerTemperamentHooks } from "./helpers/temperament-defaults.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -804,6 +807,13 @@ Hooks.once("init", () => registerGMOps({ ...TALENT_GM_OPS, ...PET_GM_OPS, ...RID
 // Riding a pet or mount (helpers/riding.mjs), and Familiar's shared buffs (helpers/pets.mjs).
 registerRidingHooks();
 registerFamiliarHooks();
+// Attitudes tab, Keep as named NPC, and attitude cleanup (helpers/attitudes.mjs).
+Hooks.once("init", () => registerAttitudeSettings());
+registerAttitudeHooks();
+// Sides: the Secret side picker and the charmed border (helpers/sides.mjs).
+registerSideHooks();
+// NPC disposition and starting attitude from temperament (helpers/temperament-defaults.mjs).
+registerTemperamentHooks();
 // "Block for" buttons on Shield Ally cards (helpers/guard-talents.mjs).
 Hooks.once("init", () => registerGuardHooks());
 // Divine Intervention: an ally under a Bishop's oratory drops to 0 HP (helpers/perform-talents.mjs).
