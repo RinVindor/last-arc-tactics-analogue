@@ -34,6 +34,7 @@ import { isNamed } from "../helpers/item-keys.mjs";
 import { chainTargets } from "../helpers/area-options.mjs";
 import { manaBladeOptions, useManaBlade, itemSpellRule, castOnItem } from "../helpers/quick-talents.mjs";
 import { applySpellMovement, offerTeleport, isTeleportSpell, offerSpellBreakFree } from "../helpers/forced-movement.mjs";
+import { isZoneSpell, placeSpellZone } from "../helpers/spell-zones.mjs";
 import { areAllies } from "../helpers/sides.mjs";
 import { castIlluminate } from "../helpers/light.mjs";
 import { revealOnAttack, castInvisibility } from "../helpers/stealth.mjs";
@@ -669,6 +670,11 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
         moveNotes.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>` });
     }
     if (isTeleportSpell(spell)) await offerTeleport({ caster: actor, spell, tier: reachedTier, hits, selfTarget: !hits.length });
+    // Overgrowth: its briar as a region on the map (helpers/spell-zones.mjs).
+    if (isZoneSpell(spell)) {
+      const note = await placeSpellZone({ caster: actor, spell, tier: reachedTier });
+      if (note) await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><strong>${spell.name}</strong><div class="attack-note">${note}</div></div>` });
+    }
   }
 
   // Spell buffs and debuffs (helpers/spell-effects.mjs): bonuses,

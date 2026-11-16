@@ -37,6 +37,7 @@
 const ICON_DIR = "systems/last-arc-tactics-analogue/assets/icons";
 const ACTION_ICONS = {
   "Attack with a Weapon": "attack",
+  "Attack with an Improvised Weapon": "attack",
   "Cast a Spell": "cast",
   "Charge": "charge",
   "Disarm": "disarm",
@@ -59,6 +60,7 @@ const ACTION_ICONS = {
   "Standing Up": "stand",
   "Shift": "shift",
   "Disengage": "disengage",
+  "Juke": "move",
   "Interacting with an Item": "interact",
   "Retrieve a Stored Item": "retrieve",
   "Crawl": "crawl",
@@ -91,6 +93,11 @@ const ACTIONS = [
     name: "Attack with a Weapon",
     category: "primary",
     description: "Make a single attack against a target within your weapon's reach or range. You may attack with two weapons, each at a -10 penalty."
+  },
+  {
+    name: "Attack with an Improvised Weapon",
+    category: "primary",
+    description: "Make a single attack with an item not normally considered a weapon. The GM will be the final authority on allowing improvised weapons, their requirements for use, and the damage they deal."
   },
   {
     name: "Cast a Spell",
@@ -232,6 +239,11 @@ const ACTIONS = [
     name: "Shift",
     category: "secondary",
     description: "Move 1 square without provoking a counterattack. Cannot shift while prone."
+  },
+  {
+    name: "Juke",
+    category: "secondary",
+    description: "As part of your movement, a successful Acrobatics check allows you to move without provoking a counterattack."
   },
   {
     name: "Disengage",

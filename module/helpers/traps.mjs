@@ -39,6 +39,7 @@ import { untrainedRefusal } from "./skill-rules.mjs";
 import { applyTimedStatus, statusWordsIn } from "./spell-conditions.mjs";
 import { addPersistentSpellSteps } from "./spell-effects.mjs";
 import { getActorToken } from "./threat.mjs";
+import { pinUnderObject } from "./falling-objects.mjs";
 
 const SYS = () => game.system.id;
 /** On the trap's holder: { [trap item id]: "disarmed" | "broken" }. */
@@ -213,6 +214,8 @@ export async function triggerTrap(item, { targets = null } = {}) {
     if (damageText) lines.push(`<div class="attack-note">${damageText}</div>`);
     // Secondary effects land on a hit (traps say "nothing on miss").
     if (hit) for (const note of await applyTrapSecondary(item, actor, secondary)) lines.push(`<div class="attack-note">${escape(note)}</div>`);
+    // A falling object two or more sizes larger pins its target (helpers/falling-objects.mjs).
+    if (hit) for (const note of await pinUnderObject(item, actor)) lines.push(`<div class="attack-note">${note}</div>`);
   }
 
   // The full text, for anything the GM applies by hand (pins, cages, conditions).

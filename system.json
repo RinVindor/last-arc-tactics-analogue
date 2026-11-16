@@ -66,11 +66,15 @@
       "affliction": {}
     },
     "RegionBehavior": {
-      "climbSurface": {}
+      "climbSurface": {},
+      "waterArea": {},
+      "narrowSurface": {},
+      "hazardZone": {},
+      "damageZone": {}
     }
   },
   "packs": [
-    { "name": "races", "label": "Races & Sizes", "path": "packs/races", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "races", "label": "Races, Sizes & Ethos", "path": "packs/races", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
     { "name": "classes", "label": "Classes, Features & Talents", "path": "packs/classes", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
     { "name": "technicks", "label": "Technicks & Actions", "path": "packs/technicks", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
     { "name": "magic", "label": "Spells & Performances", "path": "packs/magic", "type": "Item", "system": "last-arc-tactics-analogue", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },

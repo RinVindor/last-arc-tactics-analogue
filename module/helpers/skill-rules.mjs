@@ -58,6 +58,28 @@ const TAKE_NOTES = {
   survival: "LASTARC.TakeNoteSurvival"
 };
 
+const TAKE_FILTERS = [];
+
+/**
+ * Narrow what a check may take for one roll: fn(actor, skill, options)
+ * returning a smaller list, or undefined to leave it (swimming,
+ * helpers/swimming.mjs).
+ */
+export function registerTakeFilter(fn) {
+  if (typeof fn === "function" && !TAKE_FILTERS.includes(fn)) TAKE_FILTERS.push(fn);
+  return fn;
+}
+
+/** What this check may take (Take 10 / 20), after the filters. */
+export function takeOptionsFor(actor, skill) {
+  let options = TAKE_OPTIONS[skill] ?? [];
+  for (const fn of TAKE_FILTERS) {
+    const narrowed = fn(actor, skill, options);
+    if (Array.isArray(narrowed)) options = narrowed;
+  }
+  return options;
+}
+
 /** Whether the actor is in a started combat. */
 export function inActiveCombat(actor) {
   return (game.combats?.contents ?? []).some(c => c.started && c.combatants.some(cb => cb.actor === actor || (actor?.id && cb.actorId === actor.id)));
@@ -93,7 +115,7 @@ export function untrainedNote(actor, skill, trained) {
  * @returns {Promise<number|null>} 0 to roll, 10 or 20 to take it, null if cancelled
  */
 export async function askTakeOption(actor, skill, label) {
-  const options = TAKE_OPTIONS[skill];
+  const options = takeOptionsFor(actor, skill);
   if (!options?.length || inActiveCombat(actor)) return 0;
   if (!game.settings.get(game.system.id, ROLL_OPTIONS_SETTING_KEY)) return 0;
   const note = TAKE_NOTES[skill] ? `<p>${i18n(TAKE_NOTES[skill])}</p>` : "";

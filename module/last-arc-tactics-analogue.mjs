@@ -103,6 +103,12 @@ import { registerForcedMovementHooks, FORCED_MOVEMENT_GM_OPS } from "./helpers/f
 import { registerMovementTalentHooks } from "./helpers/movement-talents.mjs";
 import { registerTerrainHooks } from "./helpers/terrain.mjs";
 import { registerClimbingHooks } from "./helpers/climbing.mjs";
+import { registerBreathHooks, startOfTurnBreath } from "./helpers/breath.mjs";
+import { registerSwimmingHooks } from "./helpers/swimming.mjs";
+import { registerBalancingHooks } from "./helpers/balancing.mjs";
+import { registerHazardZoneHooks, endOfTurnHazards, startOfTurnHazards } from "./helpers/hazard-zones.mjs";
+import { registerSpellZoneHooks, tickSpellZones, endEncounterSpellZones } from "./helpers/spell-zones.mjs";
+import { registerFallingObjectHooks } from "./helpers/falling-objects.mjs";
 import { registerTrapActivationHooks } from "./helpers/trap-activation.mjs";
 import { registerGrabHooks } from "./helpers/grab.mjs";
 import { registerJoiningCombatHooks, skipNewcomerTurn } from "./helpers/joining-combat.mjs";
@@ -927,6 +933,18 @@ registerMovementTalentHooks();
 registerTerrainHooks();
 // Climbable Surface regions: Athletics climb DCs, the Climbing status, falls (helpers/climbing.mjs).
 registerClimbingHooks();
+// Hold Breath and the Underwater status (helpers/breath.mjs).
+registerBreathHooks();
+// Water regions: swim checks, sinking (helpers/swimming.mjs).
+registerSwimmingHooks();
+// Narrow Surface regions: balance checks, half speed, falls (helpers/balancing.mjs).
+registerBalancingHooks();
+// Hazard regions: fire, smoke, storms, extreme heat and cold (helpers/hazard-zones.mjs).
+registerHazardZoneHooks();
+// Overgrowth's briar and the Damaging Zone behaviour (helpers/spell-zones.mjs);
+// pinned under a falling object (helpers/falling-objects.mjs).
+registerSpellZoneHooks();
+registerFallingObjectHooks();
 
 // Fight Defensively: movement past a shift (1 square) ends it.
 registerFightDefensivelyHooks();
@@ -1011,6 +1029,12 @@ async function startOfTurn(combat, actor) {
     await checkDoomCountdown(actor);
     await checkFastHealingStartOfTurn(actor);
   });
+  // Holding breath: count the turn, the Vit check, drowning (helpers/breath.mjs).
+  await step("breath", async () => startOfTurnBreath(actor));
+  // A storm's "cannot move until the start of their next turn" ends (helpers/hazard-zones.mjs).
+  await step("hazards", async () => startOfTurnHazards(actor));
+  // This caster's Overgrowth counts down (helpers/spell-zones.mjs).
+  await step("spell zones", async () => tickSpellZones(actor));
 }
 
 Hooks.on("updateCombat", async (combat, changed) => {
@@ -1130,6 +1154,8 @@ Hooks.on("updateCombat", async (combat, changed) => {
   await checkDrenchEndOfTurn(actor);
   await checkOilEndOfTurn(actor);
   await checkSleepEndOfTurn(actor);
+  // Fire, smoke and storms attack a creature that ends its turn in them (helpers/hazard-zones.mjs).
+  try { await endOfTurnHazards(combat, actor); } catch (err) { console.error(`Last Arc | hazards failed for ${actor.name}`, err); }
 });
 
 /**
@@ -1192,6 +1218,8 @@ Hooks.on("updateWorldTime", async (worldTime) => {
 
 Hooks.on("deleteCombat", async (combat) => {
   if (!game.user.isActiveGM) return;
+  // Spell zones (Overgrowth) end with the encounter (helpers/spell-zones.mjs).
+  if (combat.started) await endEncounterSpellZones();
   // Round-1 flat-footed and surprise that never got to come off.
   await endCombatAwareness(combat);
   // Offer the XP for the defeated enemies (helpers/advancement.mjs). Not awaited: it waits on the GM.
