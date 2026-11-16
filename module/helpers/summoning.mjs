@@ -361,7 +361,7 @@ export function summonLevelCap(actor, mode, { callOfTheWild = false } = {}) {
   return Math.max(0, cap);
 }
 
-/** World beast Actors in a mode's creature categories, up to a level, excluding live summons. */
+/** World beast Actors in a mode's creature categories, up to a level, excluding live summons and Aeon library actors. */
 export function getSummonableCreatures(actor, mode, { callOfTheWild = false } = {}) {
   const spec = CREATURE_SUMMONS[mode];
   if (!spec) return [];
@@ -370,7 +370,7 @@ export function getSummonableCreatures(actor, mode, { callOfTheWild = false } = 
   // Blood Pact (Warlock): infernals up to 2 levels above the limit.
   const infernalBonus = (mode === "darkness" && hasTalent(actor, "Blood Pact")) ? 2 : 0;
   return game.actors
-    .filter(a => a.type === "beast" && !a.getFlag(SYS(), "summoned"))
+    .filter(a => a.type === "beast" && !a.getFlag(SYS(), "summoned") && !a.getFlag(SYS(), "aeon"))
     .filter(a => categories.includes(getCreatureCategoryItem(a)?.system?.category))
     .filter(a => (a.system.details.level ?? 1) <= maxLevel + (getCreatureCategoryItem(a)?.system?.category === "infernal" ? infernalBonus : 0))
     .sort((x, y) => (x.system.details.level - y.system.details.level) || x.name.localeCompare(y.name));
@@ -379,7 +379,7 @@ export function getSummonableCreatures(actor, mode, { callOfTheWild = false } = 
 /** Kept for callers of the old name. */
 export function getSummonableElementals(maxLevel) {
   return game.actors
-    .filter(a => a.type === "beast" && !a.getFlag(SYS(), "summoned"))
+    .filter(a => a.type === "beast" && !a.getFlag(SYS(), "summoned") && !a.getFlag(SYS(), "aeon"))
     .filter(a => getCreatureCategoryItem(a)?.system?.category === "elemental")
     .filter(a => (a.system.details.level ?? 1) <= maxLevel)
     .sort((x, y) => (x.system.details.level - y.system.details.level) || x.name.localeCompare(y.name));
@@ -617,7 +617,8 @@ function enemyTokensWithin(originDoc, squares) {
  */
 export async function useAeonUltimate(item) {
   const aeonActor = item.actor;
-  const info = aeonActor?.getFlag(SYS(), "summoned");
+  // A summoned Aeon, or one from the Aeon library (no summoner).
+  const info = aeonActor?.getFlag(SYS(), "summoned") ?? aeonActor?.getFlag(SYS(), "aeon");
   const aeon = AEONS[info?.aeonKey];
   if (!aeon) return false;
   const ult = aeon.ultimate;
@@ -957,6 +958,87 @@ async function placeSummonTokens(actor, summoner, { sceneId, tokenId, names = [n
   return { tokenIds: created.map(tk => tk.id), placed: spots.length >= names.length };
 }
 
+const AEON_DEFAULT_IMG = "icons/svg/fire.svg";
+
+/**
+ * Actor creation data for an Aeon (shared by Summon Aeon and the Aeon
+ * library macro). `items` comes from buildAeonItems; the caller still
+ * runs calibrateAeonActor on the created Actor.
+ */
+function aeonActorData(aeonKey, { name = null, items, art = {}, folderId = null, ownership = null, link = true, biography = "", flags = {} }) {
+  const aeon = AEONS[aeonKey];
+  const portrait = art.portrait || AEON_DEFAULT_IMG;
+  const tokenSrc = art.token || portrait;
+  return {
+    name: name ?? aeon.name,
+    type: "beast",
+    img: portrait,
+    folder: folderId,
+    ...(ownership ? { ownership } : {}),
+    prototypeToken: { actorLink: link, name: aeon.name, texture: { src: tokenSrc }, ...(LAST_ARC.sizeTokenScale[aeon.size] ?? {}) },
+    system: {
+      attributes: { str: { value: 10 }, agi: { value: 10 }, vit: { value: 10 }, int: { value: 10 }, mnd: { value: 10 }, chr: { value: 10 } },
+      speed: { land: aeon.speed.land, fly: aeon.speed.fly, swim: aeon.speed.swim },
+      statusImmunities: Object.fromEntries([...AEON_STATUS_IMMUNITIES, ...aeon.extraStatusImmunities].map(id => [id, true])),
+      statusImmunitiesOther: AEON_OTHER_IMMUNITIES + (aeon.hover ? "; Hover" : ""),
+      damageAffinities: { ...aeon.damageAffinities },
+      details: { biography }
+    },
+    flags: { [SYS()]: { ...flags, spellDieUpgrade: aeon.spellDieUpgrade ?? null } },
+    items
+  };
+}
+
+/**
+ * Aeon library (Chapter 13): one ready-made Aeon Actor for every
+ * Summoner class level (1-10) of each of the 8 Aeons, filed under
+ * Aeons > <Aeon name>, for a GM to place as an enemy (an Aeon guarding
+ * its primal temple) or to look up. Built and calibrated exactly like a
+ * summoned Aeon, but not tied to a summoner: its Ultimate works the
+ * same, without unsummoning anything. Its character level (used by
+ * level-based effects) defaults to the earliest a character can reach
+ * that Summoner level: 6 + class level, since Summoner needs level 7.
+ * Existing actors of the same name are skipped.
+ * @returns {Promise<{created: string[], skipped: string[], missing: string[]}>}
+ */
+export async function createAeonLibrary({ folderName = "Aeons" } = {}) {
+  if (!game.user.isGM) throw new Error("Only a GM can build the Aeon library.");
+  const report = { created: [], skipped: [], missing: [] };
+  const findFolder = async (name, parentId = null) =>
+    game.folders.find(f => f.type === "Actor" && f.name === name && (f.folder?.id ?? null) === parentId)
+    ?? Folder.create({ name, type: "Actor", folder: parentId, sorting: "m" });
+  const root = await findFolder(folderName);
+  const existing = new Set(game.actors.map(a => a.name));
+
+  for (const [aeonKey, aeon] of Object.entries(AEONS)) {
+    const sub = await findFolder(aeon.name, root.id);
+    const idol = game.items.find(i => i.type === "gear" && aeonKeyForIdol(i) === aeonKey);
+    const art = idol?.system?.idol ?? {};
+    for (let classLevel = 1; classLevel <= aeon.stats.length; classLevel++) {
+      const name = `${aeon.name} (Summoner Level ${classLevel})`;
+      if (existing.has(name)) { report.skipped.push(name); continue; }
+      const characterLevel = Math.min(20, 6 + classLevel);
+      const stats = getAeonStats(aeonKey, classLevel);
+      const { items, missing } = buildAeonItems(aeonKey, classLevel, characterLevel, stats);
+      for (const m of missing) if (!report.missing.includes(m)) report.missing.push(m);
+      const multi = aeon.multiSummon?.length
+        ? ` Place one token for each of ${aeon.multiSummon.map(m => m.name).join(" and ")}; they share one HP and MP pool.`
+        : "";
+      const data = aeonActorData(aeonKey, {
+        name, items, art, folderId: sub.id, link: false,
+        biography: `<p><strong>${aeon.name}, ${aeon.title}</strong>. The Aeon as summoned by a level ${classLevel} Summoner (character level ${characterLevel}). Reach ${aeon.reach}.${multi} Rules Cyclopedia p.${aeon.page}.</p>`,
+        flags: { aeon: { aeonKey, classLevel, attack: stats.attack } }
+      });
+      data.sort = classLevel * 100;
+      const actor = await Actor.create(data);
+      await calibrateAeonActor(actor, stats);
+      if (aeon.multiSummon?.length) await actor.setFlag(SYS(), "sharedPool", true);
+      report.created.push(name);
+    }
+  }
+  return report;
+}
+
 const GM_OPS = {
   async materializeAeon({ summonerUuid, aeonKey, classLevel, characterLevel, turns, sceneId, tokenId, position = null }) {
     const summoner = await fromUuid(summonerUuid);
@@ -966,37 +1048,17 @@ const GM_OPS = {
     const { items, missing } = buildAeonItems(aeonKey, classLevel, characterLevel, stats);
     const folder = await getSummonsFolder();
 
-    const statusImmunities = Object.fromEntries([...AEON_STATUS_IMMUNITIES, ...aeon.extraStatusImmunities].map(id => [id, true]));
-    const damageAffinities = { ...aeon.damageAffinities };
     // The idol carries the Aeon's portrait and token art (blank = default).
     const art = getIdols(summoner)[aeonKey]?.system.idol ?? {};
-    const portrait = art.portrait || "icons/svg/fire.svg";
-    const tokenSrc = art.token || portrait;
-    const actor = await Actor.create({
-      name: aeon.name,
-      type: "beast",
-      img: portrait,
-      folder: folder.id,
-      ownership: ownershipFrom(summoner),
-      prototypeToken: { actorLink: true, name: aeon.name, texture: { src: tokenSrc }, ...(LAST_ARC.sizeTokenScale[aeon.size] ?? {}) },
-      system: {
-        attributes: { str: { value: 10 }, agi: { value: 10 }, vit: { value: 10 }, int: { value: 10 }, mnd: { value: 10 }, chr: { value: 10 } },
-        speed: { land: aeon.speed.land, fly: aeon.speed.fly, swim: aeon.speed.swim },
-        statusImmunities,
-        statusImmunitiesOther: AEON_OTHER_IMMUNITIES + (aeon.hover ? "; Hover" : ""),
-        damageAffinities,
-        details: { biography: `<p><strong>${aeon.name}, ${aeon.title}</strong> — summoned by ${summoner.name} at Summoner level ${classLevel}. Reach ${aeon.reach}. Rules Cyclopedia p.${aeon.page}.</p>` }
-      },
-      flags: {
-        [SYS()]: {
-          summoned: { kind: "aeon", aeonKey, summonerUuid, classLevel, attack: stats.attack },
-          spellDieUpgrade: aeon.spellDieUpgrade ?? null
-        }
-      },
-      items
-    });
-
+    const actor = await Actor.create(aeonActorData(aeonKey, {
+      items, art, folderId: folder.id, ownership: ownershipFrom(summoner), link: true,
+      biography: `<p><strong>${aeon.name}, ${aeon.title}</strong> — summoned by ${summoner.name} at Summoner level ${classLevel}. Reach ${aeon.reach}. Rules Cyclopedia p.${aeon.page}.</p>`,
+      flags: { summoned: { kind: "aeon", aeonKey, summonerUuid, classLevel, attack: stats.attack } }
+    }));
     await calibrateAeonActor(actor, stats);
+    const damageAffinities = { ...aeon.damageAffinities };
+    const portrait = art.portrait || AEON_DEFAULT_IMG;
+    const tokenSrc = art.token || portrait;
 
     // Multi-Summon: unlinked tokens, each with its own weaknesses on top
     // of the Aeon's; HP and MP are kept equal by syncSharedPool.
@@ -1914,5 +1976,5 @@ export function manaCedeFor(actor, cost) {
 export const summoningApi = {
   summonAeon, summonElemental, summonCreature, commandSummon, unsummon, resetSummonDaily,
   reanimateDead, soulHunt, unsummonMinion, commandAllUndead, useEncounterCommand, useFocus,
-  getActiveSummon, getSummonDaily, getSummoningContext, AEONS
+  getActiveSummon, getSummonDaily, getSummoningContext, AEONS, createAeonLibrary
 };

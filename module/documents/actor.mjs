@@ -24,6 +24,9 @@ import { ridingMount, mountRider } from "../helpers/riding.mjs";
 import { actionSpent } from "../helpers/movement.mjs";
 import { sneakMovementRules } from "../helpers/movement-talents.mjs";
 import { climbCheckRules, noteClimbPicked, climbDamageCard } from "../helpers/climbing.mjs";
+import { breathPersistentSteps } from "../helpers/breath.mjs";
+import { balanceDamageCard } from "../helpers/balancing.mjs";
+import { climatePersistentSteps } from "../helpers/hazard-zones.mjs";
 import { encumbranceOf, isFlatFooted as isFlatFootedActor, applySpeedPenalties } from "../helpers/encumbrance.mjs";
 import { currentTurnKey } from "../helpers/counterattacks.mjs";
 import { grabberCount, GRAB_STACK_SKILLS } from "../helpers/grab.mjs";
@@ -708,6 +711,10 @@ export default class LastArcActor extends Actor {
     injuries.persistentSteps += persistentSpellSteps(this);
     // Drain Blood (helpers/minor-rules.mjs), until eight hours of rest.
     injuries.persistentSteps += Number(this.getFlag(game.system.id, DRAIN_BLOOD_FLAG)) || 0;
+    // Holding breath too long (helpers/breath.mjs), until the creature breathes again.
+    injuries.persistentSteps += breathPersistentSteps(this);
+    // Extreme heat or cold (helpers/hazard-zones.mjs), until an hour in normal conditions.
+    injuries.persistentSteps += climatePersistentSteps(this);
     // Persistent steps from poisons still in the actor's system — they lift
     // when the recurring effect is removed or fades (dice.mjs#rollPoisonEffect).
     for (const effect of getActiveRecurringEffects(this)) {
@@ -1654,6 +1661,9 @@ export default class LastArcActor extends Actor {
     // Climbing (Athletics, p.63): "Should you take damage while climbing,
     // you must make a new Athletics check" (helpers/climbing.mjs).
     if (damageDealt > 0 && this.statuses?.has("climbing")) await climbDamageCard(this);
+    // Balancing (Acrobatics, p.60): "If you take damage while balancing,
+    // you must immediately make another Acrobatics check" (helpers/balancing.mjs).
+    if (damageDealt > 0 && this.statuses?.has("balancing")) await balanceDamageCard(this);
 
     const lethalRisk = beatsThreshold && (hpBefore <= 0 || hpAfter <= 0);
     if (lethalRisk) await promptLethalBlow(this);

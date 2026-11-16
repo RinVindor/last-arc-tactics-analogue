@@ -479,9 +479,9 @@ export function collectByLevel(map, classLevel) {
     .flatMap(([, names]) => names);
 }
 
-/** The Aeon definition behind a summoned Aeon actor, or null. */
+/** The Aeon definition behind a summoned Aeon actor (or one from the Aeon library), or null. */
 export function aeonOf(actor) {
-  const key = actor?.getFlag?.(game.system.id, "summoned")?.aeonKey;
+  const key = actor?.getFlag?.(game.system.id, "summoned")?.aeonKey ?? actor?.getFlag?.(game.system.id, "aeon")?.aeonKey;
   return key ? AEONS[key] ?? null : null;
 }
 

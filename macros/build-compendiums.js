@@ -17,22 +17,17 @@
  * are kept, so links between items survive a rebuild.
  *
  * HOW TO USE:
- *  1. In a scratch world, run the content macros in this order:
- *     create-races, create-size-items, create-starter-classes,
- *     create-class-features, create-warrior-features, create-advanced-classes,
- *     create-summoner, create-technicks, create-starter-actions,
- *     create-magic-macro, create-performances-macro, create-equipment,
- *     create-general-equipment, create-artillery-items, create-bestiary-items,
- *     create-aetheryte-shards, create-last-resorts, create-zodiac,
- *     create-afflictions, create-traps-hazards, create-bestiary-actors,
- *     create-bestiary-v04, create-npc-codex, create-vehicle-actors.
+ *  1. In a scratch world, run all the content macros with
+ *     run-all-content-macros.js, which runs them in dependency order
+ *     (set its RUN_BUILD_COMPENDIUMS to true and it runs this macro at
+ *     the end, so you can skip step 2).
  *  2. Create a new Script macro, paste this file in, and run it.
  *  3. Close Foundry and commit the packs/ folder.
  */
 
 // Pack name -> the document type and the top-level world folders it collects.
 const PACKS = {
-  "races": { type: "Item", roots: ["Races", "Sizes"] },
+  "races": { type: "Item", roots: ["Races", "Sizes", "Ethos"] },
   "classes": { type: "Item", roots: ["Classes", "Advanced Classes", "Class Features", "Talents"] },
   "technicks": { type: "Item", roots: ["Technicks", "Actions"] },
   "magic": { type: "Item", roots: ["Magic", "Performances"] },
@@ -40,7 +35,7 @@ const PACKS = {
   "optional-rules": { type: "Item", roots: ["Aetheryte Shards", "Last Resorts", "Zodiac"] },
   "bestiary-items": { type: "Item", roots: ["Bestiary"] },
   "afflictions-hazards": { type: "Item", roots: ["Afflictions", "Traps and Hazards"] },
-  "bestiary": { type: "Actor", roots: ["Bestiary"] },
+  "bestiary": { type: "Actor", roots: ["Bestiary", "Aeons"] },
   "npc-codex": { type: "Actor", roots: ["NPC Codex"] },
   "vehicles": { type: "Actor", roots: ["Vehicles"] }
 };

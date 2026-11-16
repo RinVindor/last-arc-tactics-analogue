@@ -172,6 +172,11 @@ export async function createStatBlockActors(entries, { kind, folderName, source 
       const inc = idx.additional.get("incorporeal");
       if (inc) items.push(cloneItem(inc)); else miss(e.name, "additional trait", "Incorporeal");
     }
+    // Other additional traits printed on the stat block (e.g. Hover).
+    for (const n of e.additionalTraits ?? []) {
+      const t = idx.additional.get(nameKey(n));
+      if (t) items.push(cloneItem(t)); else miss(e.name, "additional trait", n);
+    }
     if (e.fastHealing) {
       const fh = idx.additional.get("fast healing");
       if (fh) items.push(cloneItem(fh, { system: { description: `<p>Printed rate: Fast Healing ${e.fastHealing}.</p>` } }));
