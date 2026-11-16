@@ -171,7 +171,12 @@ export function registerTrapActivationHooks() {
   Hooks.on("updateToken", async (tokenDoc, changes, options, userId) => {
     const from = options.lastArcTrapFrom;
     if (userId !== game.user.id || !from || !canvas?.ready || tokenDoc.parent !== canvas.scene) return;
-    if (options.teleport || options.lastArcForced || !promptsEnabled() || !currentTurnKey()) return;
+    if (options.lastArcForced || !promptsEnabled() || !currentTurnKey()) return;
+    // Teleporting isn't moving into or out of a square (options.teleport is
+    // deprecated in v14, so read the movement action instead).
+    const moved = options.movement?.[tokenDoc.id];
+    const waypoints = moved?.waypoints ?? moved?.pending?.waypoints ?? [];
+    if (waypoints.length && waypoints.every(w => CONFIG.Token?.movement?.actions?.[w.action]?.teleport)) return;
     const actor = tokenDoc.actor;
     if (!actor || actor.type === "vehicle") return;
     // Same rule as counterattacks: only a creature's own move on its own

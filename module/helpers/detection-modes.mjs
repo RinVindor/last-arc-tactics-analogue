@@ -152,3 +152,39 @@ export function buildDetectionModeEntries(actor) {
   }
   return entries;
 }
+
+/**
+ * Replace this system's own detection modes on a token with `entries`,
+ * keeping every mode a GM set by hand. Foundry v14 keeps
+ * `detectionModes` as an object keyed by mode id ({basicSight: {enabled,
+ * range}, ...}); older versions used an array of {id, enabled, range}.
+ * Both shapes are handled. Entries with `merge: true` (Dark Vision's
+ * basicSight) only widen what the token already has.
+ * @param {TokenDocument} tokenDoc
+ * @param {Array<{id: string, enabled: boolean, range: number, merge?: boolean}>} entries
+ */
+export function syncDetectionModes(tokenDoc, entries) {
+  const current = tokenDoc.detectionModes;
+  if (Array.isArray(current) || current == null) {
+    const kept = (Array.isArray(current) ? current : []).filter(m => !LAST_ARC_DETECTION_MODE_ID_SET.has(m.id));
+    for (const e of entries) {
+      const i = kept.findIndex(m => m.id === e.id);
+      const range = i >= 0 && e.merge ? Math.max(Number(kept[i].range) || 0, e.range) : e.range;
+      const entry = { id: e.id, enabled: true, range };
+      if (i >= 0) kept[i] = entry; else kept.push(entry);
+    }
+    tokenDoc.detectionModes = kept;
+    return;
+  }
+  if (typeof current !== "object") return;
+  const next = {};
+  for (const [id, mode] of Object.entries(current)) {
+    if (!LAST_ARC_DETECTION_MODE_ID_SET.has(id)) next[id] = { ...mode };
+  }
+  for (const e of entries) {
+    const had = next[e.id];
+    const range = had && e.merge && had.enabled !== false ? Math.max(Number(had.range) || 0, e.range) : e.range;
+    next[e.id] = { ...(had ?? {}), enabled: true, range };
+  }
+  tokenDoc.detectionModes = next;
+}
