@@ -216,13 +216,11 @@ export function applyTokenSensesAndLight(tokenDoc) {
   const sight = tokenDoc.sight;
   if (sight && (source.sight?.visionMode ?? "basic") === "basic") {
     if (hasDarkVision(actor)) {
-      sight.visionMode = "darkvision";
+      setVisionMode(sight, "darkvision");
       // "Can see even in pitch darkness": no printed range, so the whole scene.
-      const across = Math.max(Number(tokenDoc.parent?.width) || 0, Number(tokenDoc.parent?.height) || 0);
-      const size = Number(tokenDoc.parent?.grid?.size) || 100;
-      sight.range = Math.max(Number(sight.range) || 0, Math.ceil(across / size) * distance || 1000 * distance);
+      sight.range = Math.max(Number(sight.range) || 0, darkVisionRange(tokenDoc));
     } else if (hasLowLightVision(actor)) {
-      sight.visionMode = "lightAmplification";
+      setVisionMode(sight, "lightAmplification");
     }
   }
 
@@ -236,6 +234,41 @@ export function applyTokenSensesAndLight(tokenDoc) {
       try { light.animation = { ...(light.animation ?? {}), ...FLAME }; } catch (err) { /* animation is cosmetic */ }
     }
   }
+}
+
+/** Dark Vision's range in scene units: the whole scene ("can see even in pitch darkness"). */
+function darkVisionRange(tokenDoc) {
+  const distance = Number(tokenDoc.parent?.grid?.distance) || 1;
+  const across = Math.max(Number(tokenDoc.parent?.width) || 0, Number(tokenDoc.parent?.height) || 0);
+  const size = Number(tokenDoc.parent?.grid?.size) || 100;
+  return Math.ceil(across / size) * distance || 1000 * distance;
+}
+
+/**
+ * Switch a token's derived sight to a vision mode, with that mode's own
+ * defaults (darkvision's greyscale, light amplification's tint), the
+ * same values Token Config would fill in when the mode is picked there.
+ */
+function setVisionMode(sight, mode) {
+  sight.visionMode = mode;
+  const defaults = CONFIG.Canvas?.visionModes?.[mode]?.vision?.defaults ?? {};
+  for (const [key, value] of Object.entries(defaults)) {
+    if (key in sight && value !== undefined) sight[key] = value;
+  }
+}
+
+/**
+ * Detection modes the creature's senses add to its token (merged by
+ * LastArcTokenDocument#prepareDerivedData). In Foundry v13+ seeing in the
+ * dark is the basicSight ("Darkvision") detection mode, not the vision
+ * mode, so Dark Vision turns it on across the whole scene.
+ * @param {TokenDocument} tokenDoc
+ * @returns {Array<{id: string, enabled: boolean, range: number, merge: boolean}>}
+ */
+export function senseDetectionEntries(tokenDoc) {
+  const actor = tokenDoc?.actor;
+  if (!actor || actor.type === "vehicle" || !hasDarkVision(actor)) return [];
+  return [{ id: "basicSight", enabled: true, range: darkVisionRange(tokenDoc), merge: true }];
 }
 
 /**

@@ -1,9 +1,9 @@
-import { buildDetectionModeEntries, LAST_ARC_DETECTION_MODE_ID_SET } from "../helpers/detection-modes.mjs";
-import { applyTokenSensesAndLight } from "../helpers/light.mjs";
+import { buildDetectionModeEntries, syncDetectionModes } from "../helpers/detection-modes.mjs";
+import { applyTokenSensesAndLight, senseDetectionEntries } from "../helpers/light.mjs";
 
 /**
  * Extends the base TokenDocument only to keep a token's own
- * `detectionModes` array in sync with whatever Chapter 16 detection-
+ * `detectionModes` in sync with whatever Chapter 16 detection-
  * based Additional Traits (Blindsense/Lifesense/Scent/Tremorsense —
  * see helpers/detection-modes.mjs) its actor currently carries.
  *
@@ -24,20 +24,9 @@ export default class LastArcTokenDocument extends TokenDocument {
     if (!this.actor) return;
 
     try {
-      // this.detectionModes is normally a plain array (TokenDocument's
-      // own ArrayField), but during ActorDelta materialization (see the
-      // _onDeltaMaterialized -> get actor -> reset() chain in the
-      // console warning this guards against) prepareDerivedData can run
-      // at a point mid-reset where it's still some other placeholder
-      // value rather than the finished array — Array.isArray guards
-      // against that directly instead of trusting "not null/undefined"
-      // (?? []) to mean "is an array". Worst case here is a harmless
-      // no-op pass: the very next normal prepareDerivedData call (right
-      // after the delta finishes materializing) rebuilds the full list
-      // correctly, same as the outer try/catch already assumed.
-      const currentModes = Array.isArray(this.detectionModes) ? this.detectionModes : [];
-      const manualModes = currentModes.filter(m => !LAST_ARC_DETECTION_MODE_ID_SET.has(m.id));
-      this.detectionModes = [...manualModes, ...buildDetectionModeEntries(this.actor)];
+      // Derived on every prepare, never saved. Dark Vision also widens
+      // Foundry's basicSight ("Darkvision") detection to the whole scene.
+      syncDetectionModes(this, [...buildDetectionModeEntries(this.actor), ...senseDetectionEntries(this)]);
     } catch (err) {
       // Never let a detection-mode sync failure break token/scene
       // rendering entirely — worst case, this token just falls back to

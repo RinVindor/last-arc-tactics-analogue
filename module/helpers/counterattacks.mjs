@@ -433,7 +433,11 @@ export function registerCounterattackHooks() {
   // token, from Foundry's own record of the path.
   Hooks.on("moveToken", async (tokenDoc, movement, operation, user) => {
     if (user?.id !== game.user.id || !canvas?.ready || tokenDoc.parent !== canvas.scene) return;
-    if (operation?.teleport || operation?.lastArcForced) return;
+    // A teleporting move doesn't leave squares (reading operation.teleport
+    // is deprecated in v14, so check the waypoints' movement action).
+    if (operation?.lastArcForced) return;
+    const waypoints = [...(movement?.passed?.waypoints ?? []), ...(movement?.pending?.waypoints ?? [])];
+    if (waypoints.length && waypoints.every(w => CONFIG.Token?.movement?.actions?.[w.action]?.teleport)) return;
     if (["config", "paste", "undo"].includes(movement?.method)) return;
     const actor = tokenDoc.actor;
     if (!actor || actor.type === "vehicle") return;

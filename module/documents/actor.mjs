@@ -123,6 +123,25 @@ async function relayActorCall(actor, method, args) {
 export default class LastArcActor extends Actor {
 
   /**
+   * New characters, NPCs and beasts get token vision on, and characters a
+   * linked token, unless the creation data says otherwise. Without vision
+   * a token can't use Dark Vision, light levels or the stealth rules'
+   * line of sight. (Play-test 2026-11-11.)
+   * @override
+   */
+  async _preCreate(data, options, user) {
+    const allowed = await super._preCreate(data, options, user);
+    if (allowed === false) return false;
+    if (!["character", "npc", "beast"].includes(this.type)) return allowed;
+    const proto = data?.prototypeToken ?? {};
+    const changes = {};
+    if (proto.sight?.enabled === undefined) changes["prototypeToken.sight.enabled"] = true;
+    if (this.type === "character" && proto.actorLink === undefined) changes["prototypeToken.actorLink"] = true;
+    if (Object.keys(changes).length) this.updateSource(changes);
+    return allowed;
+  }
+
+  /**
    * En Garde (Sabreur): the Combat Tracker's initiative formula reads
    * @initiative.die, so a Sabreur's die is rolled twice, keeping the better.
    * @override

@@ -9,6 +9,9 @@
  *    Dragons, Elementals, Fae, Giants, Infernals, Undead
  *  - Additional Trait (8): Blindsense, Fast Healing, Hover, Incorporeal,
  *    Lifesense, Scent, Tremorsense, Truespeech
+ *  - Sense (2): Dark Vision, Low-light Vision (Sense traits, the same
+ *    chips the bestiary statblocks carry: dropped on a sheet, they give
+ *    the token darkvision or light amplification)
  *  - Natural Attack (5): Bite, Claw, Gore, Slam, Sting (the book's own
  *    named attack types — "None" is skipped, it's just the schema's
  *    unset default and not a real draggable attack)
@@ -75,6 +78,17 @@ const TEMPERAMENTS = [
     name: "Helpful",
     fallback: "aggressive",
     description: "These creatures will not attack on sight, aiming to aid creatures they see, if able. This aid only extends to creatures that are not of an opposing ethos. Otherwise, they default to the second listed (fallback) temperament — set below."
+  }
+];
+
+const SENSES = [
+  {
+    name: "Dark Vision",
+    description: "Ignoring concealment and total concealment granted by the absence of light."
+  },
+  {
+    name: "Low-light Vision",
+    description: "Ignoring concealment (not total concealment) granted by poor lighting."
   }
 ];
 
@@ -170,6 +184,7 @@ const NATURAL_ATTACKS = [
   const additionalTraitsFolder = await getOrCreateFolder("Additional Traits", bestiaryFolder.id);
   const naturalAttacksFolder = await getOrCreateFolder("Natural Attacks", bestiaryFolder.id);
   const naturalArmourFolder = await getOrCreateFolder("Natural Armour", bestiaryFolder.id);
+  const sensesFolder = await getOrCreateFolder("Senses", bestiaryFolder.id);
 
   const existingByType = type => new Set(game.items.filter(i => i.type === type).map(i => i.name));
   const existingTemperament = existingByType("temperament");
@@ -177,6 +192,7 @@ const NATURAL_ATTACKS = [
   const existingAdditionalTrait = existingByType("additionalTrait");
   const existingNaturalAttack = existingByType("naturalAttack");
   const existingNaturalArmor = existingByType("naturalArmor");
+  const existingTrait = existingByType("trait");
 
   const toCreate = [];
   const skipped = [];
@@ -225,6 +241,20 @@ const NATURAL_ATTACKS = [
     });
   }
 
+  for (const sense of SENSES) {
+    if (existingTrait.has(sense.name)) { skipped.push(sense.name); continue; }
+    toCreate.push({
+      name: sense.name,
+      type: "trait",
+      img: "icons/svg/eye.svg",
+      folder: sensesFolder.id,
+      system: {
+        description: `<p>${sense.description}</p>`,
+        category: "sense"
+      }
+    });
+  }
+
   for (const n of NATURAL_ATTACKS) {
     if (existingNaturalAttack.has(n.name)) { skipped.push(n.name); continue; }
     toCreate.push({
@@ -265,7 +295,7 @@ const NATURAL_ATTACKS = [
 
   const message = `<div class="last-arc-attack"><strong>Create Bestiary Item Library</strong>`
     + `<div class="attack-note">Created ${created.length} item${created.length === 1 ? "" : "s"}${skipped.length ? `, skipped ${skipped.length} already present` : ""}.</div>`
-    + `<div class="attack-note">Filed into Bestiary &gt; Temperaments / Creature Categories / Additional Traits / Natural Attacks / Natural Armour in the Items sidebar — drag any onto a Beast sheet to use it.</div></div>`;
+    + `<div class="attack-note">Filed into Bestiary &gt; Temperaments / Creature Categories / Additional Traits / Senses / Natural Attacks / Natural Armour in the Items sidebar — drag any onto a Beast sheet to use it.</div></div>`;
 
   ui.notifications.info(`Last Arc: created ${created.length} Bestiary item(s)${skipped.length ? `, skipped ${skipped.length} existing` : ""}.`);
   ChatMessage.create({ content: message, whisper: ChatMessage.getWhisperRecipients("GM") });

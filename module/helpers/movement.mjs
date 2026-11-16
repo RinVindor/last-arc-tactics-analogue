@@ -231,18 +231,37 @@ function costing(tokenDoc) {
 }
 
 /**
- * Wrap every movement action's cost function (between init and setup,
- * Foundry has already turned each descriptor's costMultiplier into one).
- * Foundry's base cost already holds terrain difficulty from Modify
- * Movement Cost regions, and the diagonal rule.
+ * Set a property on a movement action's config. Foundry locks the
+ * resolved configs after init, so this runs during init; a config that
+ * is already locked (one added late by a module) is left alone.
+ */
+function setActionProperty(config, property, value) {
+  try {
+    config[property] = value;
+    return config[property] === value;
+  } catch (err) {
+    console.warn(`Last Arc | movement action config is read-only, leaving its ${property} as it is`, err);
+    return false;
+  }
+}
+
+/**
+ * Wrap every movement action's cost function. This runs in init, while
+ * the configs are still plain descriptors: an action with only a
+ * costMultiplier gets a cost function that applies it, since Foundry
+ * ignores costMultiplier once getCostFunction is set. Foundry's base
+ * cost already holds terrain difficulty from Modify Movement Cost
+ * regions, and the diagonal rule.
  */
 function wrapCostFunctions() {
   const actions = CONFIG.Token?.movement?.actions ?? {};
   for (const [key, config] of Object.entries(actions)) {
     if (!config || config.teleport || config.lastArcWrapped) continue;
     const original = config.getCostFunction;
-    config.getCostFunction = function (token, options) {
-      const base = typeof original === "function" ? original.call(this, token, options) : null;
+    const costMultiplier = Number(config.costMultiplier ?? 1);
+    const fallback = (Number.isFinite(costMultiplier) && costMultiplier !== 1) ? () => (cost) => cost * costMultiplier : null;
+    const wrapped = function (token, options) {
+      const base = typeof original === "function" ? original.call(this, token, options) : (fallback?.() ?? null);
       if (!costing(token)) return base ?? ((cost) => cost);
       const actor = movingActor(token);
       // Climb, crawl and jump carry core's own x2; the book's speeds
@@ -264,7 +283,7 @@ function wrapCostFunctions() {
         return cost;
       };
     };
-    config.lastArcWrapped = true;
+    if (setActionProperty(config, "getCostFunction", wrapped)) setActionProperty(config, "lastArcWrapped", true);
   }
 }
 
@@ -275,13 +294,13 @@ function limitSelectableActions() {
     const config = actions[key];
     if (!config) continue;
     const original = config.canSelect;
-    config.canSelect = (token) => {
+    setActionProperty(config, "canSelect", (token) => {
       const ok = typeof original === "function" ? original(token) : (original ?? true);
       if (!ok) return false;
       const actor = token?.actor ?? (token?.parent?.documentName === "Actor" ? token.parent : null);
       if (!trackedActor(actor)) return true;
       return (Number(actor.system.speed?.[key]) || 0) > 0;
-    };
+    });
   }
 }
 
@@ -671,13 +690,17 @@ function rulerClass() {
 
     _getWaypointLabelContext(waypoint, state) {
       const context = super._getWaypointLabelContext(waypoint, state);
-      if (!context || waypoint.next || waypoint.stage !== "planned") return context;
+      // Every planned waypoint gets the note, so each leg of a long drag
+      // shows what it leaves (play-test 2026-11-11: only labelling the
+      // last waypoint showed nothing while dragging).
+      if (!context || waypoint.stage !== "planned") return context;
       if (waypoint.userId && waypoint.userId !== game.user.id) return context;
       const budget = this.#budget();
-      if (!budget || !context.distance) return context;
+      const field = context.distance ?? context.cost;
+      if (!budget || !field) return context;
       const left = round(budget.total - this.#plannedSquares(waypoint));
       const note = left >= 0 ? i18n("LASTARC.MoveRulerLeft", { left }) : i18n("LASTARC.MoveRulerOver", { over: round(-left) });
-      context.distance.total = `${context.distance.total} · ${note}`;
+      field.total = `${field.total} · ${note}`;
       return context;
     }
   };
@@ -693,9 +716,8 @@ export function registerMovementHooks() {
     registerMovementSettings();
     const Ruler = rulerClass();
     if (Ruler) CONFIG.Token.rulerClass = Ruler;
-  });
-  // Foundry resolves the movement action descriptors between init and setup.
-  Hooks.once("setup", () => {
+    // Foundry locks the movement action configs once init is over, so
+    // they're wrapped here, not in setup.
     wrapCostFunctions();
     limitSelectableActions();
   });
