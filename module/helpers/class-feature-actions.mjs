@@ -25,8 +25,9 @@
  *  - Cop Out (Gladiator): once per encounter, after a hit against Ref.
  *    Halve (negate) the damage just taken; the armour moves -1 step.
  *  - Cursebearer (Fell Knight): once (up to five times) per encounter,
- *    negate a cursed item's effect. Cursed effects are applied by hand,
- *    so this only counts the use.
+ *    negate a cursed item's effect. The automated curses ask by
+ *    themselves (helpers/cursed-gear.mjs); this button is for a curse
+ *    applied by hand.
  *  - Panache (Sabreur): offered after a failed block, dodge or parry that
  *    the Sabreur's Chr modifier would turn into a success.
  *
@@ -59,6 +60,7 @@ import { rollD20Contested, postD20Roll } from "../dice/core.mjs";
 import { areEnemies } from "./sides.mjs";
 import { lineOfSight } from "./stealth.mjs";
 import { passivePerceptionOf } from "./traps.mjs";
+import { pickHighArcana, setLearnedHighArcana, highArcanaSlots } from "./high-arcana.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -243,6 +245,20 @@ export const CLASS_FEATURE_ACTIONS = {
         content: `<div class="last-arc-attack"><strong>Score</strong>${body.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>`
       });
       return null;
+    }
+  },
+  // High Arcana (Archmage, Bishop, Druid, Necromancer, Summoner, Warlock):
+  // choose which ones the character has learned, one per unlocked row.
+  "High Arcana": {
+    key: "highArcana", action: null, max: () => null,
+    prepare: async (actor) => {
+      const keys = await pickHighArcana(actor);
+      return keys ? { keys } : null;
+    },
+    run: async (actor, { keys }) => {
+      await setLearnedHighArcana(actor, keys);
+      const names = keys.map(k => i18n(LAST_ARC.highArcana[k].label)).join(", ") || i18n("LASTARC.HighArcanaNone");
+      return [i18n("LASTARC.HighArcanaLearned", { name: escape(actor.name), list: names, count: keys.length, slots: highArcanaSlots(actor) })];
     }
   },
   // Panache has no button: it's offered on a failed block, dodge or parry (offerPanache).
@@ -465,9 +481,15 @@ export async function tryBerserkergang(actor) {
   const chance = berserkChance(actor);
   const roll = await new Roll("1d100").evaluate();
   if (roll.total > chance) return i18n("LASTARC.FeatureBerserkMiss", { name: escape(actor.name), roll: roll.total, chance });
+  await startBerserkRage(actor);
+  return i18n("LASTARC.FeatureBerserkStart", { name: escape(actor.name), roll: roll.total, chance });
+}
+
+/** Enter a berserk rage (Berserkergang, or a Berserker's Labrys curse); a running Rage is paused. */
+export async function startBerserkRage(actor) {
+  if (isBerserk(actor)) return;
   const paused = isRaging(actor) ? Number(talentStateData(actor, "rage")?.turns) || 0 : 0;
   await setTalentState(actor, "rage", { name: "Berserk Rage", turns: 999, data: { berserk: true, pausedTurns: paused, ownTurn: ownTurn(actor) } });
-  return i18n("LASTARC.FeatureBerserkStart", { name: escape(actor.name), roll: roll.total, chance });
 }
 
 /**

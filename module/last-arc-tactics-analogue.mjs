@@ -62,6 +62,7 @@ import { CURRENCY_SETTING_KEY, CURRENCY_PRESET_SINGLE, COIN_BULK_COUNT_KEY, COIN
 import { SHEET_THEME_SETTING_KEY, SHEET_THEMES, refreshSheetThemeForOpenSheets } from "./helpers/sheet-theme.mjs";
 import { getActiveRecurringEffects } from "./helpers/recurring-effects.mjs";
 import { startOfTurnGear } from "./helpers/gear-rules.mjs";
+import { startOfTurnCurses, endOfTurnCurses } from "./helpers/cursed-gear.mjs";
 import { expireCasterTimedStatuses } from "./helpers/spell-conditions.mjs";
 import { tickCasterSpellEffects, endEncounterSpellEffects, expireTimedSpellEffects } from "./helpers/spell-effects.mjs";
 import { startOfTurnActionLimits } from "./helpers/action-limits.mjs";
@@ -992,6 +993,8 @@ async function startOfTurn(combat, actor) {
     await actor.resetActions();
     await startOfTurnGear(actor);
   });
+  // Cursed gear that strikes at the start of the turn (helpers/cursed-gear.mjs).
+  await step("curses", () => startOfTurnCurses(actor));
   await step("awareness", async () => {
     await startOfTurnAwareness(combat, actor);
     await countKnockoutTurn(actor);
@@ -1151,6 +1154,8 @@ Hooks.on("updateCombat", async (combat, changed) => {
   // Berserkergang's reroll and Mark of Death's time limit (helpers/class-feature-actions.mjs).
   await berserkEndOfTurn(actor);
   await expireMarkOfDeath(actor);
+  // Gandring's hunger (helpers/cursed-gear.mjs).
+  await endOfTurnCurses(actor);
   await checkDrenchEndOfTurn(actor);
   await checkOilEndOfTurn(actor);
   await checkSleepEndOfTurn(actor);

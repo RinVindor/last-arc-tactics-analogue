@@ -3,6 +3,7 @@
  * target bonus.
  */
 
+import { canUseHighArcana } from "../helpers/high-arcana.mjs";
 import { hasRaceTrait } from "../helpers/hero-points.mjs";
 import { afterDamageDealt, hasClassFeature, sacredShieldBonus } from "../helpers/class-features.mjs";
 import { offerBloodMagick, offerDarkRenewal, enspellCategory } from "../helpers/combat-talents.mjs";
@@ -28,6 +29,7 @@ import { provokePenalty, onAttackHit, addleAdjustment, afterSpellResolved, apply
 import { afterIncomingAttack } from "../helpers/guard-talents.mjs";
 import { playItemAnimation, rollD20Contested, postD20Roll, incomingAttackData, recordIncomingDamage, applyTurnEffect } from "./core.mjs";
 import { applyExplodingModifier, doubleDiceFormula, primaryDieFaces, damageResultNotes } from "./damage.mjs";
+import { daemonStaffFor, rerollOnesFormula, daemonStaffBacklash } from "../helpers/cursed-gear.mjs";
 import { largeTargetDice } from "../helpers/minor-rules.mjs";
 import { dispelDefenceShift, markDispellableStatuses, dispelTarget } from "../helpers/dispel.mjs";
 import { isNamed } from "../helpers/item-keys.mjs";
@@ -157,7 +159,12 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   if (castCategory !== "none" && !checkActionLimit(actor, castCategory)) return null;
 
   const system = spell.system;
-  const activeKey = Object.entries(system.highArcanaActive).find(([, active]) => active)?.[0] ?? null;
+  // Only a High Arcana the caster has learned (helpers/high-arcana.mjs).
+  let activeKey = Object.entries(system.highArcanaActive).find(([, active]) => active)?.[0] ?? null;
+  if (activeKey && !canUseHighArcana(actor, activeKey)) {
+    ui.notifications?.warn(game.i18n.format("LASTARC.HighArcanaNotLearned", { name: actor.name, arcana: game.i18n.localize(LAST_ARC.highArcana[activeKey].label) }));
+    activeKey = null;
+  }
   // Gear rules: a Sage's Ring style MP discount (never below 0).
   const cost = Math.max(0, (system.manaCost ?? 0) * (activeKey ? 2 : 1) - spellMpReduction(actor).value);
   const mp = actor.system.resources.mp;
@@ -551,7 +558,11 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
       // NOTE 7 (Exploding Dice): applies to spell damage too.
       // Pass roll data so formulas can reference the caster's own stats
       // (e.g. "5 + @details.level" for level-scaled healing spells).
+      // Daemon Staff: a black magick spell's dark damage rerolls 1s (helpers/cursed-gear.mjs).
+      const daemonStaff = healing ? null : daemonStaffFor(actor, { spell, damageType: system.damage?.type || null });
+      if (daemonStaff) damageFormula = rerollOnesFormula(damageFormula);
       const damageRoll = await new Roll(applyExplodingModifier(damageFormula), actor.getRollData()).evaluate();
+      if (daemonStaff) await daemonStaffBacklash(actor, daemonStaff, damageRoll);
 
       const damageFlavorParts = [game.i18n.format("LASTARC.RollSpellDamage", { spell: spell.name })];
       if (blessing) damageFlavorParts.push(game.i18n.format("LASTARC.TalentHealersBlessing", { hp: blessing * (actor.system.details?.level ?? 0) }));

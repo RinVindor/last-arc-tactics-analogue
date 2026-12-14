@@ -109,7 +109,7 @@
   }));
   const highArcana = (cls) => [6, 7, 8, 9, 10].map(level => ({
     level, name: "High Arcana", talentPicksBonus: 0,
-    description: `${cls} learn one High Arcana of their choice (Rules Cyclopedia p.155).`
+    description: `${cls} learn one High Arcana of their choice (Rules Cyclopedia p.155). Pick them with the High Arcana button on the Classes tab; only learned ones show on your spells.`
   }));
   const ODD = [1, 3, 5, 7, 9];
   const EVEN = [2, 4, 6, 8, 10];

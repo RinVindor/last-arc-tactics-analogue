@@ -53,7 +53,7 @@
 
   // ----- Class Features (p.210) -----
   const conduit = (n) => `Summon any Aeon one additional time per day (${n} extra use${n > 1 ? "s" : ""} per day in total). Tracked automatically by the Summoning panel.`;
-  const highArcana = "Learn one ability of your choice from the High Arcana list.";
+  const highArcana = "Learn one ability of your choice from the High Arcana list (Rules Cyclopedia p.155). Pick them with the High Arcana button on the Classes tab; only learned ones show on your spells.";
   const talent = "Choose a talent from the Arcanist, Conjurer, or Evoker talent tree.";
   const FEATURES = [
     { level: 1, name: "Summon Aeon", talentPicksBonus: 0, description: "Summon any Aeon whose idol you carry, using Summon Elemental. Each Aeon once per day; it stays for 5 + Mnd modifier turns and costs 5 x Summoner level MP. Its power scales with your Summoner level and it uses your character level for level-based effects. Aeons count as elementals. Use the Summoning panel on the Actions tab." },
