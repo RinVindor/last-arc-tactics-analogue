@@ -90,6 +90,8 @@ import { registerPickpocketSettings, registerPickpocketHooks, PICKPOCKET_GM_OPS 
 import { registerLightSettings, registerLightHooks } from "./helpers/light.mjs";
 import { registerStealthHooks, HIDING_STATUS } from "./helpers/stealth.mjs";
 import { registerGuardHooks, expireNextTurnPools, endEncounterPools } from "./helpers/guard-talents.mjs";
+import { registerAdvancedTalentHooks, endSacrosanctity, endOfTurnIronside } from "./helpers/advanced-talents.mjs";
+import { endOfTurnTalentStates } from "./helpers/talents.mjs";
 import { berserkEndOfTurn, expireMarkOfDeath, endEncounterClassFeatures } from "./helpers/class-feature-actions.mjs";
 import { startOfTurnAssist, endEncounterAssist } from "./helpers/combat-assist.mjs";
 import { expirePrayer, divineIntervention } from "./helpers/perform-talents.mjs";
@@ -847,6 +849,7 @@ registerSideHooks();
 registerTemperamentHooks();
 // "Block for" buttons on Shield Ally cards (helpers/guard-talents.mjs).
 Hooks.once("init", () => registerGuardHooks());
+registerAdvancedTalentHooks();
 // Divine Intervention: an ally under a Bishop's oratory drops to 0 HP (helpers/perform-talents.mjs).
 Hooks.on("updateActor", (actor, changed) => {
   if (foundry.utils.hasProperty(changed, "system.resources.hp.value")) divineIntervention(actor, changed);
@@ -1040,6 +1043,8 @@ async function startOfTurn(combat, actor) {
   await step("hazards", async () => startOfTurnHazards(actor));
   // This caster's Overgrowth counts down (helpers/spell-zones.mjs).
   await step("spell zones", async () => tickSpellZones(actor));
+  // Sacrosanctity's immunities from this caster end (helpers/advanced-talents.mjs).
+  await step("advanced talents", async () => endSacrosanctity(actor));
 }
 
 Hooks.on("updateCombat", async (combat, changed) => {
@@ -1163,6 +1168,11 @@ Hooks.on("updateCombat", async (combat, changed) => {
   await checkSleepEndOfTurn(actor);
   // Fire, smoke and storms attack a creature that ends its turn in them (helpers/hazard-zones.mjs).
   try { await endOfTurnHazards(combat, actor); } catch (err) { console.error(`Last Arc | hazards failed for ${actor.name}`, err); }
+  // Battle Trance's extended strike spell and Effusion; what Ironside held lands.
+  try {
+    await endOfTurnTalentStates(actor);
+    await endOfTurnIronside(actor);
+  } catch (err) { console.error(`Last Arc | advanced talents failed for ${actor.name}`, err); }
 });
 
 /**
@@ -1251,7 +1261,10 @@ Hooks.on("deleteCombat", async (combat) => {
     if (actor) await endEncounterClassFeatures(actor);
     // Aid, Suppress and Sprint's check count (helpers/combat-assist.mjs).
     if (actor) await endEncounterAssist(actor);
+    // Ironside: anything still held lands now.
+    if (actor) await endOfTurnIronside(actor, { force: true });
   }
+  await endSacrosanctity(null, { all: true });
 });
 
 /**

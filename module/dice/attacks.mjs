@@ -30,6 +30,7 @@ import { supernaturalHorrorReroll } from "../helpers/affliction-talents.mjs";
 import { offerBackstabStatus, offerBeatdown, encircleApplies, naturesWrathReroll } from "../helpers/combat-talents.mjs";
 import { sizeStepsSmaller, vehicleRef, startAttackRun } from "../helpers/naval.mjs";
 import { effectiveGrip } from "../helpers/weapon-size.mjs";
+import { strikeSpellDamage, battleTrance } from "../helpers/advanced-talents.mjs";
 import { playItemAnimation, hasMisfortune, postD20Roll, resolveAttackRoll, coverNoteHtml, incomingAttackData, recordIncomingDamage, resolveExtraTarget, applyTurnEffect } from "./core.mjs";
 import { rollExplodingDamage, primaryDieFaces, rollWeaponDamage, damageResultNotes } from "./damage.mjs";
 import { rollAppliedPoisonAttack } from "./poison.mjs";
@@ -1272,6 +1273,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     }
     // Stab and Grab: the free pickpocket, as a button on its own card (helpers/pickpocket.mjs).
     if (stabAndGrab && r.target) await offerFreePickpocket(actor, r.target);
+    // Galvanic / Gelid / Scorching Strike: their own damage roll on a melee hit.
+    if (!ranged) await strikeSpellDamage(actor, r.target);
 
     // Injury Poison (Chapter 7): "attack and contracted via damage or
     // contact" — a weapon this hit was made with may be carrying an
@@ -1282,6 +1285,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     if (weapon.system.appliedPoison?.active) await rollAppliedPoisonAttack(weapon, r.target, { ammo });
   }
   const gorefeastNote = await gorefeast(actor, hitActors, cleaving);
+  // Battle Trance (Battlemage): a melee combo keeps a strike spell going.
+  if (!ranged && outcome === "critical" && !charging && !cleaving) await battleTrance(actor);
   if (gorefeastNote) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="last-arc-attack"><div class="attack-note">${gorefeastNote}</div></div>` });
 
   // Rolling Flurry, Strafing Fire, Pinning Shot, Fleche (helpers/movement-talents.mjs).

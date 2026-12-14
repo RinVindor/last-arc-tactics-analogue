@@ -12,6 +12,7 @@ import { playEffectAt, footprintCenter } from "./animations.mjs";
 import { hasFeature, featureRank, classLevelOf } from "./gear-rules.mjs";
 import { hasItemNamed } from "./item-keys.mjs";
 import { areEnemies } from "./sides.mjs";
+import { summonTakenFrom } from "./advanced-talents.mjs";
 
 /**
  * Summoning (Rules Cyclopedia): Summon Elemental (Conjurer talent, p.43),
@@ -154,6 +155,9 @@ function commandCostFor(actor) {
 
 function summonBlockedReason(actor) {
   if (actor.statuses?.has("silenced")) return t("LASTARC.SummonSilenced", { name: actor.name });
+  // Control Summon: a summon taken from you still stops you summoning another.
+  const takenBy = summonTakenFrom(actor);
+  if (takenBy) return t("LASTARC.SummonTaken", { name: actor.name, summon: getActiveSummon(actor).name, by: takenBy.name });
   if (getActiveSummon(actor)) return t("LASTARC.SummonAlreadyActive", { name: actor.name, summon: getActiveSummon(actor).name });
   // One pet, summon or mount under your control at a time (p.277): a pet
   // with a token on this scene counts; one left stabled elsewhere doesn't.
@@ -547,6 +551,7 @@ async function choosePosition(token, { width = 1, height = 1, label = "" } = {})
 export async function commandSummon(actor) {
   const active = getActiveSummon(actor);
   if (!active) return false;
+  if (refuseTakenSummon(actor)) return false;
   const cost = commandCostFor(actor);
   const spent = await actor.spendAction(cost);
   if (!spent) {
@@ -557,10 +562,19 @@ export async function commandSummon(actor) {
   return true;
 }
 
+/** Control Summon: the summoner can't command or unsummon a summon someone took from them. */
+function refuseTakenSummon(actor) {
+  const takenBy = summonTakenFrom(actor);
+  if (!takenBy) return false;
+  ui.notifications?.warn(t("LASTARC.SummonTaken", { name: actor.name, summon: getActiveSummon(actor).name, by: takenBy.name }));
+  return true;
+}
+
 /** Unsummon by choice: a minor action (Summon Elemental, p.43). */
 export async function unsummon(actor, { spendAction = true } = {}) {
   const active = getActiveSummon(actor);
   if (!active) return false;
+  if (refuseTakenSummon(actor)) return false;
   if (spendAction) {
     const spent = await actor.spendAction("minor");
     if (!spent) {
@@ -1158,7 +1172,8 @@ const GM_OPS = {
       manual: "LASTARC.UnsummonManual",
       duration: "LASTARC.UnsummonDuration",
       destroyed: "LASTARC.UnsummonDestroyed",
-      ultimate: "LASTARC.UnsummonUltimate"
+      ultimate: "LASTARC.UnsummonUltimate",
+      banish: "LASTARC.UnsummonBanish"
     }[reason] ?? "LASTARC.UnsummonManual";
     await chat(summoner, `<div class="attack-note">${t(reasonKey, { name: summoner.name, summon: active.name })}</div>`);
     return true;
