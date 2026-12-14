@@ -19,6 +19,7 @@ import { performanceDamageDice } from "../helpers/performance-effects.mjs";
 import { brawlerDamageSteps, stepDieUp, rangedCritMultiplier, multiplyDiceFormula } from "../helpers/technicks.mjs";
 import { retractableClaws, feedbackTempMp } from "../helpers/minor-rules.mjs";
 import { ruseHalvesDamage } from "../helpers/skill-actions.mjs";
+import { combinedHitFor, refundCombinedHit } from "../helpers/combined-hits.mjs";
 
 /**
  * Append Foundry's own native exploding-dice modifier ("x", Foundry's
@@ -352,7 +353,10 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     // Ruse: the creature it was used on deals half damage to the feinter.
     const ruse = ruseHalvesDamage(actor, targetActor);
     if (ruse) flavorParts.push(game.i18n.format("LASTARC.FeintRuseHalf", { name: targetActor.name }));
-    const result = await targetActor.applyDamage(ruse ? Math.floor(total / 2) : total, {
+    // Blade Flurry / Collaborator: an earlier hit lands together with this one (helpers/combined-hits.mjs).
+    const combined = combinedHitFor(actor, weapon, targetActor);
+    if (combined) flavorParts.push(await refundCombinedHit(actor, targetActor, combined));
+    const result = await targetActor.applyDamage((ruse ? Math.floor(total / 2) : total) + (combined?.raw ?? 0), {
       damageType: effectiveType, ranged: !!system.ranged, forceWeak: !!slayer || forceWeak, thresholdBeforeDR: mightyCharge,
       drIgnore: (counter?.drIgnore ?? 0) + stateDamage.drIgnore + lance.drIgnore + (system.ranged ? 0 : wrothDrIgnore(actor)), thresholdShift: counter?.thresholdShift ?? 0, ignoreDR,
       area
