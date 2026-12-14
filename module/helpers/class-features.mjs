@@ -264,9 +264,14 @@ export function defensivePenaltyRelief(actor, kind, { method = null, penalty = 0
   return { penalty, source: null };
 }
 
-/** Whether every piece of armour the actor wears is armour it's proficient in. */
+/**
+ * Arcane Armour: "while wearing armour in which they are proficient".
+ * Some body armour must be worn (a shield alone doesn't count), and every
+ * piece worn must be one the actor is proficient in.
+ */
 function wearsOnlyProficientArmour(actor) {
   const worn = actor.items.filter(i => i.type === "armor" && i.system.equipped);
+  if (!worn.some(a => a.system.category !== "shield")) return false;
   const proficiencies = actor.system?.armorProficiencies ?? null;
   if (!proficiencies) return true;
   return worn.every(a => proficiencies[a.system.category]?.effectiveProficient ?? true);
@@ -309,6 +314,19 @@ export async function applyDosado(actor) {
     changes: ["fortitude", "will"].map(d => ({ key: `system.defences.${d}.misc`, mode: 2, value: String(bonus) }))
   });
   return game.i18n.format("LASTARC.FeatureDosado", { name: foundry.utils.escapeHTML(actor.name), bonus });
+}
+
+/**
+ * Hunter's Mark on a skill check: "a bonus to ... skill checks equal to
+ * half the Shikari's class level against a target". Offered, pre-ticked,
+ * when the one targeted token is the marked creature.
+ */
+export function huntersMarkSkillRules(actor) {
+  const targets = Array.from(game.user?.targets ?? []).filter(t => t.actor && t.actor !== actor);
+  if (targets.length !== 1) return [];
+  const bonus = huntersMarkBonus(actor, targets[0].actor);
+  if (!bonus) return [];
+  return [{ source: "Hunter's Mark", value: bonus, label: game.i18n.format("LASTARC.FeatureHuntersMarkSkill", { bonus, target: targets[0].name }), checked: true }];
 }
 
 /** Poor Equipment: whether the actor ignores this item's Break Gauge penalty. */

@@ -32,7 +32,7 @@ import { currentTurnKey } from "../helpers/counterattacks.mjs";
 import { grabberCount, GRAB_STACK_SKILLS } from "../helpers/grab.mjs";
 import { createSpellEffect, persistentSpellSteps, spellDR, erodeSpellDR } from "../helpers/spell-effects.mjs";
 import { defenceFloor } from "../helpers/performance-effects.mjs";
-import { refUsesMind, initiativeDieFormula, ignoresItemCondition } from "../helpers/class-features.mjs";
+import { refUsesMind, initiativeDieFormula, ignoresItemCondition, huntersMarkSkillRules } from "../helpers/class-features.mjs";
 import { tryBerserkergang } from "../helpers/class-feature-actions.mjs";
 import { killOutright, aidCheckRules, useAidCheck, disruptAim, loseWeapon } from "../helpers/combat-assist.mjs";
 import { sufferDrainBlood, restHpRate, clearDrainBloodSteps, hamFistedOption, DRAIN_BLOOD_FLAG } from "../helpers/minor-rules.mjs";
@@ -1299,6 +1299,8 @@ export default class LastArcActor extends Actor {
     extra.push(...aidCheckRules(this, skillKey));
     // Ham-Fisted (Orc): intimidate with Str in place of Chr.
     extra.push(...hamFistedOption(this, skillKey));
+    // Hunter's Mark (Shikari): the bonus on checks against the marked target.
+    extra.push(...huntersMarkSkillRules(this));
     // Attitude (Persuasion and Deception against one targeted NPC or
     // beast): Deception's attitude modifier and Outwit; Persuasion's
     // Change Attitude, Barter and Intimidate (helpers/attitudes.mjs).

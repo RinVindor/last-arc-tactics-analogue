@@ -11,7 +11,7 @@ import {
 } from "../helpers/gear-rules.mjs";
 import { canCounterattack, spendCounterattack, counterattackNote, counterattackTargetRules, disruptionNote } from "../helpers/counterattacks.mjs";
 import { checkActionLimit } from "../helpers/action-limits.mjs";
-import { afterParry } from "../helpers/guard-talents.mjs";
+import { afterParry, parryUsedThisTurn, markParryUsed } from "../helpers/guard-talents.mjs";
 import { effectiveGrip } from "../helpers/weapon-size.mjs";
 import { playItemAnimation, hasMisfortune, postD20Roll, resolveAttackRoll, undoIncomingDamage } from "./core.mjs";
 import { rollExplodingDamage } from "./damage.mjs";
@@ -46,6 +46,9 @@ export async function rollParry(weapon) {
     ui.notifications?.warn(i18n("LASTARC.ParryAreaAttack", { name: incoming.attackerName ?? "?" }));
     return null;
   }
+  // "Once per turn" (Reprise gives it back, helpers/guard-talents.mjs).
+  if (parryUsedThisTurn(actor)) return null;
+  await markParryUsed(actor);
 
   const skill = actor.system.weaponSkills[effectiveGrip(weapon, actor).skill];
   const parryBonus = itemRuleSum(weapon, "parryBonus");
