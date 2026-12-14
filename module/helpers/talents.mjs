@@ -376,9 +376,20 @@ export async function tickTalentStates(actor) {
       await effect.setFlag(SYS(), TALENT_STATE_FLAG, { ...data, turns });
       continue;
     }
+    // "Until the end of your next turn" (Battle Trance): lasts through this turn.
+    if (data.untilEnd) {
+      await effect.setFlag(SYS(), TALENT_STATE_FLAG, { ...data, turns: 0, ending: true });
+      continue;
+    }
     await effect.delete();
     if (data.key === "rage") await afterRage(actor);
   }
+}
+
+/** End of the actor's turn: states lasting "until the end of your next turn" end. */
+export async function endOfTurnTalentStates(actor) {
+  const ids = actor?.effects?.filter(e => e.getFlag?.(SYS(), TALENT_STATE_FLAG)?.ending).map(e => e.id) ?? [];
+  if (ids.length) await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
 }
 
 /** The combat ended: every talent state ends with it (Rage's step lasts only for the encounter anyway). */
@@ -562,6 +573,8 @@ export const USABLE_TALENTS = {
   "Condemn": { key: "condemn", per: null, action: null, custom: true },
   // Tame (helpers/pets.mjs): tame the targeted beast, or command / release the pet.
   "Tame": { key: "tame", per: null, action: null, custom: true },
+  // Ironside (helpers/advanced-talents.mjs).
+  "Ironside": { key: "ironside", per: null, action: null, custom: true },
   // Batch 3b: spell actions (helpers/spell-talents.mjs), performance
   // add-ons (helpers/perform-talents.mjs), Trompement and blocking for
   // others (helpers/guard-talents.mjs). Each tracks its own uses.
@@ -594,6 +607,8 @@ export async function useTalent(item) {
   const info = usableTalentInfo(actor, item?.name);
   if (!info) return null;
   if (info.custom) {
+    const { ADVANCED_TALENT_USES } = await import("./advanced-talents.mjs");
+    if (ADVANCED_TALENT_USES[item.name]) return ADVANCED_TALENT_USES[item.name](item);
     // Imported here, not at the top: talent-marks.mjs imports this file.
     const { MARK_TALENT_USES } = await import("./talent-marks.mjs");
     const { SPELL_TALENT_USES } = await import("./spell-talents.mjs");

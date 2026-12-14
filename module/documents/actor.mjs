@@ -42,6 +42,7 @@ import { removeDispelled } from "../helpers/dispel.mjs";
 import { setItemGauge } from "../helpers/quick-talents.mjs";
 import { attitudeCheckOptions, applyAttitudeModifier, resolveAttitudeChange } from "../helpers/attitudes.mjs";
 import { sunlightBlocksRecovery } from "../helpers/light.mjs";
+import { ironsideHolding, holdIronsideDamage, holdIronsideStatus } from "../helpers/advanced-talents.mjs";
 
 /** A recovery action in progress: { count } minor actions spent so far. */
 export const RECOVERY_FLAG = "recoveryProgress";
@@ -318,6 +319,8 @@ export default class LastArcActor extends Actor {
    */
   async toggleStatusEffect(statusId, options = {}) {
     if (!this.isOwner) return relayActorCall(this, "toggleStatusEffect", [statusId, options]);
+    // Ironside (Berserker): a harmful status waits until the end of their next turn.
+    if (options.active !== false && ironsideHolding(this) && await holdIronsideStatus(this, statusId)) return undefined;
     if (options.active !== false && isImmuneToStatus(this, statusId)) {
       const label = game.i18n.localize(CONFIG.statusEffects.find(e => e.id === statusId)?.name ?? statusId);
       ChatMessage.create({
@@ -1511,6 +1514,10 @@ export default class LastArcActor extends Actor {
    */
   async applyDamage(rawAmount, { ignoreDR = false, drIgnore = 0, thresholdShift = 0, wakesSleeper = true, damageType = null, ranged = false, forceWeak = false, thresholdBeforeDR = false, noLink = false, area = false } = {}) {
     if (!this.isOwner) return relayActorCall(this, "applyDamage", [rawAmount, { ignoreDR, drIgnore, thresholdShift, wakesSleeper, damageType, ranged, forceWeak, thresholdBeforeDR, noLink, area }]);
+    // Ironside (Berserker): the damage waits until the end of their next turn.
+    if (rawAmount > 0 && ironsideHolding(this)) {
+      return holdIronsideDamage(this, rawAmount, { ignoreDR, drIgnore, thresholdShift, wakesSleeper, damageType, ranged, forceWeak, thresholdBeforeDR, noLink, area });
+    }
     // Curse: Agony makes every hit "weak" (helpers/status-immunity.mjs).
     let affinity = damageAffinityFor(this, damageType);
     // A slayer weapon "treats" its quarry as weak (gear-rules.mjs#slayerApplies).
@@ -1722,13 +1729,14 @@ export default class LastArcActor extends Actor {
    * @param {number} rawAmount  The amount of HP to restore.
    * @returns {Promise<{rawAmount:number, hpBefore:number, hpAfter:number, hpHealed:number}>}
    */
-  async applyHealing(rawAmount, { natural = false } = {}) {
-    if (!this.isOwner) return relayActorCall(this, "applyHealing", [rawAmount, { natural }]);
+  async applyHealing(rawAmount, { natural = false, ignoreZombify = false } = {}) {
+    if (!this.isOwner) return relayActorCall(this, "applyHealing", [rawAmount, { natural, ignoreZombify }]);
     const hp = this.system.resources.hp;
     const hpBefore = hp.value;
     const amount = Math.max(0, Math.round(rawAmount));
 
-    if (this.statuses?.has("zombified")) {
+    // Necrotic Healing (Necromancer): the caster's white magick ignores zombify.
+    if (this.statuses?.has("zombified") && !ignoreZombify) {
       const result = await this.applyDamage(amount, { ignoreDR: true });
       return { rawAmount, hpBefore: result.hpBefore, hpAfter: result.hpAfter, hpHealed: result.hpAfter - result.hpBefore };
     }

@@ -1,6 +1,7 @@
 import { isIncorporeal } from "./additional-traits.mjs";
 import { getCreatureCategoryBenefits } from "./creature-category.mjs";
 import { hasItemNamed } from "./item-keys.mjs";
+import { sacrosanctityBlocks } from "./advanced-talents.mjs";
 
 /**
  * Status Immunities (Chapter 16, e.g. a Bestiary entry's "Immunity
@@ -29,6 +30,9 @@ export function isImmuneToStatus(actor, statusId) {
   if (!actor) return false;
 
   if (actor.system.statusImmunities?.[statusId]) return true;
+
+  // Sacrosanctity (Bishop): what Cleanse removed stays off until the caster's next turn.
+  if (sacrosanctityBlocks(actor, statusId)) return true;
 
   // Blood Rite (Warlock): immune to status effects until the start of
   // the warlock's next turn (helpers/combat-talents.mjs). Falling

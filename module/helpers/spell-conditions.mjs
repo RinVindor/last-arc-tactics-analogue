@@ -41,6 +41,7 @@ import { getActiveRecurringEffects, RECURRING_FLAG } from "./recurring-effects.m
 import { isIncorporeal } from "./additional-traits.mjs";
 import { lostActionFor, loseActionNextTurn } from "./minor-rules.mjs";
 import { LAST_ARC } from "./config.mjs";
+import { sacrosanctity } from "./advanced-talents.mjs";
 
 /**
  * Flag on the target for timed statuses:
@@ -309,6 +310,7 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
       continue;
     }
 
+    const cleansed = [];
     for (const id of cleanse) {
       if (id === "poison") {
         const poisons = getActiveRecurringEffects(targetActor)
@@ -317,12 +319,17 @@ export async function applySpellConditions({ caster, spell, tier, rollTotal, hit
         if (poisons.length) {
           await targetActor.deleteEmbeddedDocuments("ActiveEffect", poisons);
           notes.push(i18n("LASTARC.SpellConditionPoisonCleared", { name }));
+          cleansed.push(id);
         }
       } else if (targetActor.statuses?.has(id)) {
         await targetActor.toggleStatusEffect(id, { active: false });
         notes.push(i18n("LASTARC.SpellConditionRemoved", { name, status: statusLabel(id) }));
+        cleansed.push(id);
       }
     }
+    // Sacrosanctity (Bishop): the removed statuses can't return until the caster's next turn.
+    const sacro = await sacrosanctity(caster, spell, targetActor, cleansed);
+    if (sacro) notes.push(sacro);
 
     // Fear: no actions on the target's next turn (same gate as its sentence).
     if (skipTurn && !blockedBy && skipTurn.every(({ defence, margin }) => {

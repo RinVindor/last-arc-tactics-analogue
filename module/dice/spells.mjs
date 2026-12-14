@@ -38,6 +38,7 @@ import { isZoneSpell, placeSpellZone } from "../helpers/spell-zones.mjs";
 import { areAllies } from "../helpers/sides.mjs";
 import { castIlluminate } from "../helpers/light.mjs";
 import { revealOnAttack, castInvisibility } from "../helpers/stealth.mjs";
+import { isStrikeSpell, startStrikeSpell, offerNecroticHealing, afterBanish } from "../helpers/advanced-talents.mjs";
 
 /**
  * Cast a spell (Chapter 8): checks Mana Points and action-economy
@@ -520,6 +521,8 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
     : [];
   if (anyHit || areaMisses.length) {
     let damageFormula = reachedTier?.damageFormula || (tiers.length === 0 ? system.damage?.formula : "");
+    // Galvanic / Gelid / Scorching Strike roll their dice on each melee hit instead (helpers/advanced-talents.mjs).
+    if (isStrikeSpell(spell)) damageFormula = "";
     if (damageFormula) {
       // Intensified Spell: double the damage dice.
       if (activeKey === "intensified") damageFormula = doubleDiceFormula(damageFormula);
@@ -630,6 +633,8 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
         speaker: ChatMessage.getSpeaker({ actor }),
         flavor: damageFlavorParts.join(hits.length + areaMisses.length > 1 ? "<br>" : " — ")
       });
+      // Necrotic Healing: heal buttons for the undead and zombified it hit.
+      if (healing) await offerNecroticHealing(actor, spell, reachedTier, hits, damageRoll.total);
     }
   }
 
@@ -786,6 +791,9 @@ export async function rollSpellCast(spell, { skipDialog = false, doomfire = fals
   if (manaShield) await applyTurnEffect(actor, "manaShield", "Mana Shield", manaShield);
   // Effusion: melee combos widen until your next turn after red magick.
   await afterSpellCast(actor, spell);
+  // Galvanic / Gelid / Scorching Strike, and Banish (or Control Summon).
+  if (anyHit) await startStrikeSpell(actor, spell, reachedTier);
+  if (hits.length) await afterBanish(actor, spell, hits);
 
   return roll;
 }

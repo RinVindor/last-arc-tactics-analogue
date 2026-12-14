@@ -119,6 +119,8 @@ import { clearBloodRiteSteps } from "./helpers/combat-talents.mjs";
 import { registerAttitudeSettings, registerAttitudeHooks } from "./helpers/attitudes.mjs";
 import { registerSideHooks } from "./helpers/sides.mjs";
 import { registerTemperamentHooks } from "./helpers/temperament-defaults.mjs";
+import { registerAdvancedTalentHooks, endSacrosanctity, endOfTurnIronside } from "./helpers/advanced-talents.mjs";
+import { endOfTurnTalentStates } from "./helpers/talents.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -929,6 +931,7 @@ registerMovementRuleHooks();
 registerForcedMovementHooks();
 // Movement talents (Waltz, Blitz, Strafe, No Escape, Fleche, Pinning Shot...) and Increase Speed (helpers/movement-talents.mjs).
 registerMovementTalentHooks();
+registerAdvancedTalentHooks();
 // Rough terrain: big creatures, terrain sources, Light-footed and Surefooted (helpers/terrain.mjs).
 registerTerrainHooks();
 // Climbable Surface regions: Athletics climb DCs, the Climbing status, falls (helpers/climbing.mjs).
@@ -1035,6 +1038,8 @@ async function startOfTurn(combat, actor) {
   await step("hazards", async () => startOfTurnHazards(actor));
   // This caster's Overgrowth counts down (helpers/spell-zones.mjs).
   await step("spell zones", async () => tickSpellZones(actor));
+  // Sacrosanctity's immunities from this caster end (helpers/advanced-talents.mjs).
+  await step("advanced talents", async () => endSacrosanctity(actor));
 }
 
 Hooks.on("updateCombat", async (combat, changed) => {
@@ -1156,6 +1161,11 @@ Hooks.on("updateCombat", async (combat, changed) => {
   await checkSleepEndOfTurn(actor);
   // Fire, smoke and storms attack a creature that ends its turn in them (helpers/hazard-zones.mjs).
   try { await endOfTurnHazards(combat, actor); } catch (err) { console.error(`Last Arc | hazards failed for ${actor.name}`, err); }
+  // Battle Trance's extended strike spell and Effusion; what Ironside held lands.
+  try {
+    await endOfTurnTalentStates(actor);
+    await endOfTurnIronside(actor);
+  } catch (err) { console.error(`Last Arc | advanced talents failed for ${actor.name}`, err); }
 });
 
 /**
@@ -1244,7 +1254,10 @@ Hooks.on("deleteCombat", async (combat) => {
     if (actor) await endEncounterClassFeatures(actor);
     // Aid, Suppress and Sprint's check count (helpers/combat-assist.mjs).
     if (actor) await endEncounterAssist(actor);
+    // Ironside: anything still held lands now.
+    if (actor) await endOfTurnIronside(actor, { force: true });
   }
+  await endSacrosanctity(null, { all: true });
 });
 
 /**
