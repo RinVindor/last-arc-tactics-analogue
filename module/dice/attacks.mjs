@@ -22,6 +22,7 @@ import {
   hasTalent, hasNotActedYet, backstabApplies, talentCritThreshold, isBowOrCrossbow, talentComboThreshold, gorefeast, isRaging
 } from "../helpers/talents.mjs";
 import { checkActionLimit } from "../helpers/action-limits.mjs";
+import { bowTalentOptions, prepareBowTalents, crossfireTarget } from "../helpers/bow-talents.mjs";
 import { condemnedFor, condemnReroll, leapingLanceApplies, hyperJumpNoRefPenalty, hyperJumpNoLungePenalty, lungeReach, stabAndGrabAllowed, mugThreshold } from "../helpers/talent-marks.mjs";
 import { mountedSizePenalty } from "../helpers/riding.mjs";
 import { tacticalGuardMax, bullRushNote } from "../helpers/technicks.mjs";
@@ -40,7 +41,6 @@ import { acrobaticStrikeBonus, movementTalentsAfterAttack } from "../helpers/mov
 import { offerBullRush } from "../helpers/forced-movement.mjs";
 import { offerFreePickpocket } from "../helpers/pickpocket.mjs";
 import { attackerUnseenBy, revealOnAttack } from "../helpers/stealth.mjs";
-import { bowTalentOptions, prepareBowTalents, crossfireTarget } from "../helpers/bow-talents.mjs";
 
 /**
  * Roll a Beast's Natural Attack (Chapter 16): "may use their horns,
