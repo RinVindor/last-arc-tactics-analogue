@@ -469,6 +469,7 @@
     "FeatureCopOutNegate": "Cop Out: {name} takes no damage ({hp} HP given back).",
     "FeatureCopOutArmour": "{item} moves -1 step on its Break Gauge.",
     "FeatureCopOutEffects": "Remove any secondary effects of the hit by hand.",
+    "FeatureHuntersMarkSkill": "Hunter's Mark: +{bonus} against {target}",
     "FeatureCursebearer": "{name} negates a cursed item's effect (undo it by hand).",
     "FeatureDosado": "Dosado: {name} gains +{bonus} to Fort and Will Defence until the start of their next turn.",
     "FeatureDosadoState": "Dosado (+{bonus} Fort and Will)",

@@ -251,11 +251,16 @@ export async function afterParry(actor, incoming) {
   await volteAfterParry(actor, incoming);
 }
 
-/** Reprise: a Riposte that hit gives back a use of Trompement. */
+/** Reprise: a Riposte that hit gives back a use of Parry, and of Trompement. */
 export async function afterRiposte(actor, roll) {
   if (!roll?.lastArcHit || !hasTalent(actor, "Reprise")) return;
   const notes = [i18n("LASTARC.TalentReprise", { name: actor.name })];
   const { refundTalentUse } = await import("./talents.mjs");
+  // "Regains a use of Parry": this turn's Parry is free again.
+  const uses = actor.getFlag(SYS(), "talentTurnUses");
+  if (uses?.parry) {
+    await actor.setFlag(SYS(), "talentTurnUses", { ...uses, parry: null });
+  }
   if (hasTalent(actor, "Trompement") && await refundTalentUse(actor, "trompement", "encounter")) notes.push(i18n("LASTARC.TalentRepriseTrompement", { name: actor.name }));
   await chat(actor, "Reprise", notes);
 }
@@ -400,7 +405,17 @@ export async function shieldAllyBlock(guard, ally) {
   return block;
 }
 
-/** Once per turn: a talent's own per-turn use (Shield Ally, Deflect, Palisade). */
+/** Parry (Sabreur): "once per turn". Warns and returns true when it's already been used this turn. */
+export function parryUsedThisTurn(actor) {
+  return refuseTwice(actor, "parry", "Parry");
+}
+
+/** Mark this turn's Parry as used. */
+export async function markParryUsed(actor) {
+  await markTurnUse(actor, "parry");
+}
+
+/** Once per turn: a talent's own per-turn use (Shield Ally, Deflect, Palisade, Parry). */
 function usedThisTurn(actor, key) {
   const k = currentTurnKey();
   return !!k && actor.getFlag(SYS(), "talentTurnUses")?.[key] === k;
