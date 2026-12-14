@@ -717,6 +717,26 @@ export function hyperJumpNoRefPenalty(actor) {
   return featureRank(actor, "Hyper Jump") >= 2;
 }
 
+/** Hyper Jump 1 (Dragoon): "while wielding a polearm", no Ref penalty from the Lunge technick. */
+export function hyperJumpNoLungePenalty(actor, weapon) {
+  return weapon?.system?.category === "polearms" && featureRank(actor, "Hyper Jump") >= 1;
+}
+
+/** Hyper Jump 2 (Dragoon): "treated as having fallen 2 squares less when calculating fall damage". */
+export function hyperJumpFallReduction(actor) {
+  return featureRank(actor, "Hyper Jump") >= 2 ? 2 : 0;
+}
+
+/**
+ * Lunge's extra reach: 1 square, or with Leaping Lance and Dragon Dive
+ * (Dragoon) 2 squares at 2nd level, up to 3 at 6th and up to 4 at 10th.
+ */
+export function lungeReach(actor, leapingLance) {
+  if (!leapingLance) return 1;
+  const rank = Math.min(3, featureRank(actor, "Dragon Dive"));
+  return rank > 0 ? rank + 1 : 1;
+}
+
 /**
  * Leaping Lance damage talents: Dragon Piercer I/II ignore 5 DR for every
  * 10 (II: 5) points the attack beat the target's Ref; Dragon Breaker

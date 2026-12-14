@@ -57,6 +57,8 @@ import { recentDamage, reduceDamage } from "./guard-talents.mjs";
 import { isImmuneToEffect } from "./status-immunity.mjs";
 import { rollD20Contested, postD20Roll } from "../dice/core.mjs";
 import { areEnemies } from "./sides.mjs";
+import { lineOfSight } from "./stealth.mjs";
+import { passivePerceptionOf } from "./traps.mjs";
 
 const SYS = () => game.system.id;
 const i18n = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -215,6 +217,34 @@ export const CLASS_FEATURE_ACTIONS = {
     key: "cursebearer", action: null, max: (actor) => Math.max(1, featureRanks(actor, "Cursebearer")),
     run: async (actor) => [i18n("LASTARC.FeatureCursebearer", { name: escape(actor.name) })]
   },
+  // Score (Purloiner): "automatically know the Passive Perception of any
+  // creature within 12 squares and line of sight". A free look, whispered.
+  "Score": {
+    key: "score", action: null, max: () => null,
+    prepare: (actor) => {
+      const own = getActorToken(actor);
+      if (!own) {
+        ui.notifications?.warn(i18n("LASTARC.FeatureScoreNoToken", { name: actor.name }));
+        return null;
+      }
+      return { own };
+    },
+    run: async (actor, { own }) => {
+      const seen = (canvas.tokens?.placeables ?? []).filter(t => t !== own && t.actor && t.actor !== actor
+        && !t.document.hidden && squaresBetween(own, t) <= 12 && lineOfSight(own.document, t.document));
+      const lines = seen.map(t => ({ name: t.name, pp: passivePerceptionOf(t.actor) })).sort((a, b) => a.name.localeCompare(b.name));
+      const body = lines.length
+        ? lines.map(l => i18n("LASTARC.FeatureScoreLine", { name: escape(l.name), pp: l.pp }))
+        : [i18n("LASTARC.FeatureScoreNone")];
+      // Whispered to the Purloiner's owners and the GM, not posted for everyone.
+      const whisper = game.users.filter(u => u.isGM || actor.testUserPermission(u, "OWNER")).map(u => u.id);
+      await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor }), whisper,
+        content: `<div class="last-arc-attack"><strong>Score</strong>${body.map(n => `<div class="attack-note">${n}</div>`).join("")}</div>`
+      });
+      return null;
+    }
+  },
   // Panache has no button: it's offered on a failed block, dodge or parry (offerPanache).
   "Panache": {
     key: "panache", action: null, passive: true, max: (actor) => Math.max(1, featureRanks(actor, "Panache"))
@@ -260,6 +290,8 @@ export async function useClassFeature(actor, name) {
   }
   if (info.max !== null) await spendTalentUse(actor, info.key, "encounter");
   const notes = await info.run(actor, prepared);
+  // A feature that posted its own (whispered) card returns null.
+  if (!notes) return null;
   if (info.max !== null) notes.push(i18n("LASTARC.TalentUsesLeftEncounter", { left: info.left - 1, max: info.max }));
   return chat(actor, name, notes);
 }

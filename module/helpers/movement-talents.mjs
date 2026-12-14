@@ -62,6 +62,7 @@ import { hasFeature, hasRaceTrait } from "./gear-rules.mjs";
 import { sizeIndex, ridingMount, rideTokens } from "./riding.mjs";
 import { hasAdditionalTrait } from "./additional-traits.mjs";
 import { onTarget } from "./talent-marks.mjs";
+import { fleeSquares } from "./class-features.mjs";
 import { runAsGM } from "./summoning.mjs";
 import { LAST_ARC } from "./config.mjs";
 
@@ -354,7 +355,8 @@ function disengageReaction({ oncePerTurnFlag = null, notOnOwnTurn = false } = {}
     if (game.combat?.started && !(await actor.spendAction("reaction"))) return null;
     if (oncePerTurnFlag) await markTurn(actor, oncePerTurnFlag);
     const land = Number(actor.system.speed?.land) || referenceSpeed(actor);
-    const squares = Math.floor(land / 2);
+    // Flee (Purloiner): extra squares whenever they disengage.
+    const squares = Math.floor(land / 2) + fleeSquares(actor);
     // On your own turn the disengage is paid for like the action
     // (Fallback, when a counterattack hurts you mid-move).
     if (mine) {
