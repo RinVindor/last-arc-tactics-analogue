@@ -22,6 +22,7 @@ import {
   hasTalent, hasNotActedYet, backstabApplies, talentCritThreshold, isBowOrCrossbow, talentComboThreshold, gorefeast, isRaging
 } from "../helpers/talents.mjs";
 import { checkActionLimit } from "../helpers/action-limits.mjs";
+import { bowTalentOptions, prepareBowTalents, crossfireTarget } from "../helpers/bow-talents.mjs";
 import { condemnedFor, condemnReroll, leapingLanceApplies, hyperJumpNoRefPenalty, hyperJumpNoLungePenalty, lungeReach, stabAndGrabAllowed, mugThreshold } from "../helpers/talent-marks.mjs";
 import { mountedSizePenalty } from "../helpers/riding.mjs";
 import { tacticalGuardMax, bullRushNote } from "../helpers/technicks.mjs";
@@ -673,6 +674,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     // Barrage: Volley on a single square for +2 dice, and it can crit.
     if (hasFeature(actor, "Barrage")) extraOptions.push({ key: "barrage", label: i18n("LASTARC.AtkOptBarrage") });
   }
+  // Sharpshot and Apex Arrow (Shikari, helpers/bow-talents.mjs).
+  if (ranged && !counterattack) extraOptions.push(...bowTalentOptions(actor, weapon));
 
   // Talent options (helpers/talents.mjs). Backstab and Stab and Grab use
   // the dialog's own Flanking box, which is ticked from token positions.
@@ -824,6 +827,15 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     if (!targets.length) ui.notifications?.warn(i18n("LASTARC.AreaNoTargets", { name: weapon.name }));
   }
 
+  // Sharpshot (a minor action) and Apex Arrow (every creature between you
+  // and a point-blank target, ignoring DR): checked and paid for here,
+  // once nothing else can call the attack off.
+  const bowTalents = ranged ? await prepareBowTalents(actor, weapon, opt, { firstTarget, conflicts: volley }) : { notes: [], extraTargets: [] };
+  if (!bowTalents) return null;
+  if (bowTalents.sharpshot && volley) { ui.notifications?.warn(i18n("LASTARC.AtkOptionsConflict")); return null; }
+  const apexArrow = !!bowTalents.apexArrow;
+  if (apexArrow) targets = [firstTarget, ...bowTalents.extraTargets];
+
   if (mpSpent) await actor.update({ "system.resources.mp.value": actor.system.resources.mp.value - mpSpent });
 
   // Attacking from a threatened square provokes with a ranged weapon
@@ -880,6 +892,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   if (flanked) notes.push(i18n("LASTARC.AtkNoteFlanked"));
   if (aiming) notes.push(i18n("LASTARC.AtkNoteAiming") + (deadlyAim && !rapidShot ? ` ${i18n("LASTARC.AtkNoteDeadlyAim")}` : ""));
   if (barrage) notes.push(i18n("LASTARC.AtkNoteBarrage"));
+  notes.push(...bowTalents.notes);
   if (mpSpent) notes.push(i18n("LASTARC.AtkNoteMpSpent", { item: weapon.name, mp: mpSpent }));
   const counterTarget = isCounter ? counterattackTargetRules(firstTarget?.actor ?? null) : { defenceBonus: 0, notes: [] };
   if (isCounter) {
@@ -1015,6 +1028,21 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     notes.push(i18n("LASTARC.AtkNoteSupernaturalHorror", { first: resolved.roll.total, second: second.roll.total, kept: keep.roll.total }));
     resolved = keep;
   }
+  // Crossfire (Shikari): once per turn, a missed shot rerolled against a
+  // creature directly between you and the first target.
+  if (ranged && !apexArrow && !hasMisfortune(actor) && targets.length <= 1) {
+    const cross = await crossfireTarget(actor, weapon, { outcome: resolved.outcome, target: resolved.target, areaAttack });
+    if (cross) {
+      const newRange = attackerToken ? rangePenalty(actor, weapon, attackerToken, cross) : null;
+      const second = await resolveAttackRoll({
+        ...attackArgs, targetToken: cross,
+        skillTotal: attackArgs.skillTotal - (range?.penalty ?? 0) + (newRange?.penalty ?? 0),
+        defenceBonus: blindsideAdjustment(actor, cross.actor ?? null, false)
+      });
+      notes.push(i18n("LASTARC.AtkNoteCrossfire", { first: resolved.roll.total, name: resolved.target?.name ?? "?", target: cross.name }));
+      resolved = second;
+    }
+  }
   if (resolved.provoked?.value) notes.push(i18n("LASTARC.AtkNoteProvoked", { penalty: resolved.provoked.value, sources: resolved.provoked.sources.join(", ") }));
   if (resolved.huntersMark?.attack) notes.push(i18n("LASTARC.AtkNoteHuntersMark", { bonus: resolved.huntersMark.attack }));
   for (const note of resolved.assistNotes ?? []) notes.push(note);
@@ -1025,7 +1053,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
 
   // Cleave and Volley: the same roll against every other selected target.
   const results = [{ target, targetDefence, outcome }];
-  if ((cleaving || volley) && targets.length > 1) {
+  if ((cleaving || volley || apexArrow) && targets.length > 1) {
     for (const t of targets.slice(1)) {
       results.push(await resolveExtraTarget(t, roll, { actor, isRanged: ranged, critThreshold: threshold, attackerName: actor.name, blockPenalty, weaponUuid: weapon.uuid, damageType: attackDamageType, isArea: areaAttack, aiming: ranged && aiming }));
     }
@@ -1217,7 +1245,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     // Backstab needs a single target; Opening Shot a ranged attack on a
     // creature that hasn't acted yet this combat.
     const backstab = backstabApplies({
-      actor, weapon, ranged, singleTarget: results.length === 1 && !cleaving && !volley,
+      actor, weapon, ranged, singleTarget: results.length === 1 && !cleaving && !volley && !apexArrow,
       // A target that can't see the attacker is flat-footed against it (helpers/stealth.mjs).
       flanked: flanked || unseenTargets.has(r.target), hidden: hiddenShot, targetActor: r.target?.actor ?? null
     });
@@ -1233,7 +1261,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
       ammo, target: r.target, extraDice, charging: charging || leapingLance, cleave: cleaving, aiming,
       flatBonus: mightyStrikes * (handedness === "two" ? 2 : 1),
       counterattack: isCounter,
-      backstab, doubleHand, manaBurn, ignoreDR: openingShot, area: areaAttack,
+      backstab, doubleHand, manaBurn, ignoreDR: openingShot || apexArrow, area: areaAttack,
+      ignoreDRNote: (apexArrow && !openingShot) ? i18n("LASTARC.TalentApexArrowDR", { name: r.target?.name ?? "" }) : null,
       leapingLance, refMargin: Math.max(0, roll.total - (r.targetDefence ?? roll.total)), lacerate, forceWeak: cloakWeak, regainKey: roll
     });
     // Hyphema / Aphonia (Assassin): a Backstab that beat Ref and Fort may blind or silence.

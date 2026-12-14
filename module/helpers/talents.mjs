@@ -574,7 +574,9 @@ export const USABLE_TALENTS = {
     // Movement talents (helpers/movement-talents.mjs).
     "Waltz", "Blitz", "Strafe", "Accomplice", "Conspirator", "Fallback",
     // Stealth talents (helpers/stealth.mjs).
-    "Vanish"].map(name => [name, { key: name, per: null, action: null, custom: true }]))
+    "Vanish",
+    // Shikari bow talents (helpers/bow-talents.mjs).
+    "Deflecting Shot"].map(name => [name, { key: name, per: null, action: null, custom: true }]))
 };
 
 const PAID_DIE_STEPS = ["d4", "d6", "d8", "d10", "d12"];
@@ -603,7 +605,8 @@ export async function useTalent(item) {
     const use = MARK_TALENT_USES[item.name] ?? SPELL_TALENT_USES[item.name] ?? PERFORM_TALENT_USES[item.name] ?? GUARD_TALENT_USES[item.name]
       ?? COMBAT_TALENT_USES[item.name] ?? (await import("./affliction-talents.mjs")).AFFLICTION_TALENT_USES[item.name]
       ?? (await import("./movement-talents.mjs")).MOVEMENT_TALENT_USES[item.name]
-      ?? (await import("./stealth.mjs")).STEALTH_TALENT_USES[item.name];
+      ?? (await import("./stealth.mjs")).STEALTH_TALENT_USES[item.name]
+      ?? (await import("./bow-talents.mjs")).BOW_TALENT_USES[item.name];
     return use?.(item) ?? null;
   }
   if (info.per && info.left <= 0) {

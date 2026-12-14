@@ -170,7 +170,7 @@ export function primaryDieFaces(formula) {
  * @param {boolean} [options.area]       An area attack (Volley) — Evasive halves it.
  * @returns {Promise<Roll>}
  */
-export async function rollWeaponDamage(weapon, { critical = false, ammo = null, target = null, extraDice = 0, charging = false, cleave = false, aiming = false, flatBonus = 0, counterattack = false, backstab = false, doubleHand = false, manaBurn = false, ignoreDR = false, area = false, leapingLance = false, refMargin = 0, lacerate = false, areaMiss = false, forceWeak = false, regainKey = null } = {}) {
+export async function rollWeaponDamage(weapon, { critical = false, ammo = null, target = null, extraDice = 0, charging = false, cleave = false, aiming = false, flatBonus = 0, counterattack = false, backstab = false, doubleHand = false, manaBurn = false, ignoreDR = false, area = false, leapingLance = false, refMargin = 0, lacerate = false, areaMiss = false, forceWeak = false, regainKey = null, ignoreDRNote = null } = {}) {
   const actor = weapon.actor;
   const system = weapon.system;
   const targetActor = target?.actor ?? null;
@@ -413,7 +413,7 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
       const feedback = await feedbackTempMp(actor, lost);
       if (feedback) flavorParts.push(feedback);
     }
-    if (ignoreDR && !result.immune) flavorParts.push(game.i18n.format("LASTARC.TalentOpeningShot", { name: targetActor.name }));
+    if (ignoreDR && !result.immune) flavorParts.push(ignoreDRNote ?? game.i18n.format("LASTARC.TalentOpeningShot", { name: targetActor.name }));
     // Lacerate (Cutthroat): a Backstab that beat Ref and Fort bleeds on.
     if (lacerate && backstab && !areaMiss && !result.immune && result.damageDealt > 0) {
       const note = await applyLacerate(actor, targetActor, result.damageDealt);

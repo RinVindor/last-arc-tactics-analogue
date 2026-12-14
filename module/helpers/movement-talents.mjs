@@ -63,6 +63,7 @@ import { sizeIndex, ridingMount, rideTokens } from "./riding.mjs";
 import { hasAdditionalTrait } from "./additional-traits.mjs";
 import { onTarget } from "./talent-marks.mjs";
 import { fleeSquares } from "./class-features.mjs";
+import { offerRepellingShot } from "./bow-talents.mjs";
 import { runAsGM } from "./summoning.mjs";
 import { LAST_ARC } from "./config.mjs";
 
@@ -363,7 +364,14 @@ function disengageReaction({ oncePerTurnFlag = null, notOnOwnTurn = false } = {}
       await startMovementMode(actor, "disengage", squares, { noProvoke: true, noThreatenedEntry: true });
       await addNonProvoking(actor, squares);
     }
-    return movementChat(actor, item.name, [i18n("LASTARC.TalentDisengageReaction", { name: escape(actor.name), squares })]);
+    const card = await movementChat(actor, item.name, [i18n("LASTARC.TalentDisengageReaction", { name: escape(actor.name), squares })]);
+    // Repelling Shot (Shikari): a bow or crossbow shot at the opponent after Fallback.
+    if (item.name === "Fallback") {
+      const incoming = actor.getFlag(SYS, "incomingAttack");
+      const opponent = incoming?.attackerUuid ? fromUuidSync(incoming.attackerUuid) : null;
+      await offerRepellingShot(actor, opponent);
+    }
+    return card;
   };
 }
 

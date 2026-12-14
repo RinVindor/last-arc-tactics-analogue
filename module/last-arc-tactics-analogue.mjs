@@ -102,6 +102,7 @@ import { registerMovementHooks } from "./helpers/movement.mjs";
 import { registerMovementRuleHooks } from "./helpers/movement-rules.mjs";
 import { registerForcedMovementHooks, FORCED_MOVEMENT_GM_OPS } from "./helpers/forced-movement.mjs";
 import { registerMovementTalentHooks } from "./helpers/movement-talents.mjs";
+import { registerBowTalentHooks } from "./helpers/bow-talents.mjs";
 import { registerTerrainHooks } from "./helpers/terrain.mjs";
 import { registerClimbingHooks } from "./helpers/climbing.mjs";
 import { registerBreathHooks, startOfTurnBreath } from "./helpers/breath.mjs";
@@ -930,6 +931,7 @@ registerMovementRuleHooks();
 registerForcedMovementHooks();
 // Movement talents (Waltz, Blitz, Strafe, No Escape, Fleche, Pinning Shot...) and Increase Speed (helpers/movement-talents.mjs).
 registerMovementTalentHooks();
+registerBowTalentHooks();
 // Rough terrain: big creatures, terrain sources, Light-footed and Surefooted (helpers/terrain.mjs).
 registerTerrainHooks();
 // Climbable Surface regions: Athletics climb DCs, the Climbing status, falls (helpers/climbing.mjs).
