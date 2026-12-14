@@ -89,6 +89,8 @@ import { registerPickpocketSettings, registerPickpocketHooks, PICKPOCKET_GM_OPS 
 import { registerLightSettings, registerLightHooks } from "./helpers/light.mjs";
 import { registerStealthHooks, HIDING_STATUS } from "./helpers/stealth.mjs";
 import { registerGuardHooks, expireNextTurnPools, endEncounterPools } from "./helpers/guard-talents.mjs";
+import { registerAdvancedTalentHooks, endSacrosanctity, endOfTurnIronside } from "./helpers/advanced-talents.mjs";
+import { endOfTurnTalentStates } from "./helpers/talents.mjs";
 import { berserkEndOfTurn, expireMarkOfDeath, endEncounterClassFeatures } from "./helpers/class-feature-actions.mjs";
 import { startOfTurnAssist, endEncounterAssist } from "./helpers/combat-assist.mjs";
 import { expirePrayer, divineIntervention } from "./helpers/perform-talents.mjs";
@@ -119,8 +121,6 @@ import { clearBloodRiteSteps } from "./helpers/combat-talents.mjs";
 import { registerAttitudeSettings, registerAttitudeHooks } from "./helpers/attitudes.mjs";
 import { registerSideHooks } from "./helpers/sides.mjs";
 import { registerTemperamentHooks } from "./helpers/temperament-defaults.mjs";
-import { registerAdvancedTalentHooks, endSacrosanctity, endOfTurnIronside } from "./helpers/advanced-talents.mjs";
-import { endOfTurnTalentStates } from "./helpers/talents.mjs";
 
 Hooks.once("init", async () => {
   console.log("Last Arc: Tactics Analogue | Initializing system");
@@ -847,6 +847,7 @@ registerSideHooks();
 registerTemperamentHooks();
 // "Block for" buttons on Shield Ally cards (helpers/guard-talents.mjs).
 Hooks.once("init", () => registerGuardHooks());
+registerAdvancedTalentHooks();
 // Divine Intervention: an ally under a Bishop's oratory drops to 0 HP (helpers/perform-talents.mjs).
 Hooks.on("updateActor", (actor, changed) => {
   if (foundry.utils.hasProperty(changed, "system.resources.hp.value")) divineIntervention(actor, changed);
@@ -931,7 +932,6 @@ registerMovementRuleHooks();
 registerForcedMovementHooks();
 // Movement talents (Waltz, Blitz, Strafe, No Escape, Fleche, Pinning Shot...) and Increase Speed (helpers/movement-talents.mjs).
 registerMovementTalentHooks();
-registerAdvancedTalentHooks();
 // Rough terrain: big creatures, terrain sources, Light-footed and Surefooted (helpers/terrain.mjs).
 registerTerrainHooks();
 // Climbable Surface regions: Athletics climb DCs, the Climbing status, falls (helpers/climbing.mjs).

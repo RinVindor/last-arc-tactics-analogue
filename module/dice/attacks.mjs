@@ -29,6 +29,7 @@ import { supernaturalHorrorReroll } from "../helpers/affliction-talents.mjs";
 import { offerBackstabStatus, offerBeatdown, encircleApplies, naturesWrathReroll } from "../helpers/combat-talents.mjs";
 import { sizeStepsSmaller, vehicleRef, startAttackRun } from "../helpers/naval.mjs";
 import { effectiveGrip } from "../helpers/weapon-size.mjs";
+import { strikeSpellDamage, battleTrance } from "../helpers/advanced-talents.mjs";
 import { playItemAnimation, hasMisfortune, postD20Roll, resolveAttackRoll, coverNoteHtml, incomingAttackData, recordIncomingDamage, resolveExtraTarget, applyTurnEffect } from "./core.mjs";
 import { rollExplodingDamage, primaryDieFaces, rollWeaponDamage, damageResultNotes } from "./damage.mjs";
 import { rollAppliedPoisonAttack } from "./poison.mjs";
@@ -40,7 +41,6 @@ import { acrobaticStrikeBonus, movementTalentsAfterAttack } from "../helpers/mov
 import { offerBullRush } from "../helpers/forced-movement.mjs";
 import { offerFreePickpocket } from "../helpers/pickpocket.mjs";
 import { attackerUnseenBy, revealOnAttack } from "../helpers/stealth.mjs";
-import { strikeSpellDamage, battleTrance } from "../helpers/advanced-talents.mjs";
 
 /**
  * Roll a Beast's Natural Attack (Chapter 16): "may use their horns,
