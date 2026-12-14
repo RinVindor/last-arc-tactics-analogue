@@ -54,6 +54,7 @@ import {
   registerMovementCostModifier, registerActionSpentHandler
 } from "./movement.mjs";
 import { movementPositions, ghostAt, tokensAt, canEndIn } from "./movement-paths.mjs";
+import { withCollaborator } from "./combined-hits.mjs";
 import { jukedPastThisTurn } from "./movement-rules.mjs";
 import { placeToken, wallBetween, centreOf, insideScene, fallButton, nearestFreeSquare } from "./forced-movement.mjs";
 import { findThreateningTokens, getActorToken } from "./threat.mjs";
@@ -372,7 +373,8 @@ export const MOVEMENT_TALENT_USES = {
   "Waltz": useWaltz,
   "Blitz": useBlitz,
   "Strafe": useStrafe,
-  "Accomplice": disengageReaction({ oncePerTurnFlag: "accompliceTurn", notOnOwnTurn: true }),
+  // Collaborator: attack instead of disengaging (helpers/combined-hits.mjs).
+  "Accomplice": withCollaborator(disengageReaction({ oncePerTurnFlag: "accompliceTurn", notOnOwnTurn: true })),
   "Conspirator": disengageReaction(),
   "Fallback": disengageReaction({ oncePerTurnFlag: "fallbackTurn" })
 };

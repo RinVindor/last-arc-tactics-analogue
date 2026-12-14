@@ -6,6 +6,7 @@
  */
 
 import { sacredShieldBonus, huntersMarkBonus } from "../helpers/class-features.mjs";
+import { lastHitRecord } from "../helpers/combined-hits.mjs";
 import { assistModifiers, isHelpless, highGroundBonus } from "../helpers/combat-assist.mjs";
 import { getActorToken } from "../helpers/threat.mjs";
 import { hasAdditionalTrait } from "../helpers/additional-traits.mjs";
@@ -384,6 +385,8 @@ export async function recordIncomingDamage(attacker, targetActor, result, extraS
       raw: result.rawAmount ?? 0
     }
   });
+  // Blade Flurry and Collaborator combine a later hit with this one (helpers/combined-hits.mjs).
+  await targetActor.setFlag(game.system.id, "lastHit", lastHitRecord(incoming, result));
   // Counterstrike: damaged by a melee attack (helpers/guard-talents.mjs).
   if (result.damageDealt > 0 && !incoming.ranged && !incoming.spell) await afterMeleeDamage(attacker, targetActor);
 }
