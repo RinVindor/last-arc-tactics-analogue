@@ -9,7 +9,8 @@
  *    extends it to the end of your next turn, and Effusion with it.
  *  - Ironside (Berserker): once per encounter, as a reaction, damage and
  *    negative statuses are held and land at the end of your next turn
- *    (the hit that triggered it included).
+ *    (the hit that triggered it included); harmful effects already on
+ *    them are paused until then.
  *  - Sacrosanctity (Bishop): statuses Cleanse removes can't come back on
  *    that creature until the start of the caster's next turn.
  *  - Necrotic Healing (Necromancer): heal buttons for undead and
@@ -142,6 +143,22 @@ export async function holdIronsideStatus(actor, statusId) {
   return true;
 }
 
+/**
+ * The harmful effects on an actor Ironside pauses: harmful statuses,
+ * poisons and diseases (recurring effects), and spell debuffs.
+ */
+function harmfulEffectsOn(actor) {
+  return actor.effects.filter(e => {
+    if (e.disabled) return false;
+    const flags = e.flags?.[SYS()] ?? {};
+    if (flags[TALENT_STATE_FLAG]) return false;
+    if ([...(e.statuses ?? [])].some(harmfulStatus)) return true;
+    if (flags.recurringEffect) return true;
+    if (flags.spellEffect && (e.changes ?? []).some(c => Number(c.value) < 0)) return true;
+    return false;
+  });
+}
+
 /** Ironside's Use button: hold the hit just taken and everything else until the end of your next turn. */
 async function useIronside(item) {
   const actor = item.actor;
@@ -164,6 +181,12 @@ async function useIronside(item) {
     held.damage.push({ amount: d.raw || d.dealt || 0, options: { damageType: incoming.damageType ?? null, ranged: !!incoming.ranged, ignoreDR: !d.raw } });
     notes.push(i18n("LASTARC.TalentIronsideUndo", { name: escape(actor.name), dealt: d.dealt ?? 0 }));
   }
+  // Harmful effects already on them are paused too, until Ironside ends.
+  held.paused = harmfulEffectsOn(actor).map(e => e.id);
+  if (held.paused.length) {
+    await actor.updateEmbeddedDocuments("ActiveEffect", held.paused.map(_id => ({ _id, disabled: true })));
+    notes.push(i18n("LASTARC.TalentIronsidePaused", { name: escape(actor.name), count: held.paused.length }));
+  }
   await actor.setFlag(SYS(), IRONSIDE_FLAG, held);
   return chat(actor, item.name, notes);
 }
@@ -175,6 +198,9 @@ export async function endOfTurnIronside(actor, { force = false } = {}) {
   if (held.ownTurn && !force) { await actor.setFlag(SYS(), IRONSIDE_FLAG, { ...held, ownTurn: false }); return; }
   await actor.unsetFlag(SYS(), IRONSIDE_FLAG);
   const notes = [i18n("LASTARC.TalentIronsideEnds", { name: escape(actor.name) })];
+  // The paused effects that are still there take hold again.
+  const paused = (held.paused ?? []).filter(id => actor.effects.get(id));
+  if (paused.length) await actor.updateEmbeddedDocuments("ActiveEffect", paused.map(_id => ({ _id, disabled: false })));
   for (const { amount, options } of held.damage ?? []) {
     const result = await actor.applyDamage(amount, options ?? {});
     notes.push(i18n("LASTARC.TalentIronsideDamage", { name: escape(actor.name), dealt: result?.damageDealt ?? 0 }));

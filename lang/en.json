@@ -1560,6 +1560,7 @@
     "TalentBattleTrance": "Battle Trance: {name}'s {effect} lasts until the end of their next turn.",
     "TalentNeedsCombat": "{talent} can only be used in combat.",
     "TalentIronside": "{name} shrugs off the blows: damage and harmful statuses wait until the end of their next turn.",
+    "TalentIronsidePaused": "{count} harmful effect(s) already on {name} are paused until Ironside ends.",
     "TalentIronsideUndo": "The hit that prompted it ({dealt} damage) is held too.",
     "TalentIronsideHeld": "Ironside holds {amount} damage on {name} until the end of their next turn.",
     "TalentIronsideStatusHeld": "Ironside holds {status} on {name} until the end of their next turn.",
