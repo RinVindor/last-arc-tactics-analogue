@@ -124,7 +124,7 @@ export async function reduceDamage(source, actor, mode, { dealt = null, record =
 }
 
 /** Undo all of an incoming attack's damage on someone else (a block made for them). */
-async function undoFor(source, actor, incoming) {
+export async function undoFor(source, actor, incoming) {
   const d = incoming?.damage;
   if (!d || d.undone) return null;
   const hp = actor.system.resources.hp;
