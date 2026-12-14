@@ -1,4 +1,5 @@
 import { LAST_ARC } from "../helpers/config.mjs";
+import { learnedHighArcana, canUseHighArcana } from "../helpers/high-arcana.mjs";
 import { PHYSICAL_TYPES, OFF_PERSON_DIVIDER_ID } from "../documents/item.mjs";
 import { getCurrencyDefinitions, CURRENCY_PERSONAL_KEY } from "../helpers/currencies.mjs";
 import { RECURRING_FLAG } from "../helpers/recurring-effects.mjs";
@@ -659,7 +660,9 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
     context.talentPicksUsed = system.talentPicksUsed ?? 0;
     context.talentPicksRemaining = system.talentPicksRemaining ?? 0;
 
-    context.highArcanaOptions = Object.entries(LAST_ARC.highArcana).map(([key, h]) => ({
+    // A character sees only the High Arcana it has learned (helpers/high-arcana.mjs).
+    const learnedArcana = learnedHighArcana(this.actor);
+    context.highArcanaOptions = Object.entries(LAST_ARC.highArcana).filter(([key]) => learnedArcana.includes(key)).map(([key, h]) => ({
       key, abbr: h.abbr, label: game.i18n.localize(h.label)
     }));
 
@@ -1594,6 +1597,7 @@ export default class LastArcCharacterSheet extends HandlebarsApplicationMixin(Ac
 
     const key = target.dataset.key;
     const currentlyActive = item.system.highArcanaActive[key];
+    if (!currentlyActive && !canUseHighArcana(this.actor, key)) return;
 
     const update = {};
     for (const k of Object.keys(item.system.highArcanaActive)) {

@@ -40,6 +40,7 @@ import { acrobaticStrikeBonus, movementTalentsAfterAttack } from "../helpers/mov
 import { offerBullRush } from "../helpers/forced-movement.mjs";
 import { offerFreePickpocket } from "../helpers/pickpocket.mjs";
 import { attackerUnseenBy, revealOnAttack } from "../helpers/stealth.mjs";
+import { calamityMisses, afterCursedAttack, markCursedAttack } from "../helpers/cursed-gear.mjs";
 
 /**
  * Roll a Beast's Natural Attack (Chapter 16): "may use their horns,
@@ -1029,6 +1030,17 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
       results.push(await resolveExtraTarget(t, roll, { actor, isRanged: ranged, critThreshold: threshold, attackerName: actor.name, blockPenalty, weaponUuid: weapon.uuid, damageType: attackDamageType, isArea: areaAttack, aiming: ranged && aiming }));
     }
   }
+
+  // Cursed gear (helpers/cursed-gear.mjs): Calamity Greatmaul's natural
+  // 15 or less misses; Blood Sword's natural 1; Doom Flail and
+  // Traitorous Bow on a miss; Gandring's hunger is tracked.
+  const attackNatural = roll.dice[0]?.total ?? null;
+  const isHit = (r) => ["critical", "hit"].includes(r.outcome);
+  if (results.some(isHit) && await calamityMisses(actor, weapon, attackNatural)) {
+    for (const r of results) if (isHit(r)) r.outcome = "miss";
+  }
+  await markCursedAttack(actor, weapon);
+  await afterCursedAttack(actor, weapon, { natural: attackNatural, missed: !isHit(results[0]) });
 
   // A fragile weapon moves down its own Break Gauge on a natural 1.
   if (roll.dice[0]?.total === 1 && await breakOnNatural1(weapon)) {

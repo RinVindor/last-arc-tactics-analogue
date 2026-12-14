@@ -15,6 +15,7 @@
  * are "situational" rules: the roll asks the player whether they apply.
  */
 
+import { cursebearerNegates } from "./cursed-gear.mjs";
 import { grantTempHp } from "./temp-hp.mjs";
 import { hasItemNamed, isNamed, itemKey, slugKey } from "./item-keys.mjs";
 
@@ -122,6 +123,8 @@ export async function startOfTurnGear(actor) {
     await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `<div class="last-arc-attack"><div class="attack-note">${
       game.i18n.format(lost ? "LASTARC.GearTurnLost" : "LASTARC.GearTurnKept", { item: rule.source, name: actor.name, chance: rule.chance })}</div></div>` });
     if (!lost) continue;
+    // Cursebearer (Fell Knight) may negate it (helpers/cursed-gear.mjs).
+    if (await cursebearerNegates(actor, rule.source)) continue;
     await actor.toggleStatusEffect("flatFooted", { active: true });
     await actor.setFlag(flag, "gearTurnLoss", true);
     await actor.update({
@@ -488,6 +491,7 @@ export async function persistentBreakOnNatural1(actor, method, natural) {
   if (natural !== 1) return null;
   const rule = wornRules(actor, "persistentBreakOnNatural1").find(r => !r.method || r.method === method);
   if (!rule) return null;
+  if (await cursebearerNegates(actor, rule.source)) return null;
   const flag = game.system.id;
   await actor.setFlag(flag, "gearPersistentSteps", (actor.getFlag(flag, "gearPersistentSteps") ?? 0) + 1);
   await actor.update({ "system.breakGauge.value": Math.min(5, (actor.system.breakGauge?.value ?? 0) + 1) });

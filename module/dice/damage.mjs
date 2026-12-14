@@ -3,6 +3,7 @@
  * per-target damage notes shared by spells and performances.
  */
 
+import { daemonStaffFor, rerollOnesFormula, daemonStaffBacklash, afterCursedDamage } from "../helpers/cursed-gear.mjs";
 import { avengerDice, wrothDrIgnore, afterDamageDealt, ignoresItemCondition } from "../helpers/class-features.mjs";
 import { markOfDeathSteps } from "../helpers/class-feature-actions.mjs";
 import { LAST_ARC } from "../helpers/config.mjs";
@@ -300,6 +301,9 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
   // roll.total, same as any exploded die Foundry itself displays, with
   // the follow-up rolls (if any) posted as their own chat cards right
   // alongside it.
+  // Daemon Staff: dark damage rerolls 1s until 2+ (helpers/cursed-gear.mjs).
+  const daemonStaff = daemonStaffFor(actor, { weapon, damageType: effectiveType });
+  if (daemonStaff) formula = rerollOnesFormula(formula);
   let { roll, total, exploded } = await rollExplodingDamage(
     `${formula} + @attrMod + @damageBonus`,
     { attrMod, damageBonus },
@@ -313,6 +317,7 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
       flavor: game.i18n.format("LASTARC.ExplodingDiceFor", { name: weapon.name })
     }
   );
+  if (daemonStaff) await daemonStaffBacklash(actor, daemonStaff, roll);
   if (weaponCondition) total = Math.max(1, total);
   // An area attack that misses still deals half damage (p.169), with
   // none of the hit's extra effects.
@@ -395,6 +400,8 @@ export async function rollWeaponDamage(weapon, { critical = false, ammo = null, 
     await recordIncomingDamage(actor, targetActor, result, breakSteps);
     // Warmage, Life Cycle, Arcane Acumen, Martyr (helpers/class-features.mjs): once per attack.
     flavorParts.push(...await afterDamageDealt(actor, targetActor, result, { damageType: effectiveType, key: regainKey ?? roll }));
+    // Daemon Spear, Double-Edge, Gandring, Tyrfing (helpers/cursed-gear.mjs).
+    if (!areaMiss) flavorParts.push(...await afterCursedDamage(actor, weapon, targetActor, result));
     if (result.evasive) flavorParts.push(game.i18n.format("LASTARC.TalentEvasiveHalved", { name: targetActor.name }));
     // Mana Burn (Spellbreaker): "on a hit the target also loses MP equal to half the damage dealt".
     if (manaBurn && !areaMiss && !result.immune && result.damageDealt > 0) {
