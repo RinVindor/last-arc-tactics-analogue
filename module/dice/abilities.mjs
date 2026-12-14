@@ -18,6 +18,7 @@ import { isNamed } from "../helpers/item-keys.mjs";
 import { playItemAnimation, rollD20Contested, postD20Roll } from "./core.mjs";
 import { applyExplodingModifier, primaryDieFaces, damageResultNotes } from "./damage.mjs";
 import { markDanced } from "../helpers/movement-talents.mjs";
+import { applyDosado } from "../helpers/class-features.mjs";
 
 /**
  * Use a bardic performance (Chapter 9): spends the configured action,
@@ -276,6 +277,11 @@ export async function rollPerformanceUse(performance, { skipDialog = false, pres
   // Talents that start after a Perform check (Flourishes, Samba, Con Anima),
   // then Magnum Opus, Prayer and Divine Intervention (helpers/perform-talents.mjs).
   const performNotes = presetRoll ? [] : await afterPerformCheck(actor, system.method);
+  // Dosado (Blade Dancer): a dance that affected one or more enemies.
+  if (system.method === "dance" && !targetsAllies(performance) && hits.length) {
+    const dosado = await applyDosado(actor);
+    if (dosado) performNotes.push(dosado);
+  }
   // Polka (Dancer): the dance result in place of Ref until the next turn.
   if (!presetRoll && system.method === "dance") {
     const polka = await offerPolka(actor, roll.total);

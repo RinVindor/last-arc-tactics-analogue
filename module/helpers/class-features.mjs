@@ -33,7 +33,7 @@
 import { classLevelOf, featureRank, hasFeature, PHYSICAL_TYPES } from "./gear-rules.mjs";
 import { itemKey, slugKey } from "./item-keys.mjs";
 import { getActorToken, squaresBetween } from "./threat.mjs";
-import { isRaging } from "./talents.mjs";
+import { isRaging, setTalentState } from "./talents.mjs";
 import { areAllies, areEnemies } from "./sides.mjs";
 
 const half = (actor, cls) => Math.floor(classLevelOf(actor, cls) / 2);
@@ -284,6 +284,31 @@ export function huntersMarkBonus(actor, other) {
   const mark = actor?.getFlag?.(game.system.id, "huntersMark");
   if (!mark || !other || mark.target !== other.uuid) return 0;
   return Number(mark.bonus) || 0;
+}
+
+/**
+ * Flee (Purloiner): "whenever a purloiner disengages, they may move an
+ * additional number of squares equal to half their class level".
+ */
+export function fleeSquares(actor) {
+  return featureRank(actor, "Flee") > 0 ? half(actor, "Purloiner") : 0;
+}
+
+/**
+ * Dosado (Blade Dancer): when the blade dancer's dance performance
+ * affects one or more enemies, half the class level to Fort and Will
+ * Defence until the start of their next turn. Returns the chat note.
+ */
+export async function applyDosado(actor) {
+  if (featureRanks(actor, "Dosado") <= 0) return null;
+  const bonus = half(actor, "Blade Dancer") || featureRanks(actor, "Dosado");
+  if (bonus <= 0) return null;
+  await setTalentState(actor, "dosado", {
+    name: game.i18n.format("LASTARC.FeatureDosadoState", { bonus }),
+    turns: 1,
+    changes: ["fortitude", "will"].map(d => ({ key: `system.defences.${d}.misc`, mode: 2, value: String(bonus) }))
+  });
+  return game.i18n.format("LASTARC.FeatureDosado", { name: foundry.utils.escapeHTML(actor.name), bonus });
 }
 
 /** Poor Equipment: whether the actor ignores this item's Break Gauge penalty. */

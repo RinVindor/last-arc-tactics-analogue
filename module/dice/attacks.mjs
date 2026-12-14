@@ -22,7 +22,7 @@ import {
   hasTalent, hasNotActedYet, backstabApplies, talentCritThreshold, isBowOrCrossbow, talentComboThreshold, gorefeast, isRaging
 } from "../helpers/talents.mjs";
 import { checkActionLimit } from "../helpers/action-limits.mjs";
-import { condemnedFor, condemnReroll, leapingLanceApplies, hyperJumpNoRefPenalty, stabAndGrabAllowed, mugThreshold } from "../helpers/talent-marks.mjs";
+import { condemnedFor, condemnReroll, leapingLanceApplies, hyperJumpNoRefPenalty, hyperJumpNoLungePenalty, lungeReach, stabAndGrabAllowed, mugThreshold } from "../helpers/talent-marks.mjs";
 import { mountedSizePenalty } from "../helpers/riding.mjs";
 import { tacticalGuardMax, bullRushNote } from "../helpers/technicks.mjs";
 import { supernaturalHorrorReroll } from "../helpers/affliction-talents.mjs";
@@ -594,7 +594,11 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
       label: i18n("LASTARC.AtkOptCharge", { bonus: signed(chargeBonus) }),
       hint: mountedGear.length ? i18n("LASTARC.AtkOptChargeGear", { sources: [...new Set(mountedGear)].join(", ") }) : ""
     });
-    if (hasFeature(actor, "Cleave")) extraOptions.push({ key: "cleave", label: i18n("LASTARC.AtkOptCleave") });
+    // Furore (Berserker): while raging, Cleave is a primary action.
+    if (hasFeature(actor, "Cleave")) {
+      const furore = isRaging(actor) && hasClassFeature(actor, "Furore");
+      extraOptions.push({ key: "cleave", label: i18n(furore ? "LASTARC.AtkOptCleaveFurore" : "LASTARC.AtkOptCleave") });
+    }
     // Whirlwind Attack: Cleave against every creature adjacent to you, or
     // (reach weapon) every creature 2 squares away.
     if (hasFeature(actor, "Whirlwind Attack")) {
@@ -860,7 +864,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
     optionModifier -= mightyStrikes;
     notes.push(i18n("LASTARC.AtkNoteMightyStrikes", { penalty: signed(-mightyStrikes), bonus: signed(mightyStrikes * (handedness === "two" ? 2 : 1)) }));
   }
-  if (lunge) notes.push(i18n("LASTARC.AtkNoteLunge"));
+  if (lunge) notes.push(i18n("LASTARC.AtkNoteLunge", { reach: lungeReach(actor, leapingLance) }));
   if (tacticalGuard) {
     optionModifier -= tacticalGuard;
     notes.push(i18n("LASTARC.AtkNoteTacticalGuard", { penalty: signed(-tacticalGuard), bonus: signed(tacticalGuard) }));
@@ -1064,7 +1068,8 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
   if (charging) await applyTurnEffect(actor, "charging", i18n("LASTARC.TurnEffectCharging"), -2);
   // Boar Spear: charging into its reach lets its wielder counterattack.
   if (charging) await promptForCharge(actor);
-  if (lunge) await applyTurnEffect(actor, "lunge", i18n("LASTARC.TurnEffectLunge"), -2);
+  // Hyper Jump 1 (Dragoon): no Lunge Ref penalty with a polearm.
+  if (lunge && !hyperJumpNoLungePenalty(actor, weapon)) await applyTurnEffect(actor, "lunge", i18n("LASTARC.TurnEffectLunge"), -2);
   if (tacticalGuard) await applyTurnEffect(actor, "tacticalGuard", i18n("LASTARC.TurnEffectTacticalGuard"), tacticalGuard);
   // Leaping Lance: the charge's -2 Ref stacks with Lunge's (Hyper Jump 2: no charge penalty).
   if (leapingLance && !hyperJumpNoRefPenalty(actor)) await applyTurnEffect(actor, "charging", i18n("LASTARC.TurnEffectCharging"), -2);

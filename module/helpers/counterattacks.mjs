@@ -45,6 +45,7 @@ import { hasCover } from "./cover-range.mjs";
 import { itemKey, slugKey } from "./item-keys.mjs";
 import { lightConcealment } from "./light.mjs";
 import { isHiddenFrom } from "./stealth.mjs";
+import { fleeSquares } from "./class-features.mjs";
 
 const SYSTEM_ID = "last-arc-tactics-analogue";
 export const COUNTERATTACK_PROMPTS_SETTING = "counterattackPrompts";
@@ -304,7 +305,7 @@ export function promptForCharge(actor) {
 export async function grantNonProvokingMovement(actor, actionName) {
   let squares = 0;
   if (actionName === "Shift") squares = 1;
-  else if (actionName === "Disengage") squares = Math.floor((actor.system.speed?.land ?? 0) / 2);
+  else if (actionName === "Disengage") squares = Math.floor((actor.system.speed?.land ?? 0) / 2) + fleeSquares(actor);
   if (squares > 0) await actor.setFlag(SYSTEM_ID, NON_PROVOKING_FLAG, (actor.getFlag(SYSTEM_ID, NON_PROVOKING_FLAG) ?? 0) + squares);
 }
 

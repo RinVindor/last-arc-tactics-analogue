@@ -11,6 +11,8 @@
 import { areEnemies } from "./sides.mjs";
 import { sizeIndex } from "./riding.mjs";
 import { isHelpless } from "./combat-assist.mjs";
+import { featureRank } from "./gear-rules.mjs";
+import { isRaging } from "./talents.mjs";
 
 const gridSize = () => canvas?.grid?.size || 100;
 
@@ -141,7 +143,19 @@ export function canPassThrough(moverDoc, otherToken) {
   const other = otherToken.actor;
   if (noObstacle(other)) return true;
   if (!areEnemies(moverDoc.object ?? { document: moverDoc, actor: moverDoc.actor }, otherToken)) return true;
+  if (warpathAllows(moverDoc.actor, other)) return true;
   return Math.abs(sizeIndex(moverDoc.actor) - sizeIndex(other)) >= 2;
+}
+
+/**
+ * Warpath (Berserker): while raging, move through enemies 1 size smaller
+ * (2nd level), the same size (6th) or up to 1 size larger (10th).
+ * Ending the move in their space is still not allowed (canEndIn).
+ */
+export function warpathAllows(mover, other) {
+  const rank = Math.min(3, featureRank(mover, "Warpath"));
+  if (rank <= 0 || !isRaging(mover)) return false;
+  return sizeIndex(other) - sizeIndex(mover) <= rank - 2;
 }
 
 /** "You cannot end your movement in another creature's fighting space unless the creature is dead or unconscious." */

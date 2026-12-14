@@ -46,6 +46,7 @@ import { LAST_ARC } from "./config.mjs";
 import { mountRider } from "./riding.mjs";
 import { isNamed } from "./item-keys.mjs";
 import { hasFeature } from "./gear-rules.mjs";
+import { fleeSquares } from "./class-features.mjs";
 
 const SYS = "last-arc-tactics-analogue";
 export const MOVEMENT_LIMITS_SETTING = "movementLimits";
@@ -404,8 +405,8 @@ export async function movementForAction(actor, action) {
   if (isNamed(action, "Crawl")) return startMovementMode(actor, "crawl", 1, { unit: "spaces" });
   if (isNamed(action, "Shift")) return startMovementMode(actor, "shift", 1, { unit: "spaces", noProvoke: true });
   if (isNamed(action, "Disengage")) {
-    // "Move up to half your speed" (half of the speed a Move buys).
-    return startMovementMode(actor, "disengage", Math.floor((land > 0 ? land : ref) / 2), { noProvoke: true, noThreatenedEntry: true });
+    // "Move up to half your speed" (half of the speed a Move buys), plus Flee (Purloiner).
+    return startMovementMode(actor, "disengage", Math.floor((land > 0 ? land : ref) / 2) + fleeSquares(actor), { noProvoke: true, noThreatenedEntry: true });
   }
   if (isNamed(action, "Charge")) return startMovementMode(actor, "charge", ref, { straight: true, minSquares: 2, noRough: true, noEnemies: true });
   if (isNamed(action, "Sprint")) return startMovementMode(actor, "sprint", ref * 4, { straight: true, noRough: true });

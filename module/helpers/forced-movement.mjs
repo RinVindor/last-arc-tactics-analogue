@@ -46,6 +46,7 @@ import { getActorToken } from "./threat.mjs";
 import { tokensAt, canEndIn } from "./movement-paths.mjs";
 import { sizeIndex } from "./riding.mjs";
 import { hasFeature } from "./gear-rules.mjs";
+import { hyperJumpFallReduction } from "./talent-marks.mjs";
 import { LAST_ARC } from "./config.mjs";
 import { isNamed } from "./item-keys.mjs";
 
@@ -184,7 +185,9 @@ export function fallButton(tokenDoc) {
  */
 export async function rollFall(actor, squares) {
   if (!actor || !(squares > 0)) return null;
-  const dice = Math.min(20, Math.floor(squares / 2));
+  // Hyper Jump 2 (Dragoon): counts as having fallen 2 squares less.
+  const reduction = Math.min(squares, hyperJumpFallReduction(actor));
+  const dice = Math.min(20, Math.floor((squares - reduction) / 2));
   const fort = Number(actor.system?.defences?.fortitude?.total) || 0;
   const attack = await new Roll("1d20 + 20").evaluate();
   const hit = attack.total >= fort;
@@ -195,6 +198,7 @@ export async function rollFall(actor, squares) {
     damage = hit ? damageRoll.total : Math.floor(damageRoll.total / 2);
   }
   const lines = [
+    ...(reduction > 0 ? [i18n("LASTARC.FallHyperJump", { squares: reduction })] : []),
     i18n("LASTARC.FallAttack", { total: attack.total, fort, result: i18n(hit ? "LASTARC.FallHit" : "LASTARC.FallMiss") }),
     dice > 0 ? i18n("LASTARC.FallDamage", { dice, rolled: damageRoll.total, damage }) : i18n("LASTARC.FallTooShort")
   ];
