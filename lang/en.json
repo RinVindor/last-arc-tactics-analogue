@@ -1855,6 +1855,7 @@
     "AtkNoteSharpshot": "Sharpshot: this attack takes a minor action.",
     "AtkNoteApexArrow": "Apex Arrow: the shot also strikes {count} creature(s) in between. Ignores DR.",
     "AtkNoteCrossfire": "Crossfire: missed {name} ({first}), rerolled against {target}.",
+    "TalentApexArrowDR": "Apex Arrow: {name}'s DR is ignored.",
     "TalentApexArrowRange": "{name}: Apex Arrow needs a target within point-blank range.",
     "TalentSharpshotNoMinor": "{name} has no minor action left for Sharpshot.",
     "TalentCrossfirePrompt": "Crossfire: the shot at {name} missed. Reroll it against a creature directly between you?",

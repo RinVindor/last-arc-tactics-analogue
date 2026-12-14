@@ -1250,6 +1250,7 @@ export async function rollWeaponAttack(weapon, { ammoUuid = null, skipDialog = f
       flatBonus: mightyStrikes * (handedness === "two" ? 2 : 1),
       counterattack: isCounter,
       backstab, doubleHand, manaBurn, ignoreDR: openingShot || apexArrow, area: areaAttack,
+      ignoreDRNote: (apexArrow && !openingShot) ? i18n("LASTARC.TalentApexArrowDR", { name: r.target?.name ?? "" }) : null,
       leapingLance, refMargin: Math.max(0, roll.total - (r.targetDefence ?? roll.total)), lacerate, forceWeak: cloakWeak, regainKey: roll
     });
     // Hyphema / Aphonia (Assassin): a Backstab that beat Ref and Fort may blind or silence.
