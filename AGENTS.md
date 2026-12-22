@@ -7,7 +7,7 @@ what the project expects.
 
 ## What this is
 
-An unofficial, fan-made **Foundry VTT v14 game system** for *Last Arc: Tactics
+A **Foundry VTT v14 game system** for *Last Arc: Tactics
 Analogue* (a JRPG-inspired d20 tabletop RPG by Old World Studios). The goal is
 to automate as much of the rulebook as possible so new players can enjoy the
 game without memorising rules.

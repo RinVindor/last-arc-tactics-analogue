@@ -1,13 +1,23 @@
-This is an unofficial, fan-made Foundry Virtual Tabletop system implementation
-for "Last Arc: Tactics Analogue" (c) Old World Studios Inc. It is not
-affiliated with, endorsed by, or sponsored by Old World Studios Inc. or
-Succubus Publishing.
+Last Arc: Tactics Analogue - Foundry VTT System
+Copyright (c) 2026 Zachary "RinVindor" Ball. All rights reserved.
 
-"Last Arc: Tactics Analogue" and all associated logos, illustrations, images,
-and rules text are TM and (c) Old World Studios Inc. All rights reserved.
-This package does not include, reproduce, or redistribute any text, art, or
-other content from the rulebook.
+This Foundry Virtual Tabletop system is developed and maintained by
+Zachary "RinVindor" Ball under agreement with Old World Studios Inc.
 
-The original software code in this package (system.json, .mjs modules, .hbs
-templates, and .css files) is provided as-is for personal, non-commercial use
-in running games of Last Arc: Tactics Analogue with consenting players.
+1. Software code
+The software code in this package (system.json, .mjs modules, .hbs templates,
+.css files and macros) is owned by Zachary "RinVindor" Ball. You may install
+and use it to run games of Last Arc: Tactics Analogue in Foundry VTT. You may
+not redistribute, sell, or publish modified copies of it without written
+permission from Zachary "RinVindor" Ball.
+
+2. Game content
+"Last Arc: Tactics Analogue" and its names, logos, rules text, illustrations
+and other game content are TM and (c) Old World Studios Inc. No rights to that
+content are granted by this licence.
+
+3. Third-party assets
+Icons in assets/icons/ are from game-icons.net under CC BY 3.0. See CREDITS.md.
+
+4. No warranty
+This package is provided "as is", without warranty of any kind.
