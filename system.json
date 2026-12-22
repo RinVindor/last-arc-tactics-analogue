@@ -99,7 +99,7 @@
   "secondaryTokenAttribute": "attributes.mp",
   "url": "https://github.com/RinVindor/last-arc-tactics-analogue",
   "manifest": "https://github.com/RinVindor/last-arc-tactics-analogue/main/system.json",
-  "download": "",
+  "download": "https://github.com/RinVindor/last-arc-tactics-analogue/archive/refs/heads/main.zip",
   "license": "LICENSE.txt",
   "readme": "README.md"
 }
