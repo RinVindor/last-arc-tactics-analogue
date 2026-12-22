@@ -97,8 +97,8 @@
   "socket": true,
   "primaryTokenAttribute": "attributes.hp",
   "secondaryTokenAttribute": "attributes.mp",
-  "url": "",
-  "manifest": "",
+  "url": "https://github.com/RinVindor/last-arc-tactics-analogue",
+  "manifest": "https://github.com/RinVindor/last-arc-tactics-analogue/main/system.json",
   "download": "",
   "license": "LICENSE.txt",
   "readme": "README.md"
