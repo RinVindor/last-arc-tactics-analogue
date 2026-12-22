@@ -2,7 +2,7 @@
   "id": "last-arc-tactics-analogue",
   "title": "Last Arc: Tactics Analogue",
   "description": "An unofficial Foundry VTT system for Last Arc: Tactics Analogue, a JRPG-inspired d20 tabletop RPG.",
-  "version": "0.2.0",
+  "version": "0.7.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.370",
