@@ -98,8 +98,8 @@
   "primaryTokenAttribute": "attributes.hp",
   "secondaryTokenAttribute": "attributes.mp",
   "url": "https://github.com/RinVindor/last-arc-tactics-analogue",
-  "manifest": "https://github.com/RinVindor/last-arc-tactics-analogue/main/system.json",
-  "download": "https://github.com/RinVindor/last-arc-tactics-analogue/archive/refs/heads/main.zip",
-  "license": "LICENSE.txt",
+  "manifest": "https://raw.githubusercontent.com/RinVindor/last-arc-tactics-analogue/main/system.json",
+  "download": "https://github.com/RinVindor/last-arc-tactics-analogue/archive/refs/tags/0.2.0.zip",
+  "license": "https://github.com/RinVindor/last-arc-tactics-analogue/blob/main/LICENSE.txt",
   "readme": "README.md"
 }
